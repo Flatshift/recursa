@@ -2,8 +2,8 @@
 # A name's country follows it where one is known: the ISO 3166 code Wikidata records, or else the name's country TLD.
 # Source: Wikidata official website values (P856), CC0
 # Licence: CC0 1.0
-# Built: 2026-11-28T23:05:37Z
-# Count: 150462
+# Built: 2026-11-28T23:15:42Z
+# Count: 149589
 000681.com CN
 007museum.com SE
 012grp.co.jp JP
@@ -242,7 +242,6 @@
 129ou-sofia.eu BG
 12betgo.com
 12bis.com FR
-12go.asia
 12news.com US
 12ou-pernik.com BG
 12sou-sofia.info BG
@@ -289,7 +288,6 @@
 141ou.com BG
 1420wack.com US
 142ou.com BG
-1440.space RU
 144sou.bg BG
 1450espnradio.com US
 1450thedove.com US
@@ -609,7 +607,6 @@
 3songshu.com CN
 3ssedlak.com CZ
 3sun.com IT
-3t.bike IT
 3tcafetheatre.com FR
 3vedizioni.it IT
 3w.pl PL
@@ -1165,7 +1162,6 @@
 9ou-blagoevgrad.com BG
 9ou-sliven.com BG
 9ou-stz.bg BG
-9psb.com.ng NG
 9sari-group.net JP
 9tv.co.il IL
 9xmarkets.com MU
@@ -1373,7 +1369,6 @@ aas-sofia.org BG
 aasa.ac.jp JP
 aasavis.no NO
 aasc.in IN
-aasciences.africa KE
 aasd.k12.wi.us US
 aashniandco.com GB
 aasiaat.gl GL
@@ -1396,9 +1391,7 @@ aau.dk DK
 aau.edu.et ET
 aau.edu.jo JO
 aau.edu.sd SD
-aaua.edu.ng NG
 aaucauniversity.com GQ
-aauekpoma.edu.ng NG
 aaukf.no NO
 aauni.edu CZ
 aavas.in IN
@@ -1547,7 +1540,6 @@ abcsuriname.com SR
 abcwildlifepark.co.uk GB
 abcya.com US
 abd.kz KZ
-abd.ong ES
 abdconst.com.br BR
 abdi.kz KZ
 abdijkerkthorn.nl NL
@@ -1626,14 +1618,12 @@ abhs.sa.edu.au AU
 abi.al AL
 abi.bo BO
 abiadelastorres.es ES
-abiastate.gov.ng NG
 abic-online.org PT
 abicko.cz CZ
 abidjan-aeroport.com CI
 abie.ac.in IN
 abieta.de DE
 abigi.org SU
-abigimicrofinancebank.com.ng NG
 abihrn.com.br BR
 abildso.org NO
 abilenetx.com US
@@ -1789,11 +1779,8 @@ abtshof.de DD
 abtwilag.ch CH
 abu.az AZ
 abu.edu.kz KZ
-abu.edu.ng NG
 abu.org.my WS
-abuad.edu.ng NG
 abualiexpress.com
-abucoopmfbank.com.ng NG
 abudhabimar.com AE
 abuelas.org.ar AR
 abuenpaso.com ES
@@ -1801,7 +1788,6 @@ abujaleadershipcentre.com NG
 abultd.com IL
 abundantgraceacademy.com GH
 abundantlifeschool.org US
-abupress.com.ng NG
 aburaihan.com IR
 abuscranes.com DE
 abv.bg BG
@@ -2063,7 +2049,6 @@ acem.ac.in IN
 acem.com NO
 acem.org.au AU
 acen.co.uk GB
-aceondo.edu.ng NG
 acer-group.com TW
 acer.org AU
 acerbis.com IT
@@ -2082,7 +2067,6 @@ aceu-edu.org RO
 aceuchal.es ES
 acev.org TR
 acevedo-huila.gov.co CO
-acf.international RU
 acf.org.au AU
 acfa.ab.ca CA
 acg-analytics.com
@@ -2114,7 +2098,6 @@ achiasaf.co.il IL
 achievementfirst.org US
 achievementsnews.co.uk GB
 achievempls.org US
-achievers.edu.ng NG
 achievo.com
 achildismissing.org US
 achillecastiglioni.it IT
@@ -2171,7 +2154,6 @@ acm.edu.mo CN
 acm.gov.pt PT
 acma.gov.au AU
 acma.it IT
-acma.org.ng NG
 acmajmer.in IN
 acmbgs.org IN
 acmchess.com
@@ -2254,7 +2236,6 @@ acredia.at AT
 acreditacion.gob.ec EC
 acrelandia.ac.gov.br BR
 acreo.se SE
-acresal.gov.ng NG
 acrew4u.com GB
 acrf.com.au AU
 acri.it IT
@@ -2294,7 +2275,6 @@ acsvarangaon.org IN
 acsys.it IT
 act-aberdeen.org.uk GB
 act-sf.org US
-act.edu.in IN
 act.edu.ph PH
 act.gov.au AU
 acta.gov.qa QA
@@ -2379,7 +2359,6 @@ acu.ac.zm ZM
 acu.edu.au AU
 acu.edu.eg EG
 acu.edu.ly LY
-acu.edu.ng NG
 acu.org.uk GB
 acuarela.org.mx MX
 acuarioestereo.com CO
@@ -2530,7 +2509,6 @@ adelaideeastec.sa.edu.au AU
 adelaidefestivalcentre.com.au AU
 adelaidezoo.com.au AU
 adelco.org.br BR
-adelekeuniversity.edu.ng NG
 adelfiaparrocchiasannicola.it IT
 adelholzener.de DE
 adelinnederland.nl NL
@@ -2648,7 +2626,6 @@ admiralsports.com GB
 admiralsportswear.com GB
 admiraltyindustries.com
 admiraphotography.com IT
-admission.center UA
 admiu.edu.az AZ
 admizzeducation.com US
 admn.ae AE
@@ -2727,12 +2704,10 @@ adsnotizie.it IT
 adspin.io CN
 adsports.ae AE
 adss.com IN
-adsu.edu.ng NG
 adu.ac.ae AE
 adu.edu.az AZ
 adu.uz UZ
 adultswim.com US
-adun.edu.ng NG
 aduna.eus ES
 adunicamp.org.br BR
 aduno-gruppe.ch CH
@@ -2893,7 +2868,6 @@ aercap.com NL
 aere-egke.be BE
 aereostella.com IT
 aereostella.it IT
-aerisenergy.com.br BR
 aermotorwindmill.com US
 aernnova.com ES
 aero-beta.de DE
@@ -3003,7 +2977,6 @@ aeroport.kz KZ
 aeroport.pm FR
 aeroport.ro RO
 aeroport.te.ua UA
-aeroport.website SU
 aeroportahmedsekoutoure.com GN
 aeroportalger.dz DZ
 aeroportandorralaseu.cat ES
@@ -3211,7 +3184,6 @@ afinsa.com ES
 afip.com.br BR
 afis.fr FR
 afis.org FR
-afit.edu.ng NG
 afjord.kommune.no NO
 afkonline.org XK
 aflamtv.ma MA
@@ -3455,7 +3427,6 @@ aggregationmagazine.com
 aggreko.com GB
 aggressive.tv
 aggrim.com IN
-aggs.com.ng NG
 agh.edu.pl PL
 aghalloffame.com US
 aghapy.tv EG
@@ -3582,7 +3553,6 @@ agricultureandfood.dk DK
 agriculturetoday.in IN
 agriexpo.co.za ZA
 agrifutures.com.au AU
-agrify.ng NG
 agrikomp.com DE
 agrinio.gr GR
 agrio.cz CZ
@@ -3669,7 +3639,6 @@ agu.ae AE
 agu.edu.bh BH
 agu.edu.vn VN
 agu.gov.br BR
-agu.site GE
 aguaazuldonorte.pa.gov.br BR
 aguaboa.mg.gov.br BR
 aguaboa.mt.gov.br BR
@@ -4244,7 +4213,6 @@ ait-touringalliance.com CH
 ait-tumkur.ac.in IN
 ait.ac.at AT
 ait.ac.th BD
-ait.asia TH
 ait.com.tr TR
 ait.edu.in IN
 ait.ie IE
@@ -4439,7 +4407,6 @@ akane.co.jp JP
 akaneshinsha.co.jp JP
 akaneshobo.co.jp JP
 akanksha.org IN
-akanuibiampoly.edu.ng NG
 akapit-press.com.pl PL
 akarcollegeofphysiotherapy.com IN
 akarenga-park.com JP
@@ -4466,7 +4433,6 @@ akcakent.gov.tr TR
 akcedu.com IN
 akchinairport.com US
 akchotebor.cz CZ
-akcils.edu.ng NG
 akcoe.com IN
 akcollege.org IN
 akcomics.com
@@ -4594,7 +4560,6 @@ aksjenorge.no NO
 aksmgt.com IN
 aksportscars.co.uk GB
 akstrakonice.cz CZ
-aksu.edu.ng NG
 aksvejkovsky.cz CZ
 aksy.kg KG
 aksyonradyoiloilo.com.ph PH
@@ -4643,7 +4608,6 @@ akvazoo.cz CZ
 akvedukts.lv LV
 akvlasim.cz CZ
 akwagroup.com MA
-akwaibomstate.gov.ng NG
 akweb.de DE
 akwesasne.ca CA
 akwl.de DE
@@ -5332,9 +5296,7 @@ alhekma.com BH
 alhendin.es ES
 alhidayahcollege.com IN
 alhikma.nsw.edu.au AU
-alhikmah.edu.ng NG
 alhikmahps.com AE
-alhikmahuniversity.edu.ng NG
 alhilalbank.ae AE
 alhokair.com SA
 alhondigalaunion.es ES
@@ -5470,7 +5432,6 @@ all-nations.ca CA
 all-saints.org US
 all-sanfrancisco.com US
 all-story.com
-all.space
 allaboutbeer.com
 allabouthistory.com.tr TR
 allacarta.com IT
@@ -5605,10 +5566,8 @@ allonnes-49.fr FR
 allonnes.fr FR
 allora.catholic.edu.au AU
 allorasoft.com IN
-allornothing.beer CA
 allos.com BR
 alloutcricket.com
-alloverpoly.com.ng NG
 allowance.cz CZ
 alloza.es ES
 allpointbulletin.com US
@@ -6171,7 +6130,6 @@ alustante.com ES
 alut.org.il IL
 alutech-group.com BY
 alutiiqmuseum.org US
-alvanikoku.edu.ng NG
 alvaraalto.fi FI
 alvarelloseditora.gal ES
 alvarenga.mg.gov.br BR
@@ -6951,8 +6909,6 @@ analpabooks.com IN
 analphabetbooks.com
 analytik-jena.de DE
 analytika.net CZ
-anambraelibrary.org.ng NG
-anambrastate.gov.ng NG
 aname.co.kr KR
 anamosa.fr FR
 anamur.bel.tr TR
@@ -7615,7 +7571,6 @@ anti-atom-aktuell.de DE
 anti-germ.com DE
 anti-kriegs-museum.de DE
 anti-piracy.nl NL
-antic.cm CM
 anticagelateriadelcorso.com IT
 anticoportoravenna.it IT
 anticor.org FR
@@ -7731,7 +7686,6 @@ anushkaacademy.com IN
 anushreecollege.com IN
 anv.gub.uy UY
 anv.nl NL
-anvera.health IN
 anvfeb.com.br BR
 anvilpublishing.com PH
 anvin-62134.com FR
@@ -7813,9 +7767,7 @@ aotf.org US
 aotmit.gov.pl PL
 aotv13.org US
 aou.edu.eg EG
-aou.edu.ng NG
 aou.org
-aouniversity.edu.ng NG
 aoyama-harp.co.jp JP
 aoyama.org JP
 ap-c.co.jp JP
@@ -7956,7 +7908,6 @@ apic.ps PS
 apics.org US
 apilayer.com AT
 apimindia.net IN
-apin.org.ng NG
 apintie.sr SR
 apiplastic.com IT
 apis.ac.th TH
@@ -8158,7 +8109,6 @@ aptsq.com CA
 aptum.com
 aptv.org US
 apu.edu.my MY
-apu.edu.ng NG
 apu.edu.vn VN
 apu.fi FI
 apuarema.ba.gov.br BR
@@ -8219,7 +8169,6 @@ aquarius-wassermuseum.de DE
 aquariusplatinum.com AU
 aquascutum.co.uk GB
 aquatarium.ca CA
-aquatechcollege.edu.ng NG
 aquatherm.de DE
 aquatis.cz CZ
 aquatopia.be BE
@@ -8705,7 +8654,6 @@ arcjo.com JO
 arcl.fr FR
 arclandservice.co.jp JP
 arcmanor.com US
-arcn.gov.ng NG
 arco.org.il IL
 arcobaleno.ch CH
 arcofappalachia.org US
@@ -8730,7 +8678,6 @@ arcrelief.org US
 arcresources.com CA
 arcserve.com
 arcsofia.org BG
-arcsstee.org.ng NG
 arcstv.org
 arctech.fi FI
 arcthemagazine.com
@@ -9002,7 +8949,6 @@ arisdorf.ch CH
 arise.tv
 arisechurch.com NZ
 arisem.com
-arisf.sport CH
 arista.com US
 aristau.ch CH
 aristocrat.com AU
@@ -9457,7 +9403,6 @@ arthro.cz CZ
 arthun.fr FR
 arthurfdn.org US
 arthurfindlaycollege.org GB
-arthurjarvisuniversity.edu.ng NG
 arthurlloyd.co.uk GB
 arthurportlandcollege.com BW
 arti.edu.az AZ
@@ -9795,8 +9740,6 @@ ascmag.com
 asco.be BE
 asco.org US
 ascodocpsy.org
-ascoea.edu.ng NG
-ascohtmichika.edu.ng NG
 ascolistoria900.com IT
 ascollege.in IN
 ascom.com CH
@@ -9864,7 +9807,6 @@ asg.com
 asg.edu.jo JO
 asg.org.br BR
 asga.ch CH
-asgardia.space AT
 asgroup.ch CH
 asgspez.de DE
 ash-berlin.eu DE
@@ -10063,7 +10005,6 @@ asoc.org US
 asociace.com CZ
 asociacionanse.org ES
 asociacionauca.es ES
-asociacioncolombianadecienciasbiologicas.org
 asoif.com CH
 asoit.edu.in IN
 asophocleous.com.cy CY
@@ -10093,7 +10034,6 @@ aspcps.edu.hk CN
 aspe.es ES
 aspect.com GB
 aspectworks.com CZ
-aspen.review
 aspencomics.com
 aspendailynews.com US
 aspeninstitute.it IT
@@ -10230,7 +10170,6 @@ assurity.com
 assyriatv.org
 ast.com.tr TR
 astaldi.com IT
-astaluyo.gov.ng NG
 astana-motors.kz KZ
 astanaballet.com KZ
 astanaenergosbyt.kz KZ
@@ -10404,7 +10343,6 @@ ataleia.mg.gov.br BR
 atalsolar.com IN
 atamijyo.com JP
 atap.pn.it IT
-atapoly.edu.ng NG
 atapspa.it IT
 atarashiichizu.com JP
 atarde.com.br BR
@@ -10524,7 +10462,6 @@ ati.go.kr KR
 ati.tn TN
 atia.org US
 atibaia.sp.gov.br BR
-atibauniversity.edu.ng NG
 atic.ae AE
 aticmd.md MD
 atidedu.org.il IL
@@ -10930,7 +10867,6 @@ augustenborg.dk DK
 augustenburg-gms.de DE
 augustiner-stiftung.de DE
 augustinermuseum.at AT
-augustineuniversity.edu.ng NG
 augustinianrecollect.org.ph PH
 augustinianum.nl NL
 augustinum-gruppe.de DE
@@ -10953,7 +10889,6 @@ aujols.fr FR
 aujourdhui.ma MA
 aujs.com.au NZ
 auk.edu.kw KW
-auk.edu.ng NG
 aukom.info DE
 aukra.kommune.no NO
 auktion-markt.de DE
@@ -10970,7 +10905,6 @@ ault.fr FR
 auluslesbains.com FR
 aum.edu.jo JO
 aum.edu.kw KW
-aum.edu.ng NG
 auma-drives.com DE
 aumagne.fr FR
 aumelas.fr FR
@@ -10980,7 +10914,6 @@ aumueller-druck.de DE
 aumund.com DE
 aumuseums.com AU
 aun.edu.eg EG
-aun.edu.ng NG
 auna.com.tn TN
 auna.org PE
 aunay-les-bois.fr FR
@@ -11010,7 +10943,6 @@ aurach.at AT
 auraiya.nic.in IN
 auranet.cz CZ
 aurangabad.gov.in IN
-auravida.store
 aure.kommune.no NO
 aurea.rs.gov.br BR
 aureal.com US
@@ -11331,7 +11263,6 @@ avante.pt PT
 avantfunds.cz CZ
 avantgarde.net
 avanthi.edu.in IN
-avanti.space GB
 avantia.or.jp JP
 avantmoney.ie IE
 avaray41.fr FR
@@ -11378,7 +11309,6 @@ aveluy.fr FR
 avemaria.edu US
 avemariapress.com US
 avemariaradio.net US
-avemariauniversity.edu.ng NG
 avenches.ch CH
 aveng.eu CZ
 avenier.cz CZ
@@ -12290,14 +12220,12 @@ azimut.it IT
 azimutbenetti.com
 azimuthotels.com RU
 azimutyachts.com IT
-azioneverdeuniversity.edu.ng NG
 azizaeditora.com.br BR
 azizgroupbd.com BD
 azkoitia.eus ES
 azkoyen.com ES
 azl.pl PL
 azlibrary.gov US
-azmanuniversity.edu.ng NG
 azmea.org US
 azmedia.de DE
 azmiu.edu.az AZ
@@ -12421,7 +12349,6 @@ baarn.nl NL
 baarnschecourant.nl NL
 baatighar.com BD
 baazar.tv IR
-babaahmeduniversity.edu.ng NG
 babaeski.bel.tr TR
 babafaridpublicschool.com IN
 babaganewz.com
@@ -12992,7 +12919,6 @@ baltzenheim.fr FR
 balu-und-du.de DE
 baluarte.com ES
 balurghatcollege.in IN
-balurghatmmv.com IN
 balus.co JP
 balve.de DE
 balvidyamandirlucknow.org IN
@@ -13448,7 +13374,6 @@ barjoracollege.org IN
 barka.org.pl PL
 barkafoundation.org BF
 barkan-winery.co.il IL
-barker.college AU
 barkerblack.com
 barkerville.ca CA
 barkhetricollege.ac.in IN
@@ -13835,7 +13760,6 @@ batzsurmer.fr FR
 bau.edu.jo JO
 bau.edu.lb LB
 baublatt.ch CH
-bauchistate.gov.ng NG
 bauder.co.uk GB
 baudinard.fr FR
 baudre.com FR
@@ -14004,7 +13928,6 @@ bazan.co.il IL
 bazardotempo.com.br BR
 bazarkustannus.fi FI
 bazarstrojusro.cz CZ
-bazeuniversity.edu.ng NG
 bazilika-esztergom.hu HU
 bazis.cn.ua UA
 bazoches-les-gallerandes-izy.fr FR
@@ -14148,7 +14071,6 @@ bc.sc.gov.br BR
 bca.ac.uk GB
 bca.cv CV
 bca.edu.gr GR
-bca.org.ng NG
 bcac.in IN
 bcad.gov.bb BB
 bcaheritage.org.uk GB
@@ -14255,14 +14177,12 @@ bctc.edu.lr LR
 bcti.gov.bd BD
 bcu.ac.uk GB
 bcu.edu.bi BI
-bcu.edu.ng NG
 bcu.edu.ph PH
 bcu.gub.uy UY
 bcube.com IT
 bcwcc.org.in IN
 bcwclc.com IN
 bcwildlife.org CA
-bcx.capital BR
 bcz.com
 bd-bulletin.com BD
 bd-online.eu
@@ -14671,7 +14591,6 @@ belchim.com
 belchite.es ES
 belco.bm BM
 belcodene.fr FR
-belcoed.edu.ng NG
 beldensolutions.com DE
 belding.mi.us US
 beldolina.com RU
@@ -14791,7 +14710,6 @@ bellreguard.net ES
 bellriverhomes.com.au AU
 bellshillcab.org.uk GB
 bellsola.com ES
-bellsuniversity.edu.ng NG
 bellus.es ES
 bellville.gob.ar AR
 bellwald.ch CH
@@ -15025,8 +14943,6 @@ benjerry.co.uk US
 benjerry.com US
 benken-zh.ch CH
 benken.ch CH
-benlabs.studio GB
-benlloc.es ES
 benm.mx MX
 bennet.lt LT
 bennettswatergardens.com GB
@@ -15420,7 +15336,6 @@ bestmart360.com
 bestmotoring.jp JP
 bestmovie.it IT
 bestoil.com.tr TR
-bestpotech.edu.ng NG
 bestprice.vn VN
 bestproductspro.com
 bestrussia.tv RU
@@ -15650,7 +15565,6 @@ bg-school.com BG
 bg-schools.com BG
 bg-seekirchen.at AT
 bg.ac.rs RS
-bg.cm BG
 bg.szczecin.pl PL
 bg8.at AT
 bgateway.com GB
@@ -15787,7 +15701,6 @@ bheemdattamun.gov.np NP
 bheins.de DE
 bhel.com IN
 bhf.hu HU
-bhfkleinwortbenson.com US
 bhg.com
 bhhdcw.com IN
 bhimabhoicollege.org IN
@@ -16423,7 +16336,6 @@ billfath.ac.id ID
 billiard.org.il IL
 billiardsdigest.com
 billiebarrystageschool.ie IE
-billiken.lat AR
 billio.fr FR
 billion.com TW
 billionairesforwealthcare.com
@@ -16507,7 +16419,6 @@ bingcrosbytheater.com US
 bingham.com US
 binghamacademy.net ET
 binghamtonhomepage.com US
-binghamuni.edu.ng NG
 binke.eus
 binn.ch CH
 binnenbuitenpost.nl NL
@@ -16720,7 +16631,6 @@ birgunjmun.gov.np NP
 biriatou.fr FR
 birigui.sp.gov.br BR
 birikimdergisi.com
-birikina.it IT
 biritibamirim.sp.gov.br BR
 biritinga.ba.gov.br BR
 birja.com AZ
@@ -17301,7 +17211,6 @@ blmj.org IL
 bln.fm DE
 blnn.de DE
 blnreview.de DE
-bloccostudentesco.org IT
 bloch.de DE
 blocherpartners.com
 blochpub.com US
@@ -17428,7 +17337,6 @@ blueoxradio.org US
 blueoyster.org.nz NZ
 bluepaperk.com KR
 bluepennymuseum.com MU
-blueprint.ng NG
 bluequills.ca CA
 blueridgeconservancy.org US
 blueridgenow.com US
@@ -17554,7 +17462,6 @@ bmscr.edu.bd BD
 bmscw.edu.in IN
 bmsd.org.uk GB
 bmsec.ac.in IN
-bmsg.tokyo JP
 bmsj.eu CZ
 bmskrishnagar.in IN
 bmspgcollege.org IN
@@ -17566,7 +17473,6 @@ bmtcollege.edu.za ZA
 bmto.cz CZ
 bmttcollege.org IN
 bmttcollegebansur.in IN
-bmu.edu.ng NG
 bmuseum.org US
 bmv.com.mx MX
 bmvbasma.edu.in IN
@@ -18082,7 +17988,6 @@ boncourt.fr FR
 bondbuyer.com
 bondebladet.no NO
 bondedlabour.org IN
-bondejeunerfm.online HT
 bondelaget.no NO
 bondensmarked.no NO
 bondevennen.no NO
@@ -18337,7 +18242,6 @@ bornholmsteater.dk DK
 bornholmstidende.dk DK
 bornmagazine.org US
 bornos.es ES
-bornostate.gov.ng NG
 bornova.gov.tr TR
 borobia.es ES
 borobudur.ac.id ID
@@ -18424,7 +18328,6 @@ bossierpress.com
 bossip.com
 bossonnens.ch CH
 bossoroca.rs.gov.br BR
-bosss.sch.ng NG
 bostelmann.at AT
 bostik.fr FR
 boston.gov.uk GB
@@ -18542,7 +18445,6 @@ bouebdelli-university.com TN
 bouee.fr FR
 boueinews.com JP
 bouessay.fr FR
-bouesti.edu.ng NG
 bouex.fr FR
 bouffere.fr FR
 bouffesparisiens.com FR
@@ -18721,7 +18623,6 @@ bph.pl PL
 bpharmed.com
 bphn.go.id ID
 bpi.co.uk GB
-bpi.edu.ng NG
 bpi.fr FR
 bpi.gr GR
 bpi.org.in IN
@@ -19068,7 +18969,6 @@ bredene.be BE
 bredero.amsterdam NL
 bredonschool.org GB
 bree.be BE
-breeders.com.ng NG
 breedevallei.gov.za ZA
 breevast.nl NL
 breeze995.com US
@@ -19245,7 +19145,6 @@ bridgehouse.org.za ZA
 bridgeinternationalacademies.com KE
 bridgend.ac.uk GB
 bridgend.gov.uk GB
-bridgepoint.capital GB
 bridgepoint.eu GB
 bridgeportacademy.org US
 bridgeportct.gov US
@@ -19909,7 +19808,6 @@ bsu.edu.az SU
 bsu.edu.eg EG
 bsu.edu.ge GE
 bsu.edu.ly LY
-bsum.edu.ng NG
 bsw-kehl.de DE
 bsz-kulmbach.de DE
 bsz-nagold.de DE
@@ -20280,7 +20178,6 @@ bujaraloz.org ES
 bujari.ac.gov.br BR
 bujhansi.ac.in IN
 bujhansi.org IN
-buk.edu.ng NG
 buk.gmina.pl PL
 buka.uz UZ
 bukapengadaan.com ID
@@ -20339,7 +20236,6 @@ bulvar.com.ua UA
 bulvest.com BG
 bulyard.com
 bulzoni.it IT
-bum.edu.ng NG
 bumacultuur.nl NL
 bumblebeeconservation.org GB
 bumerangfm.net BG
@@ -20534,7 +20430,6 @@ buritizal.sp.gov.br BR
 buritizeiro.mg.gov.br BR
 burjalluqluq.org PS
 burjassot.org ES
-burke.foundation NL
 burkert.com DE
 burkevale.com CA
 burlada.es ES
@@ -20571,7 +20466,6 @@ burov.eu BG
 burrda.com
 burrencollege.ie IE
 burriana.es ES
-burrn.online
 burroprealpi.it IT
 burroughs.com US
 burs.org.bw BW
@@ -20628,7 +20522,6 @@ bushman.cz CZ
 bushnell.edu US
 bushnell.org US
 bushplane.com CA
-bushrod.college LR
 bushtheatre.co.uk GB
 business-inform.net
 business-spotlight.de DE
@@ -20639,7 +20532,6 @@ business.govt.nz NZ
 business.hr HR
 business.qld.gov.au AU
 business.ruhr DE
-business.site UG
 business1110ktek.com US
 businessbhutan.bt BT
 businesschannelturk.com TR
@@ -20714,7 +20606,6 @@ busybeeschildcare.co.uk GB
 butangas.com IT
 butantan.gov.br BR
 buteman.co.uk GB
-buth.org.ng NG
 butia.rs.gov.br BR
 butler.edu US
 butlerairport.com US
@@ -21044,7 +20935,6 @@ cac-edu.org NG
 cac.ac.in IN
 cac.es ES
 cac.gov.jm JM
-cac.gov.ng NG
 cac.org.uk GB
 cac.qld.edu.au AU
 cacabelos.org ES
@@ -21386,11 +21276,9 @@ caldersandgrandidge.com GB
 caldervalleypoetry.com GB
 caldicott.com GB
 caldwell.edu US
-calebuniversity.edu.ng NG
 caledonia.com GB
 caledonianrecord.com US
 calella.cat ES
-calendar-bmsg.tokyo JP
 calendula.cz CZ
 calenzana.corsica FR
 caleradeleon.com ES
@@ -21627,7 +21515,6 @@ cameri-eng.com IL
 cameronbrooks.org US
 cameronhighlands.com MY
 cameronsbrewery.com GB
-cameroon-nationalmuseum.cm CM
 camertola.pt PT
 camfed.org GB
 camfic.cat ES
@@ -21775,7 +21662,6 @@ camposnovos.sc.gov.br BR
 camposnovospaulista.sp.gov.br BR
 camposol.com.pe PE
 campossales.ce.gov.br BR
-campost.cm CM
 campotejar.es ES
 campoverde.mt.gov.br BR
 campremy.fr FR
@@ -22494,7 +22380,6 @@ carecollegeedu.com IN
 caredentalcollege.com IN
 careedge.in IN
 career-bank.co.jp JP
-career.college CA
 careercollegechuru.com IN
 careermedical.in IN
 careers.govt.nz NZ
@@ -22568,7 +22453,6 @@ caritas.org.mo CN
 caritas.pl PL
 caritasbibliothek.de DE
 caritasroma.it IT
-caritasuni.edu.ng NG
 carl-bosch-museum.de DE
 carl-f-bucherer.com CH
 carl-orff-schule.de DE
@@ -23590,7 +23474,6 @@ ccas.nsw.edu.au AU
 ccasingapore.org SG
 ccb.com CN
 ccb.cz CZ
-ccb.gov.ng NG
 ccb.org.co CO
 ccb.se SE
 ccbangor.org US
@@ -23741,7 +23624,6 @@ ccpress.pl PL
 ccpsa.com.br BR
 ccpsp24.fr FR
 ccpxaquinlorenzo.es ES
-ccr.edu.pe PE
 ccr.ie IE
 ccr.org.za ZA
 ccras.nic.in IN
@@ -24014,7 +23896,6 @@ ceesc.cat ES
 ceetrus.com
 cef-cfr.ca CA
 cef.edu.do DO
-cefa.ong IT
 cefarm-szczecin.com.pl PL
 cefas.co.uk GB
 cefc.org.sg SG
@@ -24123,7 +24004,6 @@ celticaradio.com
 celticfc.net
 celtik.gov.tr TR
 celumuzejs.lv LV
-cem.studio CA
 cemat.dk DK
 cemb.edu.pk PK
 cembran.at AT
@@ -24428,7 +24308,6 @@ cerdanyola.cat ES
 cerdonmerrylands.catholic.edu.au AU
 cerebos.com
 cerebral.ch CH
-cereg.cm CM
 cerege.fr FR
 cerejeiras.ro.gov.br BR
 ceren.fr FR
@@ -24687,7 +24566,6 @@ cfg.schule DE
 cfgbank.com MA
 cfi-ciras.cg CG
 cfi-icf.ca CA
-cfi.trade
 cfib.ca CA
 cfif.org
 cfijerusalem.org IL
@@ -24944,7 +24822,6 @@ champigneulles.fr FR
 champignon.de DE
 championcarolinas.com
 championmotors.co.il IL
-championnews.com.ng NG
 champions-speakers.co.uk GB
 champlainsociety.ca CA
 champniers-et-reilhac.fr FR
@@ -25315,7 +25192,6 @@ chavumacouncil.gov.zm ZM
 chawtonhouse.org GB
 chayka.org
 chayns.net DE
-chayns.site DE
 chazelles-sur-lyon.fr FR
 chazemais.fr FR
 chazey-sur-ain.fr FR
@@ -26016,7 +25892,6 @@ christensenyachts.com US
 christian-bachmann.de DE
 christian-liebig-stiftung.de DE
 christian-wagner-gesellschaft.de DE
-christian.college AU
 christianaid.org.uk GB
 christianapp.org US
 christianartpublishing.com
@@ -26056,7 +25931,6 @@ christoph-der-friseur.de DE
 christoph-links-verlag.de DE
 christopherlittle.net GB
 christopherreeve.org US
-christopheruniversity.edu.ng NG
 christophorus-kliniken.de DE
 christs-hospital.org.uk GB
 christschool.org US
@@ -26100,14 +25974,11 @@ chslearn.org US
 chsrfm.ca CA
 chss.cz CZ
 chss.org.uk GB
-chstkaltungo.edu.ng NG
 chstyler.org US
 chsuk.tv GB
 cht-nantes.org FR
-cht-zawan.edu.ng NG
 cht.cz CZ
 cht.gov.in IN
-chtcalabar.edu.ng NG
 chu.ac.kr KR
 chu.edu.iq IQ
 chuangwit.com CN
@@ -26323,7 +26194,6 @@ ciee.org US
 cieem.net GB
 cieh.org GB
 ciel103.com CA
-ciela.science CA
 cielgroup.com
 cielo.com.br BR
 cielotv.it IT
@@ -27000,7 +26870,6 @@ citytvplus.ca CA
 cityu.edu US
 cityu.edu.mo CN
 cityunionbank.bank.in IN
-cityuniversity.edu.ng NG
 cityuniversity.edu.pk PK
 cityuniversity.education KH
 cityvarsity.co.za ZA
@@ -27279,7 +27148,6 @@ claretbarcelona.cat ES
 claretcollege.edu.in IN
 claretiano.edu.br BR
 claretianum.org IT
-claretianuniversity.edu.ng NG
 claretschool.edu.ph PH
 clarevalleyaerodrome.com.au AU
 clariant.com CH
@@ -27325,7 +27193,6 @@ classcnbc.it IT
 classeaudio.com
 classeditori.it IT
 classense.ra.it IT
-classes.ng NG
 classfm.hu HU
 classic-oil.cz CZ
 classic107.com CA
@@ -27446,7 +27313,6 @@ clearmag.com US
 clearone.com
 clearscore.com
 clearsighttx.com
-clearspace.today CH
 clearspringschool.org US
 clearwater.ca CA
 clearwater.edu US
@@ -27746,7 +27612,6 @@ cmcleveland.org US
 cmcm.com
 cmcnet.com.tw TW
 cmcsweb.com US
-cmd.gov.ng NG
 cmd.mg.gov.br BR
 cmdachennai.gov.in IN
 cmdb.jp JP
@@ -27904,7 +27769,6 @@ cndi.ro RO
 cndiovt.com.ua UA
 cndipt.ro RO
 cndssm.ro RO
-cndtcameroun.cm CM
 cne.cl CL
 cne.go.cr CR
 cnecv.pt PT
@@ -27946,7 +27810,6 @@ cnkotharihomeocollege.org IN
 cnl.ca CA
 cnla.mr MR
 cnls-senegal.org SN
-cnls.cm CM
 cnm.gov.kh KH
 cnm.org.br BR
 cnmc.es ES
@@ -28037,7 +27900,6 @@ coachman.co.uk GB
 coachup.com US
 coaf.org AM
 coai.com IN
-coajalingo.edu.ng NG
 coalhurst.ca CA
 coalliance.org US
 coaltown.co.nz NZ
@@ -28130,7 +27992,6 @@ cockcroft.ac.uk GB
 cockermouth.org.uk GB
 cockpit.aero
 cockta.eu
-cocktailtime.bar ES
 cocltd.cz CZ
 cocoagirl.com
 cocobod.gh GH
@@ -28186,9 +28047,7 @@ coebilaspur.co.in IN
 coeclerici.com IT
 coecytjal.org.mx MX
 coedgzb.com IN
-coeg.edu.ng NG
 coehousemuseum.org US
-coekangere.edu.ng NG
 coekharod.org IN
 coeliac.ie IE
 coello-tolima.gov.co CO
@@ -28201,9 +28060,7 @@ coeur.com US
 coeurdebeauce.fr FR
 coeuve.ch CH
 coevorden.nl NL
-coewarri.edu.ng NG
 coeweb.org IT
-coezing.edu.ng NG
 coface.de DE
 cofaco.pt PT
 cofece.mx MX
@@ -28816,7 +28673,6 @@ commoncouragepress.com US
 commonhope.org US
 commonland.com NL
 commonlinejournal.com
-commonplace.online
 commons.com.ua UA
 commonsensemedia.org US
 commonsstrategies.org
@@ -29007,7 +28863,6 @@ compassion.ch CH
 compassion.com US
 compassion.com.au AU
 compassionart.tv GB
-compassnewspaper.com.ng NG
 comperia.pl PL
 comperio.it IT
 competa.es ES
@@ -29518,7 +29373,6 @@ comwel.or.kr KR
 con-telegraph.ie IE
 conabio.gob.mx MX
 conabip.gob.ar AR
-conac.cm CM
 conad.it IT
 conadi.gob.cl CL
 conadisperu.gob.pe PE
@@ -29623,7 +29477,6 @@ concordiahospital.mb.ca CA
 concordialanguagevillages.org US
 concordian.ac.th TH
 concordiensis.com US
-concordis.international GB
 concordmonitor.com US
 concordnewenergy.com CN
 concordschoolhouse.org US
@@ -29657,7 +29510,6 @@ condorsports.com
 condotte1880.com IT
 condrieu.fr FR
 condusiv.com US
-conector.red CO
 conecultachiapas.gob.mx MX
 conegomarinho.mg.gov.br BR
 conergy.com SG
@@ -29962,7 +29814,6 @@ coolbelluplearningcentre.wa.edu.au AU
 coolermaster.com TW
 cooleywhiskey.com IE
 coolfm.co.uk GB
-coolfm.ng NG
 coolframes.com US
 coolibri.de DE
 coolideas.co.za ZA
@@ -30015,7 +29866,6 @@ coopsilt.it IT
 coordination-asile-cfda.fr FR
 coordinationsud.org FR
 coors.com US
-coou.edu.ng NG
 copacabana.gov.co CO
 copag.com.br BR
 copanational.org CA
@@ -30141,7 +29991,6 @@ coretvnews.com NG
 corfu.gr GR
 corfulibrary.gr GR
 corgemont.ch CH
-corgi.insure US
 corgoloin.fr FR
 corhealthontario.ca CA
 coria.org ES
@@ -30285,7 +30134,6 @@ corralrubio.com ES
 corravillers.com FR
 corre-lalicorne.com
 corrections.go.kr KR
-corrections.gov.ng NG
 correctiv.org DE
 correctpro.net HT
 corredors.cat ES
@@ -30631,7 +30479,6 @@ covenant.nsw.edu.au AU
 covenant.vic.edu.au AU
 covenanthealth.ca CA
 covenantrams.org US
-covenantuniversity.edu.ng NG
 covenas-sucre.gov.co CO
 coventry.gov.uk GB
 coventryairport.co.uk GB
@@ -30709,7 +30556,6 @@ cpd.org.bd BD
 cpdc.com IN
 cpdjaincollege.ac.in IN
 cpdp2.eu CZ
-cped.org.ng NG
 cpes.org.py PY
 cpev.ch CH
 cpf.edu.lb LB
@@ -30895,7 +30741,6 @@ crear-life.co.jp JP
 createcaribbean.org DM
 createdbyhypr.com US
 createjkr.gov.my MY
-creatif.agency RO
 creatiofantastica.com
 creation.com AU
 creationtruth.org US
@@ -31244,7 +31089,6 @@ croydonguardian.co.uk GB
 croydonsds.vic.edu.au AU
 crozet.fr FR
 crozon.bzh FR
-crp.photo FR
 crpf.gov.in IN
 crpk.pl PL
 crpluozi.org CD
@@ -31258,7 +31102,6 @@ crrem.org NL
 crrf-fcrr.ca CA
 crridom.gov.in IN
 crru.ac.th TH
-crs-coeakamkpa.edu.ng NG
 crs.hr HR
 crs.in IN
 crs.school.nz NZ
@@ -31274,7 +31117,6 @@ crta.org.cy CY
 crtda.org.lb LB
 crti.dz DZ
 crtrust.com CN
-crtv.cm CM
 crtvg.es ES
 cruas.com FR
 crucero-magazin.de DE
@@ -31325,7 +31167,6 @@ crypto.ch CH
 crypton.co.jp JP
 crystal-clean.com US
 crystal1037.mx MX
-crystalandschools.com.ng NG
 crystalcastle.com.au AU
 crystalex.cz CZ
 crystalgraphics.com
@@ -31471,7 +31312,6 @@ cslh.cz CZ
 csli.co.nz NZ
 cslloyd.cz CZ
 csm.edu.mx MX
-csm.ng NG
 csm.org.nz NZ
 csm1909.ro RO
 csmaclub.co.uk GB
@@ -31745,7 +31585,6 @@ cucunuba-cundinamarca.gov.co CO
 cucuta.gov.co CO
 cud.ac.ae AE
 cuddly.co.jp JP
-cuddlykidsschool.com.ng NG
 cudis.co.uk GB
 cudos.fr FR
 cudrefin.ch CH
@@ -31806,7 +31645,6 @@ cukrovaryttd.cz CZ
 cukurova.bel.tr TR
 cula.edu
 culemborg.nl NL
-culen.tokyo JP
 culina.co.uk GB
 culla.es ES
 cullar.es ES
@@ -32034,7 +31872,6 @@ cuspc.org IN
 cusrinagar.edu.in IN
 cussac-sur-loire.fr FR
 cussac87.com FR
-custech.edu.ng NG
 custobarcelona.com ES
 custodia.org EG
 custodia.pe.gov.br BR
@@ -32049,7 +31886,6 @@ customs.gov.eg EG
 customs.gov.kw KW
 customs.gov.lb LB
 customs.gov.lk LK
-customs.gov.ng NG
 customs.gov.np NP
 customs.gov.sg SG
 customs.gov.tm TM
@@ -32112,7 +31948,6 @@ cvtisr.sk SK
 cvu-uvc.ca CA
 cvua-freiburg.de DE
 cvua-sigmaringen.de DE
-cvuc.cm CM
 cvut.cz CZ
 cvv.ac.in IN
 cvx-clc.net FR
@@ -32157,7 +31992,6 @@ cx40radiofenix.com UY
 cx46.com UY
 cx4radiorural.com UY
 cxc.org
-cxc.today TW
 cyan.com US
 cyan.de DE
 cyark.org US
@@ -32183,7 +32017,6 @@ cyberport.de DE
 cybersafar.com
 cybersax.de DE
 cybersecurity.my MY
-cybersecuritymag.africa
 cyberserve.co.il IL
 cyberstarts.com IL
 cyberstep.com JP
@@ -32518,7 +32351,6 @@ dailypakistan.com.pk PK
 dailypioneer.com
 dailypost.co.uk GB
 dailypost.in IN
-dailypost.ng NG
 dailypostathenian.com
 dailypress.com US
 dailypress.net
@@ -32544,7 +32376,6 @@ dailytidings.com US
 dailytimes.com US
 dailytimesng.com NG
 dailytrust.com NG
-dailytrust.com.ng NG
 dailywire.com US
 dailyword.com
 dailyxtra.com CA
@@ -32986,7 +32817,6 @@ datia.nic.in IN
 datinet.co.il IL
 datos.gob.cl CL
 dats24.be BE
-datta.capital
 dattae.com
 dattell.com
 dattics.com CO
@@ -33123,7 +32953,6 @@ dayanueva.es ES
 dayavieja.es ES
 dayitea.com CN
 daylesps.vic.edu.au AU
-daylight.ng NG
 daylightbooks.org
 dayoo.com CN
 dayou.co.kr KR
@@ -33268,7 +33097,6 @@ dcvmn.org CH
 dcw50.com US
 dcz.gov.ua UA
 dd-center.com IR
-dd.foundation EE
 dd35ms.de DE
 dda.org.in IN
 ddbpsm.org.in IN
@@ -33703,7 +33531,6 @@ dell.ua UA
 dellach-drau.at AT
 dellach.at AT
 delley-portalban.ch CH
-dellhoroscope.com
 delligsen.de DE
 dellner.com
 dellorto.it IT
@@ -33728,7 +33555,6 @@ delprado.com.br ES
 delraiedizioni.com IT
 delsiena.it IT
 delsol.uy UY
-delsu.edu.ng NG
 delta-cafes.com
 delta-fm.com
 delta-motorsport.com GB
@@ -33760,7 +33586,6 @@ deltalloyd.nl NL
 deltamac.com.tw TW
 deltapiraat.nl NL
 deltares.nl NL
-deltastate.gov.ng NG
 deltatankers.gr GR
 deltauniv.edu.eg EG
 deltavision.hu HU
@@ -34279,7 +34104,6 @@ deutschestheater.de DE
 deutscheumweltstiftung.de DE
 deutschewildtierstiftung.de DE
 deutschfeistritz.at AT
-deutschinnamibia.org
 deutschkaltenbrunn.eu AT
 deutschkreutz.at AT
 deutschland-rundet-auf.de DE
@@ -34382,7 +34206,6 @@ dezwaancultureel.nl NL
 dezyneecole.com IN
 df.cl CL
 df1media.com DE
-dfa.com.ng NG
 dfac.com CN
 dfat.gov.au AU
 dfb.de DE
@@ -34616,7 +34439,6 @@ diakoniewerk-essen.de DE
 diakonissenmutterhaus-aidlingen.de DE
 diakron.com
 dialectsarchive.com
-dialev.ltd
 dialexia.com
 dialog-ev.org DE
 dialog-semiconductor.com GB
@@ -35349,7 +35171,6 @@ ditunga.org CD
 dituria.al AL
 ditzeitung.com
 diu.edu.bd BD
-div.energy
 divadelni-noviny.cz CZ
 divadelnirevue.cz CZ
 divadlo-broadway.cz CZ
@@ -35424,7 +35245,6 @@ divert.co.uk GB
 divessi.com DE
 divinamisericordia.it IT
 divinecollege.com IN
-divineinfinitycollege.com.ng NG
 divinelawcollege.com IN
 divinepublication.in IN
 divinesia.mg.gov.br BR
@@ -35525,7 +35345,6 @@ dkg.de DE
 dkgct.in IN
 dkh.ch CH
 dkhw.de DE
-dkids.asia SG
 dkids.me AE
 dkinst-rom.dk DK
 dkiss.es ES
@@ -35646,7 +35465,6 @@ dmk-eis.de DE
 dmk.de DE
 dmm-corp.com JP
 dmns.org US
-dmo.gov.ng NG
 dmo.gov.uk GB
 dmp.wa.gov.au AU
 dmps.in IN
@@ -35692,7 +35510,6 @@ dndiime.org.ua UA
 dnepredu.com UA
 dneprometiz.com UA
 dneproshina.org UA
-dnestrovsk.name MD
 dnevnik.bg BG
 dnevnik.com.hr HR
 dnevnik.com.mk MK
@@ -35830,7 +35647,6 @@ doerlemann.ch CH
 doernerinstitut.de DE
 doerun.com
 doesburg.nl NL
-doestdot.sch.ng NG
 doetinchem.nl NL
 doettingen.ch CH
 doeuil-sur-le-mignon.fr FR
@@ -35868,7 +35684,6 @@ dogusgrubu.com.tr TR
 dogusyiyecekicecek.com.tr TR
 dogwoodinitiative.org CA
 doh.gov.ph PH
-doha.directory QA
 dohaairport.com QA
 dohabritishschool.com QA
 dohadsoc.org GB
@@ -36002,7 +35817,6 @@ dominionpaper.ca CA
 dominionpost.com
 dominionschool.com US
 dominiontheatre.com GB
-dominionuniversity.edu.ng NG
 domino-group.com IT
 dominusinvestment.com
 domkirkeodden.no NO
@@ -36208,7 +36022,6 @@ doran.co.uk IE
 dorandacollege.com IN
 dorantesharness.com ES
 dorat63.fr FR
-dorbit.space IT
 dorcas.nl NL
 dorceltvafrica.com NL
 dorchesterreview.ca CA
@@ -36249,7 +36062,6 @@ dorkinghalls.co.uk GB
 dorland.de DE
 dorlisheim.fr FR
 dormco.com
-dormelles.fr FR
 dormentes.pe.gov.br BR
 dormero.de DE
 dormimundo.com.mx MX
@@ -36320,13 +36132,11 @@ dottikon.ch CH
 dotyk.cz CZ
 dotzigen.ch CH
 dou-shuppan.com JP
-dou.edu.ng NG
 dou.us TH
 douai.fr FR
 douaiabbey.org.uk GB
 douaisis-agglo.com FR
 douala-stock-exchange.com CM
-douala.cm CM
 doualart.org CM
 douane.gov.tn TN
 douarnenez.bzh FR
@@ -36401,7 +36211,6 @@ doxawatches.com CH
 doyles.com.au AU
 doylesalewski.ca CA
 doyukai.or.jp JP
-dozco.com IN
 dozor.ee EE
 dozule.fr FR
 dozwil.ch CH
@@ -36818,7 +36627,6 @@ drtktirane.gov.al AL
 drttit.edu.in IN
 dru-industriepark.nl NL
 dru.ac.th TH
-dru.city SU
 drucat-le-plessiel.fr FR
 druchema.cz CZ
 druck-buchkultur.de DE
@@ -36951,7 +36759,6 @@ dsmbio.com KR
 dsmcollege.org IN
 dsmmre.org IN
 dsmrmm.com MM
-dsmt.edu.ng NG
 dsmu.edu.ua UA
 dsn.dk DK
 dsn.gv.at AT
@@ -36983,7 +36790,6 @@ dss.dep.no NO
 dss.gov.au AU
 dsscoba.com LK
 dsscu.gov.mo MO
-dsseziagu.com.ng NG
 dssn.no NO
 dst-global.com
 dst.com.bn BN
@@ -37146,14 +36952,12 @@ dufftown.co.uk GB
 dufonev.cz CZ
 dufour-museum.ch CH
 dufry.com CH
-dufuhs.edu.ng NG
 dugdalecentre.co.uk GB
 duggingen.ch CH
 dugverlag.de DE
 duh.de DE
 duhokgov.org IQ
 duhovna-akademia.org BG
-dui.edu.ng NG
 duikmuseum.nl NL
 duillier.ch CH
 duisans.fr FR
@@ -37664,7 +37468,6 @@ eabhloid.com
 eabl.com KE
 eac-zlatograd.com BG
 eac.edu.ph PH
-eacoed.edu.ng NG
 eacom.com MK
 eacougar.com US
 eacourier.com US
@@ -37902,7 +37705,6 @@ ebc.net.tw TW
 ebcd.org BE
 ebcda.org GB
 ebcmusic.com US
-ebco.com.ng NG
 ebe.cz CZ
 ebecri.org US
 ebejico-antioquia.gov.co CO
@@ -37964,12 +37766,9 @@ ebs.tn TN
 ebsa.info GR
 ebsaweb.eu
 ebsco.com US
-ebscoe.edu.ng NG
 ebscohost.com US
 ebsng.com NG
 ebstorf.de DE
-ebsu.edu.ng NG
-ebt.church US
 ebtekarnews.com
 ebu.de DE
 ebuch.net DE
@@ -38054,7 +37853,6 @@ echo24.cz CZ
 echo24.tv PL
 echoancenis.fr FR
 echodnia.eu PL
-echofm.online RU
 echolive.ie IE
 echoofarunachal.in IN
 echoofindia.com IN
@@ -38122,7 +37920,6 @@ ecodes.org ES
 ecodibergamo.it IT
 ecoembes.com ES
 ecof.cz CZ
-ecofarms.ng NG
 ecofer.cz CZ
 ecofiscal.ca CA
 ecoflow.com CN
@@ -38289,7 +38086,6 @@ ecublens.ch CH
 ecueil.com FR
 ecully.fr FR
 ecv.fr FR
-ecwasecondaryschoolmkd.com.ng NG
 ecwatv.org NG
 ecwrpc.org US
 ecws.org.uk GB
@@ -38810,7 +38606,6 @@ editorialjande.com ES
 editorialjuventud.es ES
 editorialkairos.com ES
 editorialkipus.com BO
-editoriallagrullamendoza.lat VE
 editorialleshores.com ES
 editorialmalesherbes.com ES
 editorialmediterrania.com ES
@@ -38941,7 +38736,6 @@ edogawa-u.ac.jp JP
 edogis.org NG
 edomex.gob.mx MX
 edomingu.com JP
-edouniversity.edu.ng NG
 edox.ch CH
 edp.com.br BR
 edp.pt PT
@@ -39012,7 +38806,6 @@ education.gouv.ci CI
 education.gov.il IL
 education.gov.in IN
 education.gov.mg MG
-education.gov.ng NG
 education.gov.pg PG
 education.gov.uk GB
 education.qld.gov.au AU
@@ -39046,7 +38839,6 @@ edun.com
 edupa.it IT
 edupage.org MY
 edupartner.co.kr KR
-edusokouniversity.edu.ng NG
 edusp.com.br BR
 eduteh.eu BG
 edutopia.org
@@ -39137,7 +38929,6 @@ efb-central.org ES
 efbi.de DE
 efc.ac.uk GB
 efcanton.com CN
-efcc.gov.ng NG
 efd-induction.com DE
 efda.gov.et ET
 efdi.eu
@@ -39343,7 +39134,6 @@ ehang.com CN
 eharakah.net.my MY
 ehaze.eus
 ehcf.de DE
-ehcon.gov.ng NG
 ehe-familie-lebensberatung.de DE
 ehealthontario.on.ca CA
 eheim.com DE
@@ -39406,7 +39196,6 @@ eichsfeldwerke.de DE
 eichstaett.de DE
 eichstaett.info DE
 eichwalde.de DE
-eicjos.com.ng NG
 eickhoff-bochum.de DE
 eickhorn-solingen.de DE
 eicorp.rs RS
@@ -39494,7 +39283,6 @@ einsteingymnasiumdus.de DE
 eintracht-frankfurt-museum.de DE
 einzelhandel.de DE
 eip.org.ua UA
-eipc.center RU
 eipix.com
 eipr.org EG
 eir.ie IE
@@ -39649,7 +39437,6 @@ ekostavby.cz CZ
 ekosystem.cz CZ
 ekotechnika.cz CZ
 ekoturk.com TR
-ekounimed.edu.ng NG
 ekozink.cz CZ
 ekran.si SI
 ekranas.lt LT
@@ -39664,8 +39451,6 @@ ekstasiseditions.com CA
 ekstatischmedia.com DE
 ekstrabladet.dk DK
 ekstraklasa.org PL
-eksu.edu.ng NG
-eksu.ng NG
 eksv.dk DK
 ekt.ch CH
 ekt.gr GR
@@ -39678,7 +39463,6 @@ ekushey-tv.com BD
 ekweende.de DE
 ekz.ch CH
 ekzarhantim1.com BG
-el-aminuniversity.edu.ng NG
 el-boletin.com ES
 el-cabaco.com ES
 el-hispano.com
@@ -40183,7 +39967,6 @@ elmoglobal.com JP
 elmolar.org ES
 elmolinobcn.com ES
 elmondahir.cat ES
-elmotinternationalschools.com.ng NG
 elmotor.com.ua UA
 elmoudjahid.com DZ
 elmshorner-nachrichten.de DE
@@ -40643,7 +40426,6 @@ empireonline.com GB
 empiresandwich.co.uk GB
 empirestatenews.net
 empiretheatre.com.au AU
-emplacecollege.org.ng NG
 emploi.nat.tn TN
 employers.ee EE
 employment-studies.co.uk GB
@@ -40770,7 +40552,6 @@ enciso-santander.gov.co CO
 enclavedelibros.com ES
 encn.de DE
 enco-group.cz CZ
-encomium.ng NG
 enconcept.com TH
 enconildelafrontera.es ES
 encopadebalon.com ES
@@ -40872,7 +40653,6 @@ energovr.com CZ
 energy-usti.cz CZ
 energy.de DE
 energy.gov.lk LK
-energy.gov.ng NG
 energy.gov.tt TT
 energy.rw RW
 energy.volyn.ua UA
@@ -40950,7 +40730,6 @@ engie.com.br BR
 engie.ro RO
 engility.com
 engim.org IT
-engine.space RU
 engineeredarts.co.uk GB
 engineeringmagazine.co.uk GB
 engineeringnz.org NZ
@@ -41160,7 +40939,6 @@ entwicklung-hilft.de DE
 entwicklung.at AT
 enu.kz KZ
 enuguchamber.org NG
-enugustate.gov.ng NG
 env.gr.jp JP
 env4wildlife.org VN
 enval.fr FR
@@ -41181,7 +40959,6 @@ envirolinknorthwest.co.uk GB
 environment.gov.au AU
 environment.gov.fj FJ
 environment.gov.mv MV
-environment.gov.ng NG
 environment.ps PS
 environmentaldefence.ca CA
 environmentalhealth.org US
@@ -41480,7 +41257,6 @@ eramedia.com.ua UA
 eramedu.org IN
 erametsaliit.ee EE
 erandio.eus ES
-eranova.edu.ng NG
 eranove.com
 erartagalleries.com RU
 erasmo.it IT
@@ -42273,7 +42049,6 @@ estw.de DE
 esu.com.co CO
 esu.org GB
 esu.pd.it IT
-esut.edu.ng NG
 esv.de DE
 eswarcollegeofengg.org IN
 eswe-verkehr.de DE
@@ -42549,7 +42324,6 @@ eumes.cat ES
 eumetsat.int DE
 eumig.at AT
 eumoeditorial.com ES
-eun.edu.ng NG
 eunapolis.ba.gov.br BR
 euneiz.com ES
 eunsa.es ES
@@ -42811,7 +42585,6 @@ evangelist.org
 evangelizarfm.com.br BR
 evangelmagazine.com
 evangelts.org UA
-evangeluniversity.edu.ng NG
 evangnet.cz CZ
 evansville.edu
 evansvillechristian.org US
@@ -43296,7 +43069,6 @@ faaborg-vaerft.dk DK
 faaborgmidtfyn.dk DK
 faac.it IT
 faam.com.br BR
-faan.gov.ng NG
 faannigeria.org NG
 faap.br BR
 faar302.dk DK
@@ -43606,7 +43378,6 @@ famorca.es ES
 famosa.es ES
 famoso.jp JP
 fampoux.fr FR
-famsascollegeofhealth.edu.ng NG
 famur.com.pl PL
 famurs.com.br BR
 fan1270.com US
@@ -43743,7 +43514,6 @@ farmmash.com
 farmnovation.com NG
 farmprogress.com
 farmresearch.com US
-farmsquare.ng NG
 farmsum.net NL
 farmtrac.pl PL
 farmwiselabs.com
@@ -43916,7 +43686,6 @@ fbh-berlin.de DE
 fbhs.com US
 fbiradio.com AU
 fbis.se SE
-fbiu.edu.ng NG
 fblasalle.fr FR
 fblegacy.com US
 fbm.it IT
@@ -43941,8 +43710,6 @@ fcabankgroup.com IT
 fcac.qld.edu.au AU
 fcagroup.com IT
 fcagroup.pl PL
-fcaib.edu.ng NG
-fcaishiagu.edu.ng NG
 fcarreras.org CH
 fcbarcelona.cat ES
 fcbarcelona.com ES
@@ -43963,7 +43730,6 @@ fccda.com.br BR
 fccf.ca CA
 fcchisar.com IN
 fcci.org US
-fccibadan.edu.ng NG
 fccl.com.pk PK
 fcclainc.org
 fccn.pt PT
@@ -43976,24 +43742,12 @@ fcdynamo.kiev.ua UA
 fcede.es ES
 fcee.sc.gov.br BR
 fceg.cat ES
-fcekatsina.edu.ng NG
-fcekg.edu.ng NG
-fceobudu.edu.ng NG
-fceokene.edu.ng NG
-fcesoyo.edu.ng NG
-fcetpotiskum.edu.ng NG
-fcetumunze.edu.ng NG
-fceyola.edu.ng NG
-fcezaria.edu.ng NG
 fcf.com.co CO
 fcf.com.tw TW
-fcfmt.edu.ng NG
 fcghana.org GH
 fcgs-ecls.ch CH
 fch.cl CL
-fchdk.edu.ng NG
 fci.gov.in IN
-fci.health DE
 fcir.org US
 fcja.pb.gov.br BR
 fckh8.com
@@ -44031,8 +43785,6 @@ fcsmpassion.com
 fcspatriots.com US
 fct.co.jp JP
 fct.pt PT
-fcta.gov.ng NG
-fctcoezuba.edu.ng NG
 fctemis.org NG
 fctrinityzlin.cz CZ
 fctweb.org CN
@@ -44091,7 +43843,6 @@ febhouse.com VN
 febio.cz CZ
 febo.nl NL
 fec.cd CD
-fecaakure.edu.ng NG
 fechain.fr FR
 fechy.ch CH
 fecomercio.com.br BR
@@ -44117,7 +43868,6 @@ federal.bank.in IN
 federal.gob.ar AR
 federalcorporation.com
 federalinvest.com.br BR
-federalpolyayede.edu.ng NG
 federalpremium.com US
 federatedwireless.com
 federation-auto-entrepreneur.fr FR
@@ -44146,10 +43896,6 @@ fedofutbol.do DO
 fedongroup.com IT
 fedorukcentre.ca CA
 fedpat.com.ar AR
-fedpolel.edu.ng NG
-fedpolymonguno.edu.ng NG
-fedpolyugep.edu.ng NG
-fedpolyukana.edu.ng NG
 fedrigoni.com IT
 fee.global GB
 fee.org US
@@ -44334,7 +44080,6 @@ fenouillet.net FR
 fentv.bg BG
 fenwayhealth.org US
 feogallery.org UA
-fepafut.com PA
 fepbl.com
 fepi.br BR
 feps-europe.eu BE
@@ -44581,9 +44326,6 @@ fgaromania.ro RO
 fgbueno.es ES
 fgc.cat ES
 fgc.edu.in IN
-fgclagos.sch.ng NG
-fgcodogbolu.com.ng NG
-fgcogbomoso.sch.ng NG
 fggcbenin.com NG
 fggclejja.com NG
 fggcowerri.com NG
@@ -44595,7 +44337,6 @@ fgi.or.jp JP
 fgiet.ac.in IN
 fgjcdmx.gob.mx MX
 fgm.com.gr GR
-fgmb.com.ng NG
 fgoe.org AT
 fgov.be BE
 fgq.de DE
@@ -44613,7 +44354,6 @@ fh-kiel.de DE
 fh-muenster.de DE
 fh-wedel.de DE
 fh.org US
-fha.gov.ng NG
 fhb.hu HU
 fhbs.com.tw TW
 fhbs.no NO
@@ -44838,7 +44578,6 @@ filmarchiv.at AT
 filmat11.tv
 filmaudio.ee EE
 filmauro.it IT
-filmbiz.asia
 filmbuero-bremen.de DE
 filmbuero-nw.de DE
 filmcentrum.se SE
@@ -45150,7 +44889,6 @@ fisherpaykel.com
 fishertheatre.org GB
 fishhunt.cz CZ
 fishinginireland.info IE
-fishyps.vic.edu.au AU
 fisibach.ch CH
 fisiocritici.it IT
 fisk.edu US
@@ -45691,9 +45429,7 @@ fma-li.li LI
 fma.co.jp JP
 fma.org.tw TW
 fmach.it IT
-fmard.gov.ng NG
 fmarte.org BR
-fmbn.gov.ng NG
 fmc-law.com
 fmc.gov.in IN
 fmcalert.net US
@@ -45729,7 +45465,6 @@ fmimizu.com JP
 fmirobcn.org ES
 fmishigaki.jp JP
 fmitami.jp JP
-fmiti.gov.ng NG
 fmito.com JP
 fmizumiotsu.jp JP
 fmkagawa.co.jp JP
@@ -46222,7 +45957,6 @@ fontenay-le-fleury.org FR
 fontenay-mauvoisin.fr FR
 fontenay-sur-eure.fr FR
 fontenay-sur-vegre.fr FR
-fontenaylemarmion.org FR
 fontenaylepesnel.fr FR
 fontenaysousfouronnes.fr FR
 fontenoy-le-chateau.com FR
@@ -46325,7 +46059,6 @@ foreca.com FI
 forecastingresearch.org
 foreign.gov.bb NG
 foreignandcolonial.com GB
-foreignlinkscampus.edu.ng NG
 forel.ch CH
 foreningen-norden.dk AX
 foreningenfri.no NO
@@ -46692,7 +46425,6 @@ fourquevaux.fr FR
 fours33.fr FR
 fourseasons.com CA
 foursquare.co.nz NZ
-foursquare.org.ng NG
 foursquarebiblecollege.com PH
 fourstateshomepage.com US
 fourthfreedomforum.org US
@@ -47287,7 +47019,6 @@ frick.ch CH
 frida-levy-gesamtschule.de DE
 fridaundfred.at AT
 friday.com.ua UA
-friday.gold
 fridolin.ch CH
 friedberg.gv.at AT
 friedensbibliothek.de DE
@@ -47326,7 +47057,6 @@ friesenpress.com
 friesisches-museum.de DE
 frieslandbank.nl NL
 frieslandbouwmuseum.nl NL
-frieslandcampina.com.ng NG
 frieslandcampina.de DE
 frieslandcollege.nl NL
 frieslandfoods.nl NL
@@ -47452,7 +47182,6 @@ frosta.kommune.no NO
 frostingen.no NO
 frotex.com.pl PL
 froya.kommune.no NO
-frsc.gov.ng NG
 frsp.org BR
 fruchtkasten.de DE
 fructus.ch CH
@@ -47534,9 +47263,7 @@ fsolarme.com AE
 fsp-group.com TW
 fsrh.org GB
 fsrs.ns.ca CA
-fss-oyo.edu.ng NG
 fssai.gov.in IN
-fssibadan.edu.ng NG
 fssp.org DE
 fsspx.org DE
 fst.com DE
@@ -47574,14 +47301,9 @@ ftw.at AT
 ftwrevolution.com
 ftwschool.ac.th TH
 fu.edu.sd SD
-fuab.edu.ng NG
-fuahse.edu.ng NG
 fuans.fr FR
-fuask.edu.ng NG
-fuaz.edu.ng NG
 fub-online.info
 fub.se SE
-fubk.edu.ng NG
 fubyte.com AU
 fuchs-europoles.de DE
 fuchsgruppe.com DE
@@ -47590,10 +47312,8 @@ fuchuhp.jp JP
 fucinaeditore.it IT
 fuckforforest.org DE
 fucsia.co
-fud.edu.ng NG
 fude.or.jp JP
 fudousankeizai.co.jp JP
-fudutsinma.edu.ng NG
 fue.edu.eg EG
 fuegen.at AT
 fuegenberg.gv.at AT
@@ -47674,20 +47394,13 @@ fuertedelrey.es ES
 fuerteventuraoasispark.com ES
 fuesp.com
 fuessenaktuell.de DE
-fuet.edu.ng NG
-fuez.edu.ng NG
 fuga.ch CH
 fuga.gov.co CO
-fugashua.edu.ng NG
 fugger-und-welser-museum.com DE
 fuglavernd.is IS
 fugleparken.dk DK
-fugusau.edu.ng NG
 fuhrlaender.de DE
 fuhrmannundschneidermuseum.de DE
-fuhsa.edu.ng NG
-fuhsatt.edu.ng NG
-fuhsi.edu.ng NG
 fui.edu.pk PK
 fujairahtourism.ae AE
 fujairahtv.ae AE
@@ -47710,7 +47423,6 @@ fujiwara-nh.or.jp JP
 fujiwara-shoten.co.jp JP
 fujiya-peko.co.jp JP
 fujiyama776.jp JP
-fukashere.edu.ng NG
 fukaya-fm.com JP
 fukkan.com JP
 fukuda.co.jp JP
@@ -47728,7 +47440,6 @@ fukushimaminponews.com JP
 fukuyama-u.ac.jp JP
 fukuyamazoo.jp JP
 fukyo.co.jp JP
-fulafia.edu.ng NG
 fulbournpc.org GB
 fulbright.com.au AU
 fulbright.org.uk GB
@@ -47749,21 +47460,17 @@ fullscreenmedia.nl NL
 fully.ch CH
 fulm.org IT
 fulnorthps.sa.edu.au AU
-fulokoja.edu.ng NG
 fulpmes.gv.at AT
 fultzhouse.ca CA
 fumc.edu.co CO
 fumcj.org US
 fumdham.org.br BR
 fumec.br BR
-fumhsk.edu.ng NG
 fun1.cz CZ
 fun2robots.com GB
-funaab.edu.ng NG
 funabashi-multilingual.info JP
 funag.gov.br BR
 funai.co.jp JP
-funai.edu.ng NG
 funai.gov.br BR
 funai.us JP
 funambule-montmartre.com FR
@@ -47883,7 +47590,6 @@ funkhauseuropa.de DE
 funkhausnuernberg.de DE
 funkidslive.com GB
 funkwerk.com DE
-funky.sx GB
 funky802.com JP
 funkytrunks.com AU
 funlam.edu.co CO
@@ -47897,12 +47603,8 @@ funtre-blog.com JP
 funttc.com KR
 funvisis.gob.ve VE
 funx.nl NL
-fuo.edu.ng NG
 fuoribinario.org IT
-fuotuoke.edu.ng NG
-fuoye.edu.ng NG
 fupa.net DE
-fupre.edu.ng NG
 fuquay-varinaindependent.com
 fur.ca CA
 furanowine.jp JP
@@ -47949,18 +47651,13 @@ fusp.org.br BR
 fuss-ev.de DE
 fussach.at AT
 fussy.fr FR
-futa.edu.ng NG
 futabasha.co.jp JP
 futafata.ie IE
 futagawa-honjin.jp JP
 futboltv.uz UZ
-futd.edu.ng NG
 futebolpaulista.com.br BR
 futera.com
-futia.edu.ng NG
-futminna.edu.ng NG
 futnavarra.es ES
-futo.edu.ng NG
 futp.be BE
 futterhaus.de DE
 futur-drei.de DE
@@ -47971,7 +47668,6 @@ future-science-group.com
 future-science.com GB
 future-shop.jp JP
 futureacademy.org.uk CY
-futureafrica.science
 futureclaw.com
 futurefire.net
 futuregames.cz CZ
@@ -48009,7 +47705,6 @@ fuubo.ai CL
 fuveszkert.org HU
 fuw.ch CH
 fuw.edu.pl PL
-fuwukari.edu.ng NG
 fuzambo.net JP
 fuzebev.com ID
 fuzuliteatr.az AZ
@@ -49034,7 +48729,6 @@ gctheog.in IN
 gctsemikr.com
 gctu.edu.gh GH
 gcu.ac.uk GB
-gcu.sch.ng NG
 gcuf.edu.pk PK
 gcuh.edu.pk PK
 gculondon.ac.uk GB
@@ -49207,7 +48901,6 @@ gedser.net DK
 gee.gov.pt PT
 geeastps.vic.edu.au AU
 geedgenetworks.com CN
-geedystar.edu.ng NG
 geeetech.com
 geeklemag.com
 geekpictures.co.jp JP
@@ -49988,11 +49681,9 @@ gfs.com US
 gfs.gov.hk CN
 gfsbern.ch CH
 gfsc.gg GG
-gfu.edu.ng NG
 gfvg.com AT
 gfwerft.de DE
 gg.ca CA
-gg.deals PL
 gg.go.kr KR
 ggbp.co.uk GB
 ggc.edu.bd BD
@@ -50411,7 +50102,6 @@ giskuwait.net KW
 gislaved.se SE
 gislavedskonsthall.se SE
 giso.nl NL
-giss.com.ng NG
 gissah.com
 gissey-sous-flavigny.fr FR
 gissler-pass.de DE
@@ -50439,7 +50129,6 @@ gitlinlibrary.co.za ZA
 gitms.in IN
 gitoyen.net FR
 gits.ac.in IN
-gittarsuratgarh.com IN
 gity.cz CZ
 giu.edu.pk PK
 giuffrefrancislefebvre.it IT
@@ -50838,7 +50527,6 @@ glorykickboxing.com
 glorystar.tv US
 glos.ac.uk GB
 glos.com.pl PL
-glos.online RU
 gloscol.ac.uk GB
 glossacentar.com BA
 glossaeditrice.it IT
@@ -51034,7 +50722,6 @@ gnmagazine.org
 gnmd.co.jp JP
 gnosismagazine.com
 gnosjo.se SE
-gnp.energy FI
 gnpcghana.com GH
 gnpf.kz KZ
 gnpoc.com
@@ -51424,7 +51111,6 @@ goodnewsfromindonesia.id ID
 goodnewsgreatmusic.org US
 goodnewsts.edu.gh GH
 goodnewsvoice.org US
-goodonyou.eco AU
 goodpops.com
 goodram.com PL
 goodreadingmagazine.com.au AU
@@ -51438,7 +51124,6 @@ goodshepherd.catholic.edu.au AU
 goodshepherd.nt.edu.au AU
 goodshepherd.sa.edu.au AU
 goodshepherdcatholicradio.net US
-goodshepherdschools.ng NG
 goodsmile.com JP
 goodsmileus.com JP
 goodspeedairport.com US
@@ -51798,7 +51483,6 @@ gprcp.ac.in IN
 gprdp.org.in IN
 gprec.ac.in IN
 gprtv.id ID
-gps.vic.edu.au AU
 gpsolapur.ac.in IN
 gpt.com.au AU
 gptc.edu US
@@ -51849,8 +51533,6 @@ gracecollege.co.za ZA
 gracecollege.in IN
 gracecrusaders.org US
 gracefmcanton.com US
-gracenation.ng NG
-gracepolytechnic.edu.ng NG
 graceprep.org US
 graceschools.net NG
 gracesguide.co.uk GB
@@ -51860,7 +51542,6 @@ grada.cz CZ
 gradatio.hu HU
 gradbijeljina.org BA
 gradcazin.gov.ba BA
-grade.capital IN
 grademed.cz CZ
 gradescope.com
 gradienmediatama.com ID
@@ -52177,13 +51858,11 @@ great-torringtontowncouncil.gov.uk GB
 great98.net US
 greataupair.com
 greatballard.co.uk GB
-greatblessings.sch.ng NG
 greatbritishsportscars.co.uk GB
 greatcityattractions.com
 greateasternlife.com
 greaterbrunswick.org US
 greaterdiversity.com
-greaterheightsacademy.ng NG
 greaterimpactfoundation.org
 greaterkashmir.com IN
 greatersudbury.ca CA
@@ -52233,7 +51912,6 @@ greendot.com.cy CY
 greeneking.co.uk GB
 greenergy.com GB
 greeneuropeanjournal.eu BE
-greeneye.foundation IN
 greenfieldsschool.com GB
 greenflux.com NL
 greenfm.ca CA
@@ -52717,7 +52395,6 @@ grupoboomerangtv.com ES
 grupocarrefourbrasil.com.br BR
 grupocataratas.com BR
 grupoccr.com.br BR
-grupocomar.com ES
 grupodignidade.org.br BR
 grupoeditorial.org ES
 grupoelcomercio.com.pe PE
@@ -52916,7 +52593,6 @@ gsolution.cz CZ
 gsonet.org DE
 gsp.ro RO
 gsp.rs RS
-gspb.edu.ng NG
 gsplumpton.catholic.edu.au AU
 gspmb.in IN
 gsps.vic.edu.au AU
@@ -52946,7 +52622,6 @@ gstsv.catholic.edu.au AU
 gsttc.org IN
 gsu.am AM
 gsu.az AZ
-gsu.edu.ng NG
 gsu.edu.tr TR
 gsv.aero RU
 gsw.de DE
@@ -53086,7 +52761,6 @@ guardian.bz
 guardian.co.tt TT
 guardian.co.uk GB
 guardian.com US
-guardian.ng NG
 guardianangelswynnum.qld.edu.au AU
 guardianmessenger.com.au AU
 guardianonline.co.nz NZ
@@ -53303,7 +52977,6 @@ gulyali.gov.tr TR
 gum.gov.pl PL
 gumbolimbo.org US
 gumcbhopal.in IN
-gumed.edu.ng NG
 gumed.edu.pl PL
 gumerachr7.sa.edu.au AU
 gumery.fr FR
@@ -53485,7 +53158,6 @@ gvs.edu.eg EG
 gvsmdewas.org IN
 gvsu.edu US
 gvt.com.br BR
-gvu.edu.ng NG
 gvun.cz CZ
 gvv.de DE
 gvweser-ems.de DE
@@ -53784,7 +53456,6 @@ hadashot.kiev.ua UA
 hadassahmagazine.org
 hadassahschool.com IL
 haddingtoncc.org.uk GB
-hadera-tour.city IL
 hadera.muni.il IL
 hadersdorf-kammern.gv.at AT
 haderslev.dk DK
@@ -53964,7 +53635,6 @@ hakuteisha.co.jp JP
 hakware.com
 hal-allergy.com NL
 hal-india.co.in IN
-halabtodaytv.net SY
 halamish.org
 halavluv.com IL
 halb.org US
@@ -53995,7 +53665,6 @@ halifax.ca CA
 halifaxindependentschool.ns.ca CA
 halifaxstanfield.ca CA
 halifaxvghnursesalumni.ca CA
-halifieldschools.com.ng NG
 haliliye.gov.tr TR
 halima-magazin.com
 halimperdanakusuma-airport.co.id ID
@@ -54031,7 +53700,6 @@ hallingdal-museum.no NO
 hallingdolen.no NO
 hallmarknews.com NG
 hallmarkuniversity.edu US
-hallmarkuniversity.edu.ng NG
 hallmarkworldschool.com IN
 hallofflame.org US
 hallokidsradio.nl NL
@@ -54205,7 +53873,6 @@ hanabi-jpa.jp JP
 hanada-plus.jp JP
 hanahou.com
 hanak-nabytek.cz CZ
-hanako.tokyo
 hanalani.org US
 hanam.go.kr KR
 hanami.pl PL
@@ -54276,7 +53943,6 @@ hanilnetworks.com KR
 hanilsf.co.kr KR
 hanilsteel.com KR
 haninge.se SE
-hanja.asia KR
 hanjin.co.kr KR
 hanjin.com KR
 hankahomesteadmuseum.org US
@@ -54529,7 +54195,6 @@ harmoniummuseum.ch CH
 harmony.co US
 harmony.co.za ZA
 harmonycenter.or.jp JP
-harmonypublishing.com.ng NG
 harmonypublishing.net NG
 harmonystructures.com.ua UA
 harmonytx.org US
@@ -54563,7 +54228,6 @@ harreslev-danske-skole.de DE
 harrietbeecherstowecenter.org US
 harrietvilleps.vic.edu.au AU
 harriman-house.com
-harriman.house
 harringtonmuseum.org.uk GB
 harrisdaleps.wa.edu.au AU
 harrisdaleshs.wa.edu.au AU
@@ -54846,7 +54510,6 @@ havering-college.ac.uk GB
 havernas.fr FR
 haveselskabet.dk DK
 havi-logistics.com DE
-havillauniversity.edu.ng NG
 havixbeck.de DE
 havlickovaborova.cz CZ
 havlikovaapoteka.cz CZ
@@ -55063,7 +54726,6 @@ hcs.school.nz NZ
 hcsnehrunagar.com IN
 hcsparta.cz CZ
 hcsps.sa.edu.au AU
-hcss.nl NL
 hcst.edu.in IN
 hcswaikato.school.nz NZ
 hct.ac.ae AE
@@ -55580,7 +55242,6 @@ helventech.com GR
 helvetas.org CH
 helvete-magazine.com
 helvetia.edu.co CO
-helvetica.today CH
 helvetisches-goldmuseum.ch CH
 helvoirt.net NL
 helwys.com US
@@ -55671,7 +55332,6 @@ henrysmithcharity.org.uk GB
 henrystewartpublications.com GB
 henrytyndale.hants.sch.uk GB
 henryviscardischool.org US
-hensarduniversity.edu.ng NG
 henschel-darmstadt.de DE
 henschel-schauspiel.de DE
 hensel-electric.de DE
@@ -55916,7 +55576,6 @@ herzogenburg.at AT
 herzoglichesgeorgianum.de DE
 herzogsdorf.at AT
 herzstiftung.de DE
-hes.lgbt FR
 hes.net
 hesaitech.com CN
 hesburger.fi FI
@@ -56047,7 +55706,6 @@ heysong.com.tw TW
 heytesbury.com.au AU
 heywoodsc.vic.edu.au AU
 heywoodwakefield.com
-hezekiah.edu.ng NG
 hezeribao.com
 hf-group.com DE
 hf.com
@@ -56202,7 +55860,6 @@ highlandmuseumofchildhood.org.uk GB
 highlandradio.com IE
 highlands.ac.uk JE
 highlandstoday.com
-highlandtech.edu.ng NG
 highlandwildlifepark.org.uk GB
 highlifehighland.com GB
 highlinetimes.com
@@ -56248,7 +55905,6 @@ hiia.hu HU
 hiidenkivi-lehti.fi FI
 hiihtomuseo.fi FI
 hiiohoi.fi FI
-hiisi.beer
 hiiumaa.ee EE
 hiiumaapruulikoda.ee EE
 hikarinokuni.co.jp JP
@@ -56305,7 +55961,6 @@ hillier.co.uk GB
 hillingdon.gov.uk GB
 hillingdontheatres.uk GB
 hillrag.com
-hillrangeschool.org.ng NG
 hills.qld.edu.au AU
 hills.sa.edu.au AU
 hillsdale.net
@@ -56581,7 +56236,6 @@ historychannel.it IT
 historycooperative.org
 historyextra.com
 historyindia.com IN
-historymatters.online
 historymuseum.am AM
 historymuseum.org BG
 historymuseumplovdiv.org BG
@@ -56600,7 +56254,6 @@ hit-radio.be BE
 hit.ac.in IN
 hit.ac.jp JP
 hit.com.au AU
-hit.gov.pk PK
 hit967.ae AE
 hita.es ES
 hitachi.com JP
@@ -57022,7 +56675,6 @@ hofvantwente.nl NL
 hogakustenairport.com SE
 hoganas.com SE
 hoganas.se SE
-hoganhost.com.ng NG
 hogarthshouse.org GB
 hognorsk.no NO
 hogrefe.de DE
@@ -57216,7 +56868,6 @@ holzverbindet.at AT
 holzwerken.net
 holzwickede.de DE
 homaio.com
-homaj.ng NG
 homarus.org CA
 homberg-efze.de DE
 homberg.ch CH
@@ -57301,7 +56952,6 @@ hondondelosfrailes.es ES
 hondschoote.fr FR
 hondutel.hn HN
 honenu.org.il IL
-honest.family JP
 honestbrew.co.uk GB
 honey.com US
 honeycouncil.ca CA
@@ -57481,7 +57131,6 @@ hornschuch.com DE
 hornsey-town-hall.org.uk GB
 hornsillustrated.com
 hornstein.at AT
-horoco.com.ng NG
 horowitzfreedomcenter.org US
 horrenbach-buchen.ch CH
 horrishill.com GB
@@ -58087,7 +57736,6 @@ huffer.co.nz NZ
 huflit.edu.vn VN
 hufs.ac.kr KR
 hug.ch CH
-hug.edu.ng NG
 hugenottenmuseum-berlin.de DE
 hugenottenmuseum.de DE
 hughbryden.com GB
@@ -58126,7 +57774,6 @@ huji.ac.il IL
 huk-wiebelskirchen.de DE
 huk24.de DE
 hukkerisha.com IN
-hukpoly.edu.ng NG
 hulhanegra.rs.gov.br BR
 huliot.co.il IL
 hull-college.ac.uk GB
@@ -58160,7 +57807,6 @@ humanistene.no NO
 humanistforlag.no NO
 humanistika.org
 humanistischverbond.nl NL
-humanists.international GB
 humanistsaustralia.org
 humanitariancoalition.ca CA
 humanitas.ro RO
@@ -58241,7 +57887,6 @@ hunre.edu.vn VN
 hunsgas.cz CZ
 hunspach.fr FR
 hunter-boot.com GB
-hunter.games CZ
 hunterandcook.com
 hunterdouglasgroup.com NL
 hunterfmradio.com UG
@@ -58630,7 +58275,6 @@ iam.ma MA
 iam.org.uk GB
 iamas.ac.jp JP
 iamcreate.ai
-iamdifferent.store TJ
 iamedu.org BD
 iamfe.org NO
 iamgold.com CA
@@ -58707,7 +58351,6 @@ iatul.org DE
 iau-aiu.net
 iau.edu.lc LC
 iau.org FR
-iaue.edu.ng NG
 iaui.gov.lv LV
 iav.ac.ma MA
 iav.com DE
@@ -58717,7 +58360,6 @@ ib-schulen.de DE
 ib.barclays
 ib1.cz CZ
 ib3.org ES
-ib8.asia PH
 iba.ac.id ID
 iba.org.il IL
 iba.waw.pl PL
@@ -58755,7 +58397,6 @@ ibbcollege.com IN
 ibbi.ac.id ID
 ibbi.gov.in IN
 ibbioetica.org ES
-ibbu.edu.ng NG
 ibbuniv.edu.ye YE
 ibbw-bw.de DE
 ibby.no NO
@@ -58927,7 +58568,6 @@ ibtauris.com GB
 ibte.edu.bn BN
 ibu.edu.ba BA
 ibu.edu.mk MK
-ibuam.edu.ng NG
 ibuk5do.go.kr KR
 ibupress.com MK
 ibv.org ES
@@ -59009,7 +58649,6 @@ icch-eg.com EG
 icciechiassisi.edu.it IT
 iccj.org DE
 iccmrt.ac.in IN
-iccon.gov.ng NG
 iccr.gov.in IN
 iccreabanca.it IT
 iccri.net ID
@@ -59161,7 +58800,6 @@ iconeye.com
 iconha.es.gov.br BR
 iconicbookpublishers.com
 iconics.com CZ
-iconicuniversity.edu.ng NG
 iconix.co.kr KR
 iconmagazine.co.uk GB
 iconmagazine.it IT
@@ -59177,12 +58815,10 @@ icorvietobaschi.edu.it IT
 icosmos.com.tw TW
 icosys.ch CH
 icp.cat ES
-icp.edu.ng NG
 icp.edu.pk PK
 icpa.ca CA
 icpac.net KE
 icpacchiotti-viarevel.edu.it IT
-icpc.gov.ng NG
 icperugia13.edu.it IT
 icperugia14.edu.it IT
 icperugia15.edu.it IT
@@ -59228,7 +58864,6 @@ icspoleto2.edu.it IT
 icspublications.org
 icssbhadrak.org IN
 icssr.org IN
-icsu.asia KR
 icsu.org ZA
 icsu.ro RO
 icsv.at AT
@@ -59327,7 +58962,6 @@ ideas.coop ES
 ideas.edu.co CO
 ideas.edu.pl PL
 ideasforus.org US
-ideaspace.club IN
 ideastatica.com CZ
 ideastore-kitsuki.com JP
 ideatfi.pl PL
@@ -59714,7 +59348,6 @@ igartubeitibaserria.eus ES
 igartza.net ES
 igaxes.org ES
 igb-berlin.de DE
-igbajopolytechnic.edu.ng NG
 igbauernhaus.de DE
 igbildendekunst.at AT
 igbj.org.bo BO
@@ -59853,7 +59486,6 @@ iheartrving.com
 iheggedal.no NO
 ihej.org FR
 ihes.ens.tn TN
-ihet.ens.tn TN
 ihf19.org.br BR
 ihgb.org.br BR
 ihgdf.com.br BR
@@ -59902,7 +59534,6 @@ ihvnigeria.org NG
 iiabank.com.jo JO
 iiagroup.co.in IN
 iiap.res.in IN
-iias.asia NL
 iib.com.ua UA
 iibf.org.in IN
 iibr.gov.il IL
@@ -60032,7 +59663,6 @@ iispv.ro RO
 iisriyadh.com SA
 iiss.it IT
 iiste.org
-iit.edu.ng NG
 iit.it IT
 iit.tn TN
 iita.org NG
@@ -60058,7 +59688,6 @@ ij.org US
 ijaci.mg.gov.br BR
 ijarmoa.gov.iq IQ
 ijbassnet.com
-ijbcoe.edu.ng NG
 ijcm.org.in IN
 ijdh.org US
 ijet.pl PL
@@ -60391,7 +60020,6 @@ ilyushin.org SU
 ilz.at AT
 ilza.pl PL
 im-muenchen.de DE
-im.gov.ng NG
 im.nrw DE
 ima-ucm.es ES
 ima.cz CZ
@@ -60590,7 +60218,6 @@ immenstadt.de DE
 immersivelabs.com US
 immi.gov.au AU
 immigration.go.kr KR
-immigration.gov.ng NG
 immigration.govt.nz NZ
 immingham-tc.gov.uk GB
 immissionsschutzdigital.de DE
@@ -60621,7 +60248,6 @@ imol.institute PL
 imolamusei.it IT
 imop.gr GR
 imosbrno.eu CZ
-imostate.gov.ng NG
 imotors.hn CN
 imotz.eus ES
 imp.ac.at AT
@@ -60695,7 +60321,6 @@ imprexa.com IT
 imprimerie-icn.fr FR
 imprimerie-moudon.ch CH
 imprimerieprogres.com
-imprimirfactura.online AR
 imprint.co.uk GB
 impro.co.il IL
 improper.com US
@@ -60736,7 +60361,6 @@ imstat.org US
 imsterberg.gv.at AT
 imsuc.ac.in IN
 imsueden.de CH
-imsuonline.edu.ng NG
 imt-mines-albi.fr FR
 imt.eu NL
 imt.ie IE
@@ -60884,7 +60508,6 @@ independencia.ce.gov.br BR
 independencia.rs.gov.br BR
 independent.co.ug UG
 independent.ie IE
-independent.ng NG
 independent24.com BD
 independentes.com.br BR
 independentfilmco.com
@@ -62341,7 +61964,6 @@ ira.go.ug UG
 iracema.rr.gov.br BR
 iracemapolis.sp.gov.br BR
 iraceminha.sc.gov.br BR
-irad.cm CM
 iradeum.com BG
 iradio.ie IE
 iradiofm.com ID
@@ -62569,7 +62191,6 @@ isaactheatreroyal.co.nz NZ
 isaaffik.org GL
 isaanz.org NZ
 isab.in IN
-isabee.cm CM
 isabel.eu BE
 isabella.net DK
 isabena.es ES
@@ -62650,7 +62271,6 @@ isdakar.org SN
 isdbd.org BD
 isdc.ac.in IN
 isdc.ch CH
-isdd.edu.sn SN
 isde.co.il IL
 isde.es ES
 isdoman.com OM
@@ -62854,7 +62474,6 @@ islzambia.org ZM
 ism.ac.jp JP
 ism.de DE
 ism.edu.mo CN
-ism.golf GB
 ism.kiev.ua UA
 ism.lt LT
 isma-benin.org BJ
@@ -63863,7 +63482,6 @@ jaborandi.sp.gov.br BR
 jaboti.pr.gov.br BR
 jaboticabal.sp.gov.br BR
 jabotinsky.org IL
-jabu.edu.ng NG
 jabugo.es ES
 jacabook.it IT
 jacana.co.za ZA
@@ -63950,7 +63568,6 @@ jafp.or.jp JP
 jaga.nl NL
 jagakarsa.ac.id ID
 jagannathmahavidyalaya.com IN
-jagannathuniversity.org IN
 jagareforbundet.se SE
 jagd-fischerei-museum.de DE
 jagdalecollege.com IN
@@ -64066,7 +63683,6 @@ jamanetwork.com
 jamanetwork.org
 jamaqueparadis.com
 jamas.or.jp JP
-jamb.gov.ng NG
 jambalo-cauca.gov.co
 jambeiro.sp.gov.br BR
 jambikota.go.id ID
@@ -64428,13 +64044,11 @@ jbpa.or.jp JP
 jbrj.gov.br BR
 jbs-trading.de DE
 jbs.com.br BR
-jbs.finance KZ
 jbs.org.jm JM
 jbschool.ae AE
 jbtmarel.com US
 jbtt.in IN
 jbu.edu US
-jbu.edu.ng NG
 jbv.in IN
 jbweld.com US
 jbzoo.org US
@@ -64567,7 +64181,6 @@ jeeveserp.com SE
 jeevesofbelgravia.co.uk GB
 jef.de DE
 jef.or.jp JP
-jefapuniversity.edu.ng NG
 jefbelgium.eu BE
 jeffcitymo.org US
 jefferson.edu US
@@ -64622,7 +64235,6 @@ jenevermuseum.be BE
 jenevermuseum.nl NL
 jengjong.tw TW
 jengraimukhcollege.org IN
-jenin.city PS
 jenins.ch CH
 jenkinsgroupinc.com
 jenkkifutis.fi FI
@@ -64758,10 +64370,8 @@ jevnaker.kommune.no NO
 jewel105.com CA
 jewel92.com CA
 jewel993.com CA
-jewelmodelschools.sch.ng NG
 jewelmuseum.go.kr KR
 jewelosco.com US
-jeweluniversity.edu.ng NG
 jewfri.kr KR
 jewinthecity.com US
 jewish-studies.org IL
@@ -64778,7 +64388,6 @@ jewishmuseum.lv LV
 jewishnews.com.ua UA
 jewishpress.com
 jewishpublicaffairs.org US
-jewishquarterly.org
 jewishrenaissance.org.uk GB
 jewishreviewofbooks.com
 jewishrhody.com
@@ -64862,7 +64471,6 @@ jhs.ac.in IN
 jhsementes.com.br BR
 jhsf.com.br BR
 jhsss.net
-jhu.edu.ng NG
 jhuapl.edu US
 jhubc.it IT
 jhunewsletter.com US
@@ -64892,10 +64500,8 @@ jietjodhpur.com IN
 jific.or.jp JP
 jifmar.net FR
 jig.jp JP
-jigawasavingsandloans.com.ng NG
 jigensha.info JP
 jigokudani-yaenkoen.co.jp JP
-jigpoly.edu.ng NG
 jihlavan.cz CZ
 jihlavsko.com CZ
 jihostroj.com CZ
@@ -65155,7 +64761,6 @@ jobu.ac.jp JP
 joburg.org.za ZA
 joburgtheatre.com ZA
 jobware.de DE
-jocaclaudino.pb.gov.br BR
 jocaseria.fr FR
 jocatop.fr FR
 joch.fr FR
@@ -65435,7 +65040,6 @@ journaldujeudi.com
 journalgazette.net
 journalism.org US
 journalisti.fi FI
-journalistik.online
 journalists.org US
 journallesoir.ca CA
 journallive.co.uk GB
@@ -65683,7 +65287,6 @@ jucati.pe.gov.br BR
 jucken.com DE
 jucurutu.rn.gov.br BR
 judcouncil.mn MN
-judd.online GB
 juddbooks.com GB
 judenau-baumgarten.at AT
 judenburg.at AT
@@ -66123,7 +65726,6 @@ kada.gov.my MY
 kadacademy.com NG
 kadaster.com NL
 kadcul.com JP
-kademic.com.ng NG
 kader.com.hk BE
 kadettikunta.fi FI
 kadettitoverikunta.fi FI
@@ -66143,8 +65745,6 @@ kadokawa.co.jp JP
 kadokawa.com.tw TW
 kadokawaharuki.co.jp JP
 kadomacity.org.zw ZW
-kadruwassa.ng NG
-kadunapoly.edu.ng NG
 kadwelinternationalschools.com NG
 kaeditions.com TN
 kaenerkinden.ch CH
@@ -66533,11 +66133,9 @@ kano-kensetsu.com JP
 kanoe.cz CZ
 kanonfm.com SE
 kanoogroup.com
-kanopoly.edu.ng NG
 kanoriabed-mkgh.com IN
 kanoriacollege.in IN
 kanoriaeducation.org IN
-kanoweccma.org.ng NG
 kanpurdehat.nic.in IN
 kanpurnagar.nic.in IN
 kanpurzoo.org IN
@@ -66667,7 +66265,6 @@ karanjiacollege.com IN
 karapatan.org PH
 karapinar.gov.tr TR
 karar.com TR
-karary.edu.sd SD
 karasjok.kommune.no NO
 karatas.bel.tr TR
 karatay.bel.tr TR
@@ -66720,7 +66317,6 @@ karjalalehti.fi FI
 karjalanheili.fi FI
 karjalanmaa.fi FI
 karjalansivistysseura.fi FI
-karkhana.asia
 karkkila.fi FI
 karkonoskietajemnice.pl PL
 karl-lappe-verlag.de DE
@@ -66866,7 +66462,6 @@ kassakmuzeum.hu HU
 kassalauni.edu.sd SD
 kassandra.gr GR
 kassel.de DE
-kassen.tokyo JP
 kassiopeia.net FI
 kast1370.com US
 kastamonu.bel.tr TR
@@ -66888,7 +66483,6 @@ kastner.at AT
 kastoria.gov.gr GR
 kasturibaibed.com IN
 kasturidevicollege.com IN
-kasu.edu.ng NG
 kasu.org US
 kasulutc.go.tz TZ
 kasvo.cz CZ
@@ -66952,7 +66546,6 @@ katrineholm.se SE
 katrust.org.uk GB
 kats.go.kr KR
 katsdorf.at AT
-katsinastate.gov.ng NG
 katso.fi FI
 katsrin.com SY
 katsuo.com.tw TW
@@ -67058,10 +66651,8 @@ kayafm.co.za ZA
 kayan.org.il IL
 kaye.ac.il IL
 kayellepress.com AU
-kayhan.london GB
 kaynakyayinlari.com
 kayser-threde.com DE
-kayser.space IT
 kayseri.bel.tr TR
 kaytannonmaamies.fi FI
 kaywon.ac.kr KR
@@ -67349,12 +66940,10 @@ kdru.edu.af AF
 kds.cz CZ
 kds.vic.edu.au AU
 kdsbaghelcollege.com IN
-kdsg.gov.ng NG
 kdsm17.com US
 kdu.ac.lk LK
 kdu.edu.ua UA
 kdu.md MD
-kdums.edu.ng NG
 kdv-group.com RU
 kdvr.com US
 kdvs.org US
@@ -67375,7 +66964,6 @@ keatsmuseum.frl NL
 keb.de DE
 keba.com AT
 keban.gov.tr TR
-kebbistate.gov.ng NG
 kebleprep.co.uk GB
 kebuena.com.mx MX
 kebuenapv.com MX
@@ -67390,7 +66978,6 @@ kecskemet.hu HU
 kedah.gov.my MY
 kedainiai.lt LT
 kedainiumuziejus.lt LT
-kedco.ng NG
 kedcs.com IN
 kedgley.school.nz NZ
 kedglobal.com KR
@@ -67631,7 +67218,6 @@ kephis.go.ke KE
 kepice.pl PL
 kepital.com KR
 kepler-museum.de DE
-kepler.finance CH
 kepler.org
 keplercollege.ac.rw RW
 kepner-tregoe.com
@@ -67793,7 +67379,6 @@ kewlox.be BE
 kewog.com DE
 key.com US
 key101fm.com US
-key2pay.online CA
 key2radio.co.uk GB
 keyboardmag.com
 keycdn.com
@@ -67984,11 +67569,9 @@ khadi.kharkov.ua UA
 khadims.com IN
 khadsecollege.in IN
 khai.edu UA
-khairun.edu.ng NG
 khak.com US
 khaleejtimes.com AE
 khalidilibrary.org PS
-khalili.foundation GB
 khalsaaid.org GB
 khalsacollege.edu.in IN
 khalsacollegepatiala.org IN
@@ -68323,7 +67906,6 @@ kinbooks.co.il IL
 kincardine.net CA
 kincardineairport.ca CA
 kincardinenews.com CA
-kind.financial
 kinda.se SE
 kindberg.at AT
 kindcentrumeigenwijze.nl NL
@@ -68364,7 +67946,6 @@ kingbelco.com VN
 kingcomics.com
 kingcounty.gov US
 kingdom.com.sa SA
-kingdom.golf
 kingdomcity.com NZ
 kingdomfm.co.uk GB
 kingfisher.com GB
@@ -68417,7 +67998,6 @@ kingstownradio.co.uk GB
 kingstreenews.com
 kingsturge.com
 kingsu.ca CA
-kingsuniversity.edu.ng NG
 kingsville.ca CA
 kingswarrington.com GB
 kingsway.school.nz NZ
@@ -68513,7 +68093,6 @@ kir-muenchen.de DE
 kir.pl PL
 kira-stiftung.de DE
 kiraka.de DE
-kirana.club IN
 kiranhospital.com IN
 kirapichi.net
 kiraz.gov.tr TR
@@ -68912,7 +68491,6 @@ kkyr.com US
 kkzufm.com US
 kkzx.com US
 kl.ac.at AT
-kl.gold CA
 klaas-und-kock.de DE
 klaasimuuseum.ee EE
 klab.jp JP
@@ -69018,7 +68596,6 @@ klempnerundkupferschmiedemuseum.eu DE
 klenk.de DE
 klenottv.cz CZ
 klenotyaurum.cz CZ
-kleos.space
 klepharm.edu IN
 klepierre.com FR
 klepp.kommune.no NO
@@ -69065,7 +68642,6 @@ kliment-ohridski-zlatovrah.com BG
 kliment-ohridski.com BG
 kliment-popovo.com BG
 kliment-school.com BG
-klimentohridski.site BG
 klimentvarna.com BG
 klimontow.pl PL
 klimt-zentrum.at AT
@@ -69266,7 +68842,6 @@ kmlc.net
 kmm-vin.info BE
 kmmb.cz CZ
 kmmcolleges.ac.in IN
-kmmits.com IN
 kmmk.net.ua UA
 kmmo.com US
 kmmuseum.com CN
@@ -69762,7 +69337,6 @@ kokuyocamlin.com IN
 kokw.be BE
 kol-barama.co.il IL
 kol-play.co.il IL
-koladaisiuniversity.edu.ng NG
 kolarovo.sk SK
 kolb-wellpappe.de DE
 kolb.ch CH
@@ -69899,7 +69473,6 @@ koms.se SE
 komsa.com
 komterm.cz CZ
 komu.com US
-komu.edu.ng NG
 komubook.com.ua UA
 komuna-dragash.org XK
 komunitasbambu.id ID
@@ -70352,7 +69925,6 @@ kp.org.pl PL
 kp.pl PL
 kp.ua UA
 kpa.co.ke KE
-kpakpandofm.com.ng NG
 kpanradio.com US
 kpaos.ac.th TH
 kpap.go.id ID
@@ -70872,9 +70444,7 @@ kscbnews.net US
 kscdr.org.sa SA
 kscetv.com US
 kscg.co.kr KR
-kschstidah.edu.ng NG
 kscj.ac.in IN
-kscoe.edu.ng NG
 kscollege.org IN
 kscpac.org IN
 kscst.org.in IN
@@ -71010,16 +70580,13 @@ ksu.ac.in IN
 ksu.ac.jp JP
 ksu.ac.ke KE
 ksu.edu.kz KZ
-ksu.edu.ng NG
 ksu.edu.ph PH
 ksu.edu.sa SA
 ksu.lt LT
 ksucta.kg KG
 ksue.edu.ua UA
-ksukabba.edu.ng NG
 ksul.cz CZ
 ksum.com US
-ksusta.edu.ng NG
 ksv-sport.at AT
 ksv.at AT
 ksvira.edu.in IN
@@ -71303,7 +70870,6 @@ kuludonline.com QA
 kuluttaja.fi FI
 kuluttajariita.fi FI
 kulyatushariah.edu.pk PK
-kum.edu.ng NG
 kumamori.org JP
 kumamoto-airport.co.jp JP
 kumamoto-hsu.ac.jp JP
@@ -71374,7 +70940,6 @@ kunstfort.nl NL
 kunstforum-gummersbach.de DE
 kunstforumeifel.de DE
 kunstgussmuseum-lauchhammer.de DE
-kunsthal.gent BE
 kunsthalkade.nl NL
 kunsthalle-detroit.org
 kunsthalle-mannheim.de DE
@@ -71492,7 +71057,6 @@ kuroshima.org JP
 kurow.eu PL
 kursana.de DE
 kursbuch-online.de DE
-kursbuch.online
 kursenai.lt LT
 kurseongcollege.net IN
 kurseongmunicipality.org IN
@@ -71529,7 +71093,6 @@ kusi.com US
 kust.edu.pk PK
 kustom-life.de DE
 kustomfootwear.com
-kustwudil.edu.ng NG
 kusw.ac.jp JP
 kuszh.ch CH
 kut.fi FI
@@ -71558,7 +71121,6 @@ kuurojenmuseo.fi FI
 kuusamo.fi FI
 kuvempucollege.com IN
 kuvert.com.ua UA
-kuw.edu.ng NG
 kuwaitchamber.org.kw KW
 kuwaittimes.net KW
 kuwana-library.jp JP
@@ -71657,23 +71219,16 @@ kvvp.com.ua UA
 kw-software.de DE
 kw.be BE
 kwa.de DE
-kwacoetl.edu.ng NG
 kwadknsp.com US
 kwahiatonhk.com CA
 kwamthevoice.com US
 kwangju.co.kr KR
 kwantum.nl NL
-kwaracails.edu.ng NG
-kwarastate.gov.ng NG
-kwarastatepolytechnic.edu.ng NG
 kwasaland.com.my MY
 kwassui.ac.jp JP
-kwasu.edu.ng NG
 kwax.com US
 kwc-culemborg.nl NL
 kwck999.com US
-kwcoeilorin.edu.ng NG
-kwcoeoro.edu.ng NG
 kwdi.re.kr KR
 kwe.co.jp JP
 kwekwepoly.ac.zw ZW
@@ -71817,7 +71372,6 @@ kyticesvetla.cz CZ
 kyu-dent.ac.jp JP
 kyu-kan.co.jp JP
 kyu.ac.ug UG
-kyuko.asia JP
 kyukyo-u.ac.jp JP
 kyungbang.co.kr KR
 kyungdosinmoon.com KR
@@ -72406,12 +71960,9 @@ lagor.fr FR
 lagorce33.fr FR
 lagord.fr FR
 lagosmepb.org NG
-lagosppa.gov.ng NG
-lagosresidents.gov.ng NG
 lagosresilience.net NG
 lagosscholarship.org NG
 lagosschoolsonline.com NG
-lagosstate.gov.ng NG
 lagostelevision.com NG
 lagostina.it IT
 lagouesniere.fr FR
@@ -72886,7 +72437,6 @@ landleven.nl NL
 landline.media
 landlinemag.com
 landmarken-ag.de DE
-landmarkhotels.com.ng NG
 landmarkspace.co.uk GB
 landmines.org.uk GB
 landor.com
@@ -73381,13 +72931,11 @@ lasgarden.org US
 lashburn.ca CA
 lasherencias.es ES
 lashigueras.gov.ar AR
-lashmaregulations.com.ng NG
 lashormazas.es ES
 lashurdes.org ES
 lasierpe.es ES
 lasierra-cauca.gov.co CO
 lasikmd.com CA
-lasimra.gov.ng NG
 lasin.pl PL
 lasirena.es ES
 lask.pl PL
@@ -73407,7 +72955,6 @@ lasouche.fr FR
 lasova.org.il IL
 laspalmasgc.es ES
 lasparejas.gov.ar AR
-laspec.gov.ng NG
 laspedrosas.es ES
 laspenasderiglos.es ES
 lasportiva.com IT
@@ -73441,7 +72988,6 @@ lastorresdecotillas.es ES
 lastradainternational.org PL
 lastrasdecuellar.es ES
 lastrasdelpozo.es ES
-lastveb.com.ng NG
 lasuavecita1071.com US
 lasuissa.it IT
 lasunka.com UA
@@ -73733,7 +73279,6 @@ lawdcollege.com IN
 lawei.nl NL
 lawgazette.co.uk GB
 lawinstitute.am AM
-lawma.gov.ng NG
 lawmaking.academy UA
 lawnmowerworld.co.uk GB
 lawrenceacademy.org US
@@ -73817,7 +73362,6 @@ lbpost.com US
 lbrce.ac.in IN
 lbresearch.com
 lbriper.org IN
-lbs.edu.ng NG
 lbs.tn TN
 lbsbedcollege.com IN
 lbscollege.com IN
@@ -73880,7 +73424,6 @@ lcslions.org US
 lcss.lt LT
 lcsun-news.com US
 lcu.edu US
-lcu.edu.ng NG
 lcup.edu.ph PH
 lcv.org US
 lcwc.ac.uk GB
@@ -73974,7 +73517,6 @@ leadermt.com RU
 leaderpost.com CA
 leaderpub.com
 leaders-university.net TN
-leadership.ng NG
 leadershipinstitute.org US
 leadersmag.com
 leaderspirit.ca CA
@@ -74192,7 +73734,6 @@ lefennec.com MA
 leferre.fr FR
 leffrinckoucke.fr FR
 lefilmfrancais.com FR
-lefkadia.wine RU
 lefkosabelediyesi.org
 lefkosaturkbelediyesi.org CY
 leflon.ch CH
@@ -74218,7 +73759,6 @@ legacybox.com
 legacyca.com US
 legacyleap.ai
 legacypro.com US
-legacyschools.sch.ng NG
 legacytheatrect.org US
 legal-agenda.com TN
 legal.ca CA
@@ -74268,7 +73808,6 @@ legolanddiscoverycentre.com DE
 legonbotanicalgardens.com GH
 legorreta.eus ES
 legouray.fr FR
-legrandfrere.africa BF
 legrandjardin-editions.fr FR
 legrandnarbonne.com FR
 legrandr.com FR
@@ -75308,7 +74847,6 @@ library-matsusaka.jp JP
 library-mito.jp JP
 library-mobara.jp JP
 library-shiojiri.jp JP
-library.africa
 library.ck.ua UA
 library.cv.ua UA
 library.gov.mo CN
@@ -75862,7 +75400,6 @@ linhauni.com.br BR
 linhof.de DE
 linia.com.pl PL
 lining.com KY
-link-assistant.com BY
 link-busters.com
 link.ch CH
 link.nyc
@@ -76409,7 +75946,6 @@ lmsglobal.com
 lmsys.org
 lmtc.gov.np NP
 lmtribune.com
-lmu.edu.ng NG
 lmwindpower.com DK
 lmwm.org LB
 ln24.be BE
@@ -76499,7 +76035,6 @@ localbtv.com
 localfm.ca CA
 localfoodplus.ca CA
 localgiving.com
-localgovernment.ng NG
 localgovernmentmag.co.nz NZ
 localgrenada.com US
 locallifesc.com
@@ -77105,7 +76640,6 @@ loxblog.com IR
 loxxess.com DE
 loyalistcollege.com CA
 loyno.edu US
-loyola.ac.tz TZ
 loyola.edu.mx MX
 loyola.vic.edu.au AU
 loyolabbsr.org IN
@@ -77176,7 +76710,6 @@ lral.lv LV
 lrb.co.uk GB
 lrc.nl NL
 lrc.or.jp JP
-lrcn.gov.ng NG
 lrguas.ch CH
 lrinstitute.com IN
 lrinstitutes.com IN
@@ -77224,7 +76757,6 @@ lse.ac.uk GB
 lsec.ac.uk GB
 lseg.com GB
 lselectric.co.kr KR
-lsetf.ng NG
 lsf.go.id ID
 lsf.or.jp JP
 lsfp.sn SN
@@ -77718,7 +77250,6 @@ luxinnovation.lu LU
 luxinternational.com CH
 luxlait.lu LU
 luxman.com JP
-luxmundiuniversity.edu.ng NG
 luxn.com US
 luxoft.com VN
 luxor-airport.com EG
@@ -77746,7 +77277,6 @@ luzein.ch CH
 luzerne.edu US
 luzernerousse.com CA
 luzes.gal ES
-luziania.go.gov.br BR
 luzillat.net FR
 luzille.fr FR
 luzinopolis.to.gov.br BR
@@ -77760,7 +77290,6 @@ lv.nl NL
 lvdgroup.com
 lvet.edu.ua UA
 lvia.it IT
-lviv.name UA
 lviv.pro UA
 lviv.travel UA
 lvivcenter.org UA
@@ -77995,7 +77524,6 @@ maastrichtuniversity.nl NL
 maasurajgroups.org IN
 maasveren.nl NL
 maaswaalcollege.nl NL
-maaun.edu.ng NG
 maavald.ee EE
 maavdspmfzd.co.in IN
 maayanmagazine.com IL
@@ -78221,7 +77749,6 @@ madonnadellastella.eu IT
 madonnadelparto.it IT
 madonnadelpontetna.it IT
 madonnamilicia.it IT
-madonnauniversity.edu.ng NG
 madparis.fr FR
 madrange.fr FR
 madranges.fr FR
@@ -78322,7 +77849,6 @@ magcloud.com
 magcollege.com IN
 magda.sp.gov.br BR
 magdalena.gob.ar AR
-magdalena.gov.co CO
 magdalensberg.gv.at AT
 magdeburg.de DE
 magden.ch CH
@@ -78351,7 +77877,6 @@ magic1067.com US
 magic1073.com US
 magic1073fm.com US
 magic1340am.com US
-magic899.fm PH
 magic925.com MX
 magic949.ca CA
 magic951.com US
@@ -78392,7 +77917,6 @@ maglite.com
 magmafollonica.it IT
 magna.com CA
 magnabohemia.cz CZ
-magnabureau.space MA
 magnac-laval.fr FR
 magnapolonia.com.pl PL
 magnaradio.co.uk GB
@@ -80040,7 +79564,6 @@ mankindproject.org
 manley.com
 mann-hummel.com DE
 manna.aero
-mannaacademy.sch.ng NG
 mannafields.org.uk GB
 mannaiautos.com QA
 manndat.de DE
@@ -80144,7 +79667,6 @@ manxnationalheritage.im IM
 manxradio.com
 manxwt.org.uk IM
 manyanet-alcobendas.org ES
-manyworlds.place
 manz-automation.com DE
 manzanaldelbarco.net ES
 manzanaldelosinfantes.es ES
@@ -80181,7 +79703,6 @@ mapleleaf.ca CA
 maplesoft.com CA
 mapn.ro RO
 mapnawagonpars.com IR
-mapoly.edu.ng NG
 mapotic.com CZ
 mappe.de DE
 mapple.co.jp JP
@@ -80230,7 +79751,6 @@ marat.fr FR
 marata.rs.gov.br BR
 marathon.ca CA
 marathon.gr GR
-marathon.store EC
 marathonoil.com US
 marathonpetroleum.com US
 marau.ba.gov.br BR
@@ -80457,7 +79977,6 @@ marine.cz CZ
 marine.ie IE
 marineandports.bm BM
 marineconservation.org.au AU
-marineforum.online DE
 marinehist.dk DK
 marineland.co.nz NZ
 marineland.es ES
@@ -80516,7 +80035,6 @@ marita.no NO
 maritechgroup.com GR
 maritiemonderwijs.be BE
 maritim.de DE
-maritimeacademy.gov.ng NG
 maritimeconservatory.com CA
 maritimeelectric.com CA
 maritimemuseum.co.nz NZ
@@ -80973,7 +80491,6 @@ masts.ac.uk GB
 masueco.es ES
 masumiyetmuzesi.org TR
 masuunibrunou.fi FI
-masvingocity.org.zw ZW
 masvision.es ES
 maszewo.pl PL
 maszol.ro RO
@@ -81015,7 +80532,6 @@ matematikdunyasi.org
 matenadaran.am AM
 mater-dolorosa-lankwitz.de DE
 mater.ie IE
-materchristi.sch.ng NG
 materdei.ac.th TH
 materdei.ie IE
 materdei.org.au AU
@@ -81153,7 +80669,6 @@ matzingen.ch CH
 mau-nau.org.ua UA
 mau.ac.mw MW
 mau.edu.eg EG
-mau.edu.ng NG
 mau.edu.np NP
 mau.se SE
 maua.ba.gov.br BR
@@ -81194,7 +80709,6 @@ mausefalle.ch CH
 mauser.com DE
 mauserpackaging.com DE
 mausu.net JP
-mautech.edu.ng NG
 mautern.at AT
 mautern.com AT
 mauthausen-memorial.org AT
@@ -81288,10 +80802,8 @@ maxtv.ch CH
 maxus-danmark.dk CN
 maxus-motor.gr CN
 maxus-motors.at CN
-maxus.autos CN
 maxus.cl CN
 maxus.co.za CN
-maxus.com.bn CN
 maxus.com.gt CN
 maxus.com.hk CN
 maxus.com.pa CN
@@ -81545,7 +81057,6 @@ mcccalicut.org IN
 mcccampusschool.edu.in IN
 mccd.edu US
 mccdistrict.org US
-mcchristianschooljos.com.ng NG
 mcclatchy.com US
 mccollege.edu.bd BD
 mccollege.edu.in IN
@@ -81601,7 +81112,6 @@ mci.org.br BR
 mci.pl PL
 mciaa.gov.ph PH
 mcicoach.com
-mciu.edu.ng NG
 mcjalandhar.in IN
 mcjamnagar.com IN
 mck-bydgoszcz.pl PL
@@ -81640,7 +81150,6 @@ mcnikolatesla.hr HR
 mcny.edu US
 mcomi.com CA
 mconet.hu HU
-mcons.edu.ng NG
 mcoptic.ch CH
 mcot.net TH
 mcpaper.de DE
@@ -81673,7 +81182,6 @@ mctrek.de DE
 mctt.org.in IN
 mcu.ac.in IN
 mcu.ac.th TH
-mcu.edu.ng NG
 mcu.edu.ph PH
 mcv-eg.com EG
 mcvelox.cz CZ
@@ -81697,7 +81205,6 @@ md-th.de DE
 md-wl.de DE
 mda.cat ES
 mda.gov.sa SA
-mda.space CA
 mdahn.fr FR
 mdanderson.org US
 mdatraining.com GB
@@ -82021,7 +81528,6 @@ medien-recht.com AT
 mediena.lt LT
 medienboard.de DE
 medience.co.kr KR
-mediendiskurs.online
 medienforum-bersenbrueck.de DE
 mediengruppe-thueringen.de DE
 medienhausaachen.de DE
@@ -82198,7 +81704,6 @@ mei-avivim.co.il IL
 mei-shikma.co.il IL
 meia.edu.cv CV
 meica.de DE
-meico.studio PL
 meida.org.il IL
 meienried.ch CH
 meierijstad.nl NL
@@ -82236,7 +81741,6 @@ meinlbank.com AT
 meinlpercussion.com DE
 meinongmoonlight.com
 meinperfekterlebenslauf.de DE
-meintvshop.online DE
 meionews.com BR
 meionorte.com BR
 meir-panim.org.il IL
@@ -82323,7 +81827,6 @@ mellishoeco.com IR
 mellow947.fm PH
 mellowrecords.com IT
 mellumrat.de DE
-melly.taxi PL
 melmagazine.com
 melo.com.ar AR
 melodia.com.br BR
@@ -82604,7 +82107,6 @@ mercycoburg.catholic.edu.au AU
 mercycollege.edu.in IN
 mercycorps.org US
 mercyhurst.edu US
-mercymedicaluniversity.edu.ng NG
 mercymissionworld.org
 mercymounthawk.ie IE
 mercypak.org PK
@@ -82881,7 +82383,6 @@ metcalfesfood.com
 metcap.com CA
 metconcerts.com CA
 meteo.bg BG
-meteo.expert
 meteo.gov.gh GH
 meteo.gov.ua UA
 meteo.hr HR
@@ -83427,7 +82928,6 @@ microstep.eu SK
 microstudio.it IT
 microtec.eu
 microtest.com.tw TW
-microtest.ltd TW
 microvast.com
 microwavenews.com
 mictech.ac.in IN
@@ -83927,7 +83427,6 @@ minjasafnreykjavikur.is IS
 minjastofnun.is IS
 minjoksa.org
 minjust.gov.ua UA
-minjustice.cm CM
 minkema.nl NL
 minken1975.com JP
 minky.com
@@ -84214,13 +83713,11 @@ mistore.jp JP
 mistra.org SE
 mistral-engines.com
 mistralservice.it IT
-mistress.agency
 misuratau.edu.ly LY
 misyjne.pl PL
 mit-helbred.dk DK
 mit-italia.it IT
 mit.ac.ke KE
-mit.asia IN
 mit.gl GL
 mit.gov.tr TR
 mita.lt LT
@@ -84306,7 +83803,6 @@ mitwitz.de DE
 mitzach.fr FR
 miu.edu US
 miu.edu.mn MN
-miu.edu.ng NG
 miu.edu.pk PK
 miuegypt.edu.eg EG
 miumiu.com IT
@@ -84473,7 +83969,6 @@ mkt.gov.ba BA
 mktek.com.ua UA
 mktrutnov.cz CZ
 mku.ac.ke KE
-mku.edu.ng NG
 mkukinanyota.com TZ
 mkur.ac.rw RW
 mkushicouncil.gov.zm ZM
@@ -84540,7 +84035,6 @@ mlp.cz CZ
 mlq.qc.ca CA
 mlqu.edu.ph PH
 mlrsm.com IN
-mlscn.gov.ng NG
 mlse.com CA
 mlsm.in IN
 mlssoccer.com US
@@ -84654,7 +84148,6 @@ mnaha.lu LU
 mnau.edu.ua UA
 mnb.mn MN
 mnbaq.org CA
-mnbc.asia PG
 mnbc.ca CA
 mnbg.org US
 mnc-comics.com ID
@@ -84796,7 +84289,6 @@ mochimag.com
 moclinejo.es ES
 mococa.sp.gov.br BR
 mocomuseum.com NL
-mocped.edu.ng NG
 moct.gov.so SO
 mocta.org NL
 mocu.ac.tz TZ
@@ -84925,7 +84417,6 @@ moee.gov.eg EG
 moeggers.at AT
 moehlin.ch CH
 moel.go.kr KR
-moelagos.gov.ng NG
 moelan-sur-mer.bzh FR
 moelbling.at AT
 moelleforum.dk DK
@@ -85281,7 +84772,6 @@ mondragon.fr FR
 mondragone.net IT
 mondriaanhuis.nl NL
 monduzzieditoriale.it IT
-moneaguecollege.edu.jm JM
 monega.de DE
 monell.org US
 monello.fr FR
@@ -85899,7 +85389,6 @@ moreno.gov.ar AR
 moreno.pe.gov.br BR
 morepower.com.ph PH
 morepublishers.be BE
-moreradio.online GB
 moreshet.org IL
 morestel.com FR
 morethanjustparks.com
@@ -85993,7 +85482,6 @@ morrodagarca.mg.gov.br BR
 morronedelsannio.com IT
 morroredondo.rs.gov.br BR
 morroreuter.rs.gov.br BR
-morrow.health SG
 morschach.ch CH
 morschwiller-le-bas.fr FR
 morshausen.de DE
@@ -86011,7 +85499,6 @@ mortsdelarue.org
 morula.com.br BR
 morungaba.sp.gov.br BR
 morungexpress.com IN
-morvarid.pub IR
 morvillers.fr FR
 moryn.pl PL
 mos-cso.cz CZ
@@ -86138,7 +85625,6 @@ motogori.com IT
 motogpcorporate.com ES
 motoguzzi.com IT
 motoman.com
-motoradio.online RU
 motorboatsmonthly.co.uk GB
 motorbuch-versand.de DD
 motorbuch.de DE
@@ -86190,7 +85676,6 @@ motuekadistrictmuseum.org.nz NZ
 motzkin.co.il IL
 mou-oudenaarde.be BE
 mouans-sartoux.net FR
-mouau.edu.ng NG
 mouaze.fr FR
 mouchamps.com FR
 moudon.ch CH
@@ -86886,7 +86371,6 @@ mtv.es ES
 mtv.fi FI
 mtv.hu HU
 mtv.it IT
-mtv.pics UA
 mtv.pl PL
 mtv.ro RO
 mtv.se SE
@@ -86960,7 +86444,6 @@ muddy-frogpond.de DE
 mude.edu.mm MM
 mude.pt PT
 mudgeeguardian.com.au AU
-mudiameuniversity.edu.ng NG
 mudic.es ES
 mudima.net IT
 mudis.it IT
@@ -87572,7 +87055,6 @@ museelaurier.com CA
 museelesecqdestournelles.fr FR
 museemagazine.com
 museemaquettebois.fr FR
-museemaritime.cm CM
 museemarsillargues.fr FR
 museemedecine.be BE
 museemilitaire.ch CH
@@ -88683,7 +88165,6 @@ museuvillalobos.org.br BR
 musgravegroup.com IE
 music-ceret.com FR
 music-channel.ro RO
-music-zone.store RU
 musica-net.jp JP
 musicacademy.edu.az AZ
 musicajazz.it IT
@@ -88763,7 +88244,6 @@ muslimaid.org GB
 muslimblocks.com
 muslimgirl.com
 muslimhands.org.uk GB
-muslimnews.com.ng NG
 muslimsunrise.com
 muslingebyen.dk DK
 musmacscinat.mk MK
@@ -89699,7 +89179,6 @@ nac.nsw.edu.au AU
 nac.org.za ZA
 nac.org.zm ZM
 nac.org.zw ZW
-naca.gov.ng NG
 nacada.go.ke KE
 nacb.org.bw BW
 nacc.gov.ph PH
@@ -89707,7 +89186,6 @@ nacc.or.ke KE
 naccnt.ca CA
 nacdonline.org
 nacestu.cz CZ
-nacetem.gov.ng NG
 nachiketainstitute.com IN
 nacimiento.es ES
 nacionalclasica.com.ar AR
@@ -89760,12 +89238,9 @@ naeil.com KR
 naeleonard.ro RO
 naemi-wilke-stift.de DE
 naerataometi.ee EE
-naerls.gov.ng NG
 naf.no NO
 naf.org
 nafa.edu.sg SG
-nafdac.gov.ng NG
-nafec.org.ng NG
 nafigate.com CZ
 nafosted.gov.vn VN
 nafotil.cz CZ
@@ -89813,7 +89288,6 @@ nagoyatv.com JP
 nagpurairport.in IN
 nagra.ch CH
 nagra.com CH
-nagra.vision CH
 nagraaudio.com CH
 nagrapublications.co.uk GB
 nagrieyehospital.org IN
@@ -89821,7 +89295,6 @@ nahalal.co.il IL
 nahar.co.il IL
 nahariya.muni.il IL
 naharnet.com
-nahcon.gov.ng NG
 nahda.edu.sd SD
 nahdaschools.com AE
 nahdetmisrbookstore.com EG
@@ -90071,20 +89544,16 @@ napolisotterranea.org IT
 napolitivu.tv IT
 napower.com
 napp.uz UZ
-napps.com.ng NG
 napr.gov.ge GE
 napsteam.com IT
 napster.com
 napsugar.ro RO
-naptin.gov.ng NG
-naptip.gov.ng NG
 napubcoonline.com US
 napvilagkiado.hu HU
 naqa.gov.ua UA
 naqaa.gm GM
 naqaae.eg EG
 naqs.go.kr KR
-naqs.gov.ng NG
 naque.mg.gov.br BR
 naquera.es ES
 nar.az AZ
@@ -90236,7 +89705,6 @@ nasol.no NO
 naspaa.org US
 naspers.com ZA
 naspo.org US
-nasrda.gov.ng NG
 nasrdacbss.com NG
 nasri.gov.al AL
 nassaucountyny.gov US
@@ -90259,10 +89727,8 @@ natalandia.mg.gov.br BR
 natashadenona.com
 natboard.edu.in IN
 natc.org.ua UA
-natccc.gov.ng NG
 natcen.ac.uk GB
 natco.gov.pk PK
-natcopharma.site IN
 natechnikum.at AT
 natercia.mg.gov.br BR
 naters.ch CH
@@ -90274,7 +89740,6 @@ natgeotv.com AE
 nathan.fr FR
 nathusius.pl PL
 natic.cz CZ
-nation.africa KE
 nation.co.ke KE
 nation.com.pk PK
 nation1.net
@@ -90378,7 +89843,6 @@ nationalzoo.com.au AU
 nationalzoo.gov.lk LK
 nationaudio.com KE
 nationlinktelecom.com SO
-nationradio.london GB
 nationradio.wales GB
 nationstranslation.com CA
 nationtv.tv TH
@@ -90657,7 +90121,6 @@ naza.com.my MY
 nazabradli.cz CZ
 nazaha.gov.sa SA
 nazaha.iq IQ
-nazap.org.ng NG
 nazaredamata.pe.gov.br BR
 nazareno.mg.gov.br BR
 nazarepaulista.sp.gov.br BR
@@ -90685,7 +90148,6 @@ nbbmuseum.be BE
 nbc-nagasaki.co.jp JP
 nbc.aero RU
 nbc.ca CA
-nbc.gov.ng NG
 nbc.org.bd BD
 nbc26.tv US
 nbc33.com US
@@ -90709,7 +90171,6 @@ nbdpress.com CN
 nbe.com.eg EG
 nbe.gov.ge GE
 nber.org US
-nbet.com.ng NG
 nbf.ae AE
 nbf.no NO
 nbfgr.res.in IN
@@ -90765,12 +90226,9 @@ nbscollege.co.in IN
 nbsj.com CN
 nbssa.rs RS
 nbt.dk DK
-nbte.gov.ng NG
 nbtindia.gov.in IN
-nbts.edu.ng NG
 nbu.ac.jp JP
 nbu.bg BG
-nbu.edu.ng NG
 nbu.gov.cz CZ
 nbu.uz UZ
 nbuv.gov.ua UA
@@ -90846,7 +90304,6 @@ ncda.gov.ph PH
 ncda.gov.rw RW
 ncdc-gkp.in IN
 ncdc.ge GE
-ncdc.gov.ng NG
 ncdc.org.ly LY
 ncdcr.gov US
 ncdot.gov US
@@ -90893,7 +90350,6 @@ ncm.gov.sa SA
 ncmb.gov.ph PH
 ncmf.gov.ph PH
 ncmh.org.sa SA
-ncmm.gov.ng NG
 ncn.gov.pl PL
 ncnewsonline.com US
 ncnewspress.com
@@ -90960,7 +90416,6 @@ nczisk.sk SK
 nd-park.jp JP
 nd.gov.hk HK
 nd.nl NL
-nda.edu.ng NG
 nda.gov.ly LY
 ndapa.org US
 nday.te.ua UA
@@ -90971,7 +90426,6 @@ ndc.edu.bd BD
 ndc.edu.in IN
 ndc.org IN
 ndcm.edu.bd BD
-nddc.gov.ng NG
 nddcbru.org.uk GB
 nddcjaam.com IN
 nddl.mil.kr KR
@@ -90985,7 +90439,6 @@ ndfhs.org.uk GB
 ndfr.nl NL
 ndhm.gov.in IN
 ndibk.com UA
-ndic.org.ng NG
 ndidn.org.ua UA
 ndiop.kiev.ua UA
 ndiresurs.gov.ua UA
@@ -91035,7 +90488,6 @@ ndtv.com IN
 ndtv.in IN
 ndu.ac.at AT
 ndu.edu.az AZ
-ndu.edu.ng NG
 ndu.edu.ph PH
 ndu.edu.ua UA
 nduat.org IN
@@ -91222,7 +90674,6 @@ nema.fo FO
 nema.go.ke KE
 nema.go.ug UG
 nema.gov.au AU
-nema.gov.ng NG
 nema.kn KN
 neman-lida.com BY
 nembg.com BG
@@ -91274,7 +90725,6 @@ nenrin.or.jp JP
 nentershausen.de DE
 neo-opsis.ca CA
 neo.cz CZ
-neo.eco
 neo.edu US
 neo1.ch CH
 neo2.com
@@ -91376,7 +90826,6 @@ nesola.de DE
 nespera.gal ES
 nespouls.fr FR
 nespresso.com CH
-nesrea.gov.ng NG
 ness-tech.co.il IL
 ness.com
 nesseby.kommune.no NO
@@ -91474,7 +90923,6 @@ networkinternationalschool.com MM
 networksolutions.com AU
 networkworld.com
 netz-duesseldorf.de DE
-netz.com.ng NG
 netzeitung.de DE
 netzero.net
 netzkino.de DE
@@ -91702,7 +91150,6 @@ newdelhiairport.in IN
 newdur.ac.uk GB
 neweasterneurope.eu
 newellbrands.com US
-newenergy.is IS
 newenergyblue.com
 newenglandskimuseum.org US
 neweracollege.ac.bw BW
@@ -91714,12 +91161,10 @@ newfamily.org.il IL
 newfillmore.com
 newfm.com.au AU
 newforestwildlifepark.co.uk GB
-newgateuniversityminna.edu.ng NG
 newgen.cz CZ
 newgenerationschools.com EG
 newgold.com
 newguardsgroup.com IT
-newhallschool.com.ng NG
 newham.ac.uk GB
 newham.gov.uk GB
 newhamrecorder.co.uk GB
@@ -91853,7 +91298,6 @@ newsdemocratleader.com US
 newseum.org US
 newsguardtech.com US
 newsherald.com
-newsjournal.com.ng NG
 newskoolmedia.nl NL
 newsleader.com US
 newsmarket.com.tw TW
@@ -91941,7 +91385,6 @@ newvoicemedia.com
 newvoices.org US
 neww.org.pl PL
 newwalkmagazine.com GB
-newwayuk.com.ng NG
 newwestcity.ca CA
 newwomanindia.com
 newworld.ac DM
@@ -92051,7 +91494,6 @@ nfunorge.org NO
 ng-check.com NG
 ng.se SE
 nga.gov.au AU
-nga.gov.ng NG
 ngataonga.org.nz NZ
 ngatapuwae.school.nz NZ
 ngatawa.school.nz NZ
@@ -92061,7 +91503,6 @@ ngc.edu.bd BD
 ngc.nsw.edu.au AU
 ngdek.com BG
 ngef.org US
-ngflibrary.org.ng NG
 ngfs.org US
 ngh.on.ca CA
 nghc.com SA
@@ -92187,7 +91628,6 @@ niagaraparks.com CA
 niagaswadaya.co.id ID
 niapune.com IN
 nias.ac.jp JP
-nias.gov.ng NG
 niauditoffice.gov.uk GB
 niaz.nl NL
 niazkamenec.org.ua UA
@@ -92384,8 +91824,6 @@ nifc.pl PL
 nifdindia.com IN
 nifds.go.kr KR
 nifla.org
-nifor.gov.ng NG
-nifor.org.ng NG
 nifrel.jp JP
 nifro.no NO
 nifs.ac.lk LK
@@ -92397,11 +91835,8 @@ nifu.no NO
 nig.ac.jp JP
 nigc.gov
 nigde.bel.tr TR
-nigeria.gov.ng NG
 nigeriainfo.fm NG
 nigerianobservernews.com NG
-nigerianports.gov.ng NG
-nigerianstat.gov.ng NG
 nigeriaprivateschools.com NG
 nigeritelimited.com NG
 nightboat.org US
@@ -92441,7 +91876,6 @@ nihonwellness.jp JP
 nihonyakka.jp JP
 nihr.ac.uk GB
 nihs.gov.lk LK
-nihsa.gov.ng NG
 nihss.ac.za ZA
 nihu.jp JP
 nii.res.in IN
@@ -92514,7 +91948,6 @@ niku-mansei.com JP
 niku.no NO
 nikuy-rosh.co.il IL
 nil.no NO
-nilds.gov.ng NG
 nile.or.kr KR
 nileacademy.ca CA
 nilecruisers.com EG
@@ -92540,21 +91973,17 @@ nilufer.bel.tr TR
 nim.co.il IL
 nim.uz UZ
 nima.nl NL
-nimasa.gov.ng NG
 nimaxtheatres.com GB
 nimba-editions.com CI
 nimbi.dk DK
 nimblebit.com
 nimbus.ca CA
 nimbusbooks.ch CH
-nimc.gov.ng NG
 nimd.org NL
-nimet.gov.ng NG
 nimh.nl NL
 nimhans.ac.in IN
 nimlas.fi FI
 nimpe.vn VN
-nimr.gov.ng NG
 nimr.org.in IN
 nimra.in IN
 nimrd.ro RO
@@ -93008,7 +92437,6 @@ nmt.go.tz TZ
 nmtctamale.edu.gh GH
 nmu.ac.in IN
 nmu.bg BG
-nmu.edu.ng NG
 nmu.org.ua UA
 nmu.university UA
 nmumagic.nl NL
@@ -93031,10 +92459,8 @@ nni.com.sg SG
 nnit.com DK
 nnkm.no NO
 nnm.cz CZ
-nnmda.gov.ng NG
 nnpcgroup.com NG
 nnpz.com.ua UA
-nnra.gov.ng NG
 nnrg.edu.in IN
 nns.cz CZ
 nnsl.com CA
@@ -93048,7 +92474,6 @@ no1royalcrescent.org.uk GB
 no2ragging.org
 no9.co.jp JP
 no99.ee EE
-noa.gov.ng NG
 noah.co.jp JP
 noahsarkzoofarm.co.uk GB
 noailhac19.fr FR
@@ -93627,7 +93052,6 @@ norzinco.de DE
 nos.nl NL
 nos.pt PT
 nosara-estates.com
-nosdra.gov.ng NG
 noserialnumber.org GB
 noseweek.co.za ZA
 noshowmuseum.com CH
@@ -93651,7 +93075,6 @@ nosycrow.com GB
 nota-bene.ca CA
 nota.dk DK
 notam02.no NO
-notap.gov.ng NG
 notar.at AT
 notaria2facatativa.com.co CO
 notaria2floridablanca.com CO
@@ -93709,7 +93132,6 @@ nottinghamshire.gov.uk GB
 nottwil.ch CH
 notzar.co.il IL
 notzmetall.ch CH
-nou.edu.ng NG
 nouan-le-fuzelier.fr FR
 nouans.fr FR
 nouic.fr FR
@@ -93720,7 +93142,6 @@ nous.run
 nous.tv CA
 noushoritzons.cat
 nouveau-monde.net FR
-nouvelle-aquitaine.science FR
 nouvelle-librairie.com FR
 nouvelle-planete.ch CH
 nouvellecite.fr FR
@@ -93976,7 +93397,6 @@ nowyprometeusz.pl PL
 nowysacz.pl PL
 nowystaw.pl PL
 nowystylgroup.com PL
-nowyswiat.online PL
 nowytarg.pl PL
 nowyteatr.org PL
 nowyteatr.pl PL
@@ -94016,14 +93436,12 @@ npc.edu.lb LB
 npchristian.org US
 npcil.nic.in IN
 npdc.govt.nz NZ
-npf.gov.ng NG
 npfychina.com CN
 npg.bg BG
 npgc.in IN
 npgcollegebarahalganj.in IN
 npgteteven.bg BG
 npgvm-lovech.com BG
-nphcda.gov.ng NG
 nphil.gov.lr LR
 nphl.gov.np NP
 nphm.org US
@@ -94163,7 +93581,6 @@ nrrl.no NO
 nrru.ac.th TH
 nrs.co.uk GB
 nrs.com
-nrs.gov.ng NG
 nrsc.gov.gh GH
 nrsw.de DE
 nrt.dk DK
@@ -94230,11 +93647,9 @@ nshomeshopping.com KR
 nshs.co.uk GB
 nsi.com.na NA
 nsi.or.kr KR
-nsib.gov.ng NG
 nsicop-cpsnr.ca CA
 nsingurukul.com IN
 nsis1862.ca CA
-nsitf.gov.ng NG
 nsjbi.com
 nsk.com JP
 nsk.hr HR
@@ -94298,7 +93713,6 @@ nsu.edu.pk PK
 nsu.kg KG
 nsu.org NO
 nsu.org.nz NZ
-nsuk.edu.ng NG
 nsumt.uz UZ
 nsuok.edu US
 nsuu.org US
@@ -94315,7 +93729,6 @@ nt-art.net UA
 nt.gov.au AU
 nta.co.il IL
 nta.co.jp JP
-nta.ng NG
 ntag.com.br BR
 ntagil.org RU
 ntb.no NO
@@ -94338,14 +93751,12 @@ ntg.no NO
 ntgazeta.info
 nthposition.com GB
 nthword.com
-ntic.edu.ng NG
 nticentral.org
 ntin.edu.tw TW
 ntk.kz KZ
 ntk.no NO
 ntlp.go.tz TZ
 ntma.ie IE
-ntnc.org.np NP
 ntnews.com IN
 ntnews.com.au AU
 ntng.gr GR
@@ -94474,7 +93885,6 @@ nublaskov-shumen.eu BG
 nubrmiladinovi.com BG
 nubsk.edu.mk MK
 nuc.edu.bd BD
-nuc.edu.ng NG
 nucaniginchev.com BG
 nucba.ac.jp JP
 nuce.edu.vn VN
@@ -94747,7 +94157,6 @@ nvmoudenbosch.nl NL
 nvngu.in.ua UA
 nvo.fr FR
 nvp.se SE
-nvri.gov.ng NG
 nvrpa.org US
 nvsu.edu.ph PH
 nvu.bg BG
@@ -94791,7 +94200,6 @@ nwrc.gov.eg EG
 nwsa.org US
 nwsnet.or.jp JP
 nwspk.com GB
-nwssu.edu.ph PH
 nwstraits.org US
 nwt.cz CZ
 nwt.se SE
@@ -94800,9 +94208,7 @@ nwtminingheritage.com CA
 nwtrek.org US
 nwtresearch.com CA
 nwtspor.ca CA
-nwu.edu.ng NG
 nwu.edu.ph PH
-nwus.edu.ng NG
 nwv-bremen.de DE
 nwv.at AT
 nxbgd.vn VN
@@ -95044,7 +94450,6 @@ oassis.co.in IN
 oasttheatre.com GB
 oatlands.net IE
 oau.edu.sd SD
-oaugf.ng NG
 oav.edu.in IN
 oaxaca.gob.mx MX
 ob.co.kr BR
@@ -95465,7 +94870,6 @@ odratzheim.fr FR
 odri-ua.com
 odsherreds-zoo.dk DK
 odtempo.cz CZ
-oduduwauniversity.edu.ng NG
 oduvs.edu.ua UA
 odwalla.com
 odyssee-interactive.com
@@ -95604,7 +95008,6 @@ oferinvest.com IL
 off---white.com IT
 off-press.org GB
 offagrams.org NG
-offahealthtech.edu.ng NG
 offaly.ie IE
 offalyexpress.ie IE
 offenbach.de DE
@@ -95683,7 +95086,6 @@ oggau.at AT
 oggen.org.il IL
 oggi.it IT
 oggi.tv
-ogharapoly.edu.ng NG
 oghb.be BE
 ogi.at AT
 ogijares.es ES
@@ -95716,8 +95118,6 @@ ogrodzieniec.pl PL
 ogs.it IT
 ogspeaks.com
 ogtr.gov.au AU
-ogtv.com.ng NG
-ogunradio.ng NG
 oguz-ih.gov.az AZ
 ogv-online.de DE
 ogv.cz CZ
@@ -95807,7 +95207,6 @@ oilandgasworld.ca CA
 oilgas.gov.tm TM
 oilon.com FI
 oilsearch.com PG
-oinor.space BR
 oinville.com FR
 oir-ihpan.edu.pl PL
 oireachtas.ie IE
@@ -95832,7 +95231,6 @@ oitv.net BR
 oiu.ac.jp JP
 oj991.com US
 ojaifestival.org US
-ojajauniversity.edu.ng NG
 ojaswini.org IN
 ojc.de DE
 ojcowskiparknarodowy.pl PL
@@ -95876,7 +95274,6 @@ okd.cz CZ
 okedu.in IN
 okegawa-library.jp JP
 okehampton.gov.uk GB
-okeosanyintoluchst.edu.ng NG
 okess.edu.gh GH
 okezone.com ID
 okf.cz CZ
@@ -96041,7 +95438,6 @@ olightworld.com
 oliimpe.com FR
 olim-beyahad.org.il IL
 olimpia.sp.gov.br BR
-olimpic.college UA
 olimpicastereo.com.co CO
 olimpijski.pl PL
 olimpionoronha.mg.gov.br BR
@@ -96141,7 +95537,6 @@ oltrelinux.com
 oluce.com IT
 oluladecastro.es ES
 olumawu.org NG
-olumawu.org.ng NG
 olupaseka.cz CZ
 olvallee.fr FR
 olvcbasisschool.be BE
@@ -96362,7 +95757,6 @@ onehopewine.com
 onehotbook.cz CZ
 oneida.com US
 oneidadispatch.com
-oneify.money AU
 oneillseaodyssey.org US
 onein9.org.il IL
 oneinternationalschool.edu.ph PH
@@ -96547,7 +95941,6 @@ oostgelre.nl NL
 ooststellingwerf.nl NL
 oostwold-airport.nl NL
 oostzaan.nl NL
-oouagoiwoye.edu.ng NG
 oouchiyama-zoo.com JP
 oouvr.gov.ua UA
 op.cz CZ
@@ -96894,7 +96287,6 @@ orbitabikes.com
 orbital.pt PT
 orbitalmarine.com GB
 orbitalmicro.com GB
-orbitalparadigm.space ES
 orbitbooks.net
 orbitealuminae.com CA
 orbitmediaonline.com US
@@ -97032,7 +96424,6 @@ oriente.sp.gov.br BR
 orienteerumine.ee EE
 orif.ch CH
 orifarm.com DK
-origami.ng NG
 origin-gi.com CH
 original-bootcamp.com US
 original.com.br BR
@@ -97211,7 +96602,6 @@ ort.ro RO
 orta.gov.tr TR
 ortale.fr FR
 ortaoyuncular.com TR
-ortas.online SY
 ortc.fr FR
 ortega-tolima.gov.co CO
 ortegaloil.es ES
@@ -97344,14 +96734,12 @@ osim.ro RO
 osir.olsztyn.pl PL
 osiriskiado.hu HU
 osisanijez.rs RS
-osisat.edu.ng NG
 osjakow.pl PL
 osk.at AT
 oskaloosa.com
 oskarkokoschka.at AT
 oskarshamn.se SE
 oskarshamnsgrafiska.se SE
-oskol.city RU
 osl.no NO
 osler-sk.ca CA
 oslip.at AT
@@ -97398,7 +96786,6 @@ osp.nu
 ospelt.li DE
 ospetefisandor.edu.rs RS
 ospina-narino.gov.co CO
-ospoly.edu.ng NG
 ospupinzemun.edu.rs RS
 osram.com DE
 oss.nl NL
@@ -97407,7 +96794,6 @@ ossademontiel.es ES
 ossages.fr FR
 ossariocustoza.it IT
 ossc.com.kw KW
-ossceila.edu.ng NG
 osserain-rivareyte.fr FR
 osservatorioalpinisticolecchese.com IT
 osservatorioletterario.net
@@ -97434,7 +96820,6 @@ osteo-rennes.fr FR
 osteopathic.org
 osteopathie.de DE
 osteopathy.org.uk GB
-osteoporosis.foundation CH
 oster.no NO
 osteraker.se SE
 osterburg-foerderverein.de DE
@@ -98198,7 +97583,6 @@ ourobranco.rn.gov.br BR
 ouroeste.sp.gov.br BR
 ourofino.mg.gov.br BR
 ouropreto.mg.gov.br BR
-ourorb.energy GB
 ouroverde.sc.gov.br BR
 ouroverde.sp.gov.br BR
 ourpalm.com CN
@@ -98271,7 +97655,6 @@ outline.dk DK
 outlook.com CO
 outlookafghanistan.net AF
 outlookindia.com
-outlookmagazine.ca CA
 outofafricapark.com US
 outoftheboxchurch.com US
 outokummunkaupunki.fi FI
@@ -98486,11 +97869,7 @@ oykrushare.com BG
 oylesidren.bg BG
 oyonnax.fr FR
 oyorooms.com IN
-oyostate.gov.ng NG
 oyposten.no NO
-oyscatech.edu.ng NG
-oyscoel.edu.ng NG
-oysconme.edu.ng NG
 oysho.com
 oystercatcherpress.com GB
 oystermag.com AU
@@ -98527,7 +97906,6 @@ ozp.cz CZ
 ozpsav.sk SK
 ozptu.com
 ozracing.com IT
-ozrealty.house US
 ozsk.pl PL
 ozskolstva.sk SK
 ozveshalom.org.il IL
@@ -98566,7 +97944,6 @@ paas.sk SK
 paasda.org US
 paastjo.org US
 paatos.fi FI
-paau.edu.ng NG
 paaz.com.ua UA
 pabellon6.org ES
 pabellondelanavegacion.com ES
@@ -98783,7 +98160,6 @@ pakersi.pl PL
 pakfactory.com CA
 pakhuishoorn.nl NL
 pakistan.gov.pk PK
-pakistanpressfoundation.org
 pakistantimes.net PK
 pakistanunionnorway.com NO
 pakistanwest.com
@@ -99024,7 +98400,6 @@ pamukkalekaymakamligi.gov.tr TR
 pan-energy.com AR
 pan.pl DE
 panaceatrust.org GB
-panaf.sch.ng NG
 panafbooks.com GB
 panairenvestnik.com BG
 panalearning.com IN
@@ -99207,7 +98582,6 @@ papint.school.nz NZ
 papir.kiev.ua UA
 papirus.ua UA
 papiu.ro RO
-papotin.site
 papouch.com CZ
 papouscizoo.cz CZ
 papplewick.org.uk GB
@@ -99542,7 +98916,6 @@ parquesreunidos.com ES
 parra.catholic.edu.au AU
 parragon.com GB
 parrano.it IT
-parresia.com.ng NG
 parrhesia-verlag.com DE
 parrhesiajournal.org AU
 parrisislandmuseum.com US
@@ -99785,7 +99158,6 @@ patriotledger.com
 patriotprep.com US
 patriyarkhat.org.ua UA
 patrizia.ag DE
-patrizia.foundation DE
 patriziapepe.com IT
 patrocinio.mg.gov.br BR
 patrociniodomuriae.mg.gov.br BR
@@ -99810,7 +99182,6 @@ paturnpike.com US
 patydoalferes.rj.gov.br BR
 pau-au.net ET
 pau.ac.pg PG
-pau.edu.ng NG
 paucasals.org ES
 paudalho.pe.gov.br BR
 paudalho.sp.gov.br BR
@@ -99857,7 +99228,6 @@ paulolopes.sc.gov.br BR
 pauloramos.ma.gov.br BR
 paulpozozzamuseum.de DE
 paulsvalleydailydemocrat.com
-pauluniversity.edu.ng NG
 paulwurth.com LU
 pauly1866.com IT
 paunat.fr FR
@@ -100079,7 +99449,6 @@ pctlive.org US
 pctoday.com
 pctpress.org
 pcu.edu.in IN
-pcu.edu.ng NG
 pcu.edu.ph PH
 pcua.university
 pculture.org US
@@ -100157,7 +99526,6 @@ peacefmonline.com GH
 peacegarden.com US
 peacehavencouncil.co.uk GB
 peacehealth.org US
-peacelanduni.edu.ng NG
 peacelink.it IT
 peacemagazine.org
 peacemala.org.uk GB
@@ -100172,7 +99540,6 @@ peacetvbangla.com AE
 peachgrove.school.nz NZ
 peachproperty.com CH
 peachythemagazine.com
-peacockcoejalingo.edu.ng NG
 peacocktheatre.com GB
 peak.ai GB
 peakaso.com SK
@@ -100338,7 +99705,6 @@ peirce.edu US
 peirenepress.com GB
 peisa.com.pe PE
 peixotodeazevedo.mt.gov.br BR
-pejman.foundation IR
 pejucara.rs.gov.br BR
 pekabeta.com
 pekalongankab.go.id ID
@@ -100371,7 +99737,6 @@ pelhamlabhs.org US
 pelhamprepacademy.org US
 pelhrimovsko.cz CZ
 pelican.com
-pelicon.beer SI
 pelikan.com DE
 pelikanen.no NO
 pelileo.gob.ec EC
@@ -100529,7 +99894,6 @@ pentahotels.com
 pentainvestments.com JE
 pentair.com GB
 pentameters.co.uk GB
-pentecost.pub
 pentecostaltheology.org
 pentera.io IL
 penthalaz.ch CH
@@ -100567,7 +99931,6 @@ peoplesscienceinstitute.org
 peoplestheatre.co.uk GB
 peoplesworld.org
 peoriaaz.gov US
-peow.studio SE
 pepco.cz CZ
 pepejeans.com ES
 pepephone.com ES
@@ -100629,7 +99992,6 @@ perfetto.info DE
 perfil.com AR
 perfilm.cz CZ
 perfo.si SI
-perform.ink
 performancebikes.co.uk GB
 performancebmwmag.com
 performancecar.co.nz NZ
@@ -101347,7 +100709,6 @@ phcc.qa QA
 phcm.co.il IL
 phcs.nsw.edu.au AU
 phct.com.tn TN
-phed.com.ng NG
 phel.ch CH
 phenomenventures.com RU
 phenomic.de DE
@@ -101393,7 +100754,6 @@ phillymagicgardens.org US
 philo-celtic.com US
 philokles.org
 philologiamediana.com
-philomath.edu.ng NG
 philosmus.org
 philosophie.ch CH
 philosophy.ua UA
@@ -101429,7 +100789,6 @@ phoenixmovies.net US
 phoenixpubliclibrary.org US
 phoenixreisen.com DE
 phoenixrescuemission.org US
-phoenixuniversity.edu.ng NG
 phokwit.ac.th TH
 phonehouse.es NL
 phonexia.com CZ
@@ -101507,7 +100866,6 @@ piacatu.sp.gov.br BR
 piacenza1733.it IT
 piacenzamusei.it IT
 piaget.com CH
-piagetcoe.edu.ng NG
 piakrems.ac.at AT
 piamonte-cauca.gov.co CO
 pianc.org BE
@@ -101803,7 +101161,6 @@ pinkafeld-online.at AT
 pinkcross.ch CH
 pinkelephant.nl NL
 pinko.it IT
-pinko.online US
 pinktherapy.org GB
 pinnaclehealth.org US
 pinocchio.it IT
@@ -102147,7 +101504,6 @@ pland.gov.hk CN
 planeadores.cl CL
 planes.es ES
 planet-exotica.com FR
-planet101fm.ng NG
 planeta.es AR
 planeta.rio BR
 planeta.tv BG
@@ -102227,7 +101583,6 @@ plasticsnews.com
 plastinarium.de DE
 plaston.com
 plastove-vyrobky.cz CZ
-plasu.edu.ng NG
 plaswijckpark.nl NL
 plataforma-llengua.cat ES
 plataforma-pep.org ES
@@ -102310,7 +101665,6 @@ plechatel.fr FR
 pledran.bzh FR
 pleguien.fr FR
 pleiadbooks.com BG
-pleiades.online VG
 pleias.fr DE
 pleigne.ch CH
 plein-theater.nl NL
@@ -102364,7 +101718,6 @@ ploiesti.ro RO
 plombiereslesbains.fr FR
 plomelin.bzh FR
 plomeur.com FR
-plomin.club UA
 plomodiern.bzh FR
 plonkreplonk.ch CH
 plopsa.be BE
@@ -102482,7 +101835,6 @@ pmav.es.gov.br BR
 pmb.ro RO
 pmb.si SI
 pmbg.es.gov.br BR
-pmbgs-abeokuta.org.ng NG
 pmbp.rj.gov.br BR
 pmbs.ac.id ID
 pmbvt.sc.gov.br BR
@@ -102605,7 +101957,6 @@ pmtresdemaio.com.br BR
 pmu.edu IN
 pmu.edu.sa SA
 pmu.in.ua UA
-pmuc.cm CM
 pmv.ac.in IN
 pmv.org.rs RS
 pmvanini.com.br BR
@@ -102709,7 +102060,6 @@ pocrane.mg.gov.br BR
 pocruises.com GB
 pocruises.com.au AU
 pod-point.com
-pod.space SE
 podarcollege.com IN
 podareducation.org IN
 podartteducation.in IN
@@ -102868,7 +102218,6 @@ polarityltd.com US
 polaroid.com NL
 polaroideyewear.com CH
 polarpark.no NO
-polarresearch.center TR
 polatli.gov.tr TR
 polatyol.com TR
 polawein.ch CH
@@ -103211,7 +102560,6 @@ pontefractandcastlefordexpress.co.uk GB
 ponteix.ca CA
 pontenova.mg.gov.br BR
 pontepreta.rs.gov.br BR
-ponterra.eco GB
 ponteselacerda.mt.gov.br BR
 ponteserrada.sc.gov.br BR
 pontesgestal.sp.gov.br BR
@@ -103715,7 +103063,6 @@ powerview-pinefalls.com CA
 powiat-tomaszowski.com.pl PL
 powietjrt.in IN
 powkiddy.com CN
-powy.energy IT
 powys.gov.uk GB
 poxoreu.mt.gov.br BR
 poy.es EE
@@ -104225,7 +103572,6 @@ pressreader.com NZ
 presstalis.fr FR
 prestfelde.co.uk GB
 prestigegwl.org IN
-prestigeists.sch.ng NG
 prestigemagazine.com.pl PL
 prestigeschool.org IN
 prestolabs.io
@@ -104358,7 +103704,6 @@ prime-holdings.jp JP
 prime.be BE
 prime.edu.np NP
 prime1tv.com SY
-prime9ja.com.ng NG
 primeag.vn VN
 primeasiatv.com CA
 primecredit.com.hk HK
@@ -104378,7 +103723,6 @@ primerarchives.com
 primeroscristianos.com ES
 primescholars.com
 primetals.com GB
-primeuniversity.edu.ng NG
 primevisakha.edu.in IN
 primis.cz CZ
 primo.com DK
@@ -104457,7 +103801,6 @@ priorylsst.co.uk GB
 prioryruskin.co.uk GB
 priorywitham.co.uk GB
 priroda.cz CZ
-priroda.science
 prirodnjackicentar.rs RS
 prirodovedci.cz CZ
 prisa.com ES
@@ -104553,7 +103896,6 @@ proctors.org US
 procuratura.md MD
 procurement.gov.ge GE
 procurementgroup.co.uk GB
-proda.gov.ng NG
 prodemge.gov.br BR
 prodemos.nl NL
 prodiako.de DE
@@ -104573,7 +103915,6 @@ profax.ch CH
 profe.cz CZ
 profel.com.pl PL
 profemmes.org RW
-professional.wiki DE
 professionalartistmag.com
 professionaldistributormagazine.com
 professionalpensions.com
@@ -104633,7 +103974,6 @@ projecteuclid.org
 projectexploration.org US
 projectharar.org GB
 projecthealthychildren.com
-projectmoon.studio KR
 projectxarchive.com US
 projekthtl.cz CZ
 projekttheater.de DE
@@ -104650,7 +103990,6 @@ prokopovich.com.ua UA
 prokuraturos.lt LT
 prolactal.com AT
 proleb.net AT
-prolec.energy
 prolifeaction.org US
 prolisok.org UA
 proliteracy.org US
@@ -104717,7 +104056,6 @@ property24.com
 propertyfinder.com
 propertymanagementinc.com US
 propertynotify.co.uk GB
-propertypro.ng NG
 propertyweek.com
 prophete.net DE
 propheticai.co
@@ -104761,7 +104099,6 @@ prosperitynow.org US
 prospettivaeditrice.it IT
 prosport.ro RO
 prosportsadvice.com IE
-prosquad.consulting IN
 prost-journal.at AT
 prostatacancerforbundet.se SE
 prostejov.eu CZ
@@ -105113,7 +104450,6 @@ ptchem.pl PL
 ptcnetwork.tv IN
 ptcnews.tv IN
 ptcpunjabi.co.in IN
-ptdf.gov.ng NG
 ptdiab.pl PL
 pte.hu HU
 pte.mb.ca CA
@@ -105163,7 +104499,6 @@ ptpb.cz CZ
 ptpioneer.com US
 ptrdi.com IN
 ptrktcollege.in IN
-pts.space DE
 pts15.at AT
 pts3.at AT
 ptsc.com.vn VN
@@ -105256,7 +104591,6 @@ publicschoolreview.com US
 publicsector.sa.gov.au AU
 publicsecurityllc.com
 publicservice.go.ug UG
-publicservices.international FR
 publicspace.eu
 publicstorage.com US
 publiesp.es ES
@@ -105424,7 +104758,6 @@ puls4.com AT
 puls8.ch CH
 pulsartheatre.com GR
 pulsary.com.ua UA
-pulse.ng NG
 pulse1.co.uk GB
 pulse2.co.uk GB
 pulsechronicles.com US
@@ -105450,7 +104783,6 @@ pumpaid.org GB
 pumphouse.info GB
 pumpkinpatchusa.com
 pumpumpum.com IN
-pums.edu.ng NG
 pumyang.co.kr KR
 pumyang.net KR
 pun.be BE
@@ -105465,7 +104797,6 @@ punemirror.com IN
 punenagarvachan.org IN
 punerailwaypolice.gov.in IN
 punhlaingschool.com MM
-puni.edu.ng NG
 punjab.gov.in IN
 punjab.gov.pk PK
 punjabandsind.bank.in IN
@@ -106250,7 +105581,6 @@ raasepori.fi FI
 raayland.nl NL
 rab.cat ES
 rab.co.jp JP
-rab.equipment
 rab.gov.rw RW
 raba.hu HU
 rabaneradelpinar.com ES
@@ -106260,7 +105590,6 @@ rabasacycle.com ES
 rabastensdebigorre.fr FR
 rabat-les-trois-seigneurs.com FR
 rabatzoo.ma MA
-rabbi.agency IL
 rabbit.cz CZ
 rabbitchotysany.cz CZ
 rabe-gb.de DE
@@ -106407,7 +105736,6 @@ radio.katowice.pl PL
 radio.li LI
 radio.naklo.pl PL
 radio.opole.pl PL
-radio.org.ng NG
 radio.org.pl PL
 radio.rzeszow.pl PL
 radio1.be BE
@@ -106885,9 +106213,6 @@ radionet.pl PL
 radioneumarkt.ro RO
 radionewengland.net US
 radionica.rocks CO
-radionigeria.gov.ng NG
-radionigeriakaduna.gov.ng NG
-radionigerialagos.gov.ng NG
 radionikita.tv GR
 radionikkei.jp JP
 radionl.com CA
@@ -107473,7 +106798,6 @@ ramapgcollege.com IN
 ramart.org US
 ramat-gan.muni.il IL
 ramat-hasharon.muni.il IL
-ramatpoly.edu.ng NG
 ramaz.org US
 rambaudvillage.fr FR
 rambolitrain.com FR
@@ -107530,7 +106854,6 @@ ramstore.com.mk RU
 ramusa.org US
 ramygala.lt LT
 ran.org US
-rana.com.ng NG
 rana.kommune.no NO
 ranaghatcollege.org.in IN
 ranbircollegesangrur.in IN
@@ -107798,7 +107121,6 @@ rayaq-lebanon.com LB
 rayatshikshan.edu IN
 raydiumelectronics.com HK
 raygunrevival.com
-rayhaanuniv.edu.ng NG
 rayhouse.com KR
 rayjacobsschool.com NG
 raymarine.co.uk GB
@@ -107862,7 +107184,6 @@ rbi.org.in IN
 rbj.net
 rbk.ac.th TH
 rbk.de DE
-rbk.money
 rbkia.org IN
 rbks.org IN
 rblandmark.com
@@ -108068,7 +107389,6 @@ rduirapuru.com.br BR
 re-amemiya.co.jp JP
 re-poly3d.com SG
 re-ver.co.jp JP
-rea.gov.ng NG
 reachforchange.org SE
 reachmd.com
 reachout.com AU
@@ -108162,7 +107482,6 @@ realsitiodecovadonga.com ES
 realsociedadgeografica.com
 realville.fr FR
 realvnc.com
-reas.red ES
 reaseheath.ac.uk GB
 reasonstudios.com SE
 reavipingo.com
@@ -108274,7 +107593,6 @@ recreio.com.br BR
 recreio.mg.gov.br BR
 recreo.gob.ar AR
 recruit-holdings.com JP
-rectem.edu.ng NG
 rectglb.org IN
 recticel.com BE
 recto-verseau.ch CH
@@ -108861,7 +108179,6 @@ renfrewontario.com CA
 renfrewtoday.ca CA
 rengl.cz CZ
 rengroup.com RU
-renk-magazin.de DE
 renko-seura.fi FI
 renkum.nl NL
 renmat.no NO
@@ -109184,7 +108501,6 @@ revistaccinformacion.net
 revistaclarin.com
 revistaclij.com
 revistacneip.org
-revistacontenido.com
 revistacrisis.com EC
 revistacrisis.com.ar AR
 revistacritica.es ES
@@ -109448,7 +108764,6 @@ rheinzink.com DE
 rhema.co.nz NZ
 rhemacentralcoast.com.au AU
 rhemanigeria.com
-rhemauniversity.edu.ng NG
 rhenag.de DE
 rhenen.nl NL
 rheumaliga.ch CH
@@ -109722,7 +109037,6 @@ rigonidiasiago.com IT
 rigonidiasiago.de IT
 rigonidiasiago.es IT
 rigonidiasiago.fr IT
-rigonidiasiago.international IT
 rigonidiasiago.it IT
 rigonidiasiago.nl IT
 rigonidiasiago.pl IT
@@ -110111,7 +109425,6 @@ rivisteweb.it IT
 rivka.org.il IL
 rivm.nl NL
 rivolet.fr FR
-rivoluzione.red IT
 riwal.com
 riwatch.in IN
 rixensart.be BE
@@ -110279,7 +109592,6 @@ rmr-gmbh.de DE
 rmrc.res.in IN
 rmrcbbsr.gov.in IN
 rmrcne.org.in IN
-rmrdc.gov.ng NG
 rms-austria.at AT
 rms-fulda.de DE
 rms.wa.edu.au AU
@@ -110343,7 +109655,6 @@ rntcollege.in IN
 rntgcs.com IN
 rntgroup.edu.in IN
 rnu.com.uy UY
-rnu.edu.ng NG
 rnu.tn TN
 rnz.co.nz NZ
 rnzb.org.nz NZ
@@ -110510,7 +109821,6 @@ rocket-co.jp JP
 rocket.com US
 rocketdogrescue.org US
 rocketmortgage.com US
-rocketpi.space CN
 rockfm.co.uk GB
 rockfm.co.za ZA
 rockfm.fm ES
@@ -110883,7 +110193,6 @@ rooster101.ky KY
 roostercountry.com US
 rootsmagazine.nl NL
 rootsofempathy.org CA
-rootz.com
 rooven.eu PL
 roovtect.com TH
 ropa-maschinenbau.de DE
@@ -110971,7 +110280,6 @@ rosehillschool.co.uk GB
 rosehilltheatre.co.uk GB
 roseira.sp.gov.br BR
 rosel.fr FR
-rosemont.ie IE
 rosen.de DE
 rosenbauer.com DE
 rosenberg-gmbh.com
@@ -111163,7 +110471,6 @@ rotterdamsradiomuseum.nl NL
 rotterdamthehagueairport.nl NL
 rottweil.de DE
 rotunda.ie IE
-rotweissrot.fan AT
 roubenkyroubal.cz CZ
 roubia.fr FR
 roubion.com FR
@@ -111486,7 +110793,6 @@ rsg.co.za ZA
 rsgb.org.uk GB
 rsgc.ac.in IN
 rsh.de DE
-rshpda.gov.ng NG
 rshu.edu.ua UA
 rsicorp.com
 rsil.no NO
@@ -111538,7 +110844,6 @@ rstmh.org GB
 rsts.cz CZ
 rsu.ac.th TH
 rsu.edu US
-rsu.edu.ng NG
 rsu.edu.ph PH
 rsu.edu.sd SD
 rsu.edu.so SO
@@ -111839,7 +111144,6 @@ rums.ms
 rumseyhall.org US
 run.ai IL
 run.be BE
-run.edu.ng NG
 runa.com.ua UA
 runacap.com LU
 runawayplay.com NZ
@@ -111951,7 +111255,6 @@ rutali.fr FR
 rutc.ac.uk GB
 rute.es ES
 ruter.no NO
-rutgers.international NL
 rutgershealth.org US
 rutherford.catholic.edu.au AU
 rutherford.org US
@@ -112321,7 +111624,6 @@ sacrph.org US
 sacs.org US
 sacschd.in IN
 sacschool.com MU
-sacssu.com.ng NG
 sactownmag.com
 sacura.net UA
 sacylegrand.fr FR
@@ -112425,7 +111727,6 @@ safiental.ch CH
 safilogroup.com IT
 safm.co.za ZA
 safnern.ch CH
-safpolytechnic.edu.ng NG
 safra.com US
 safra.com.br BR
 safran-aero-boosters.com BE
@@ -113313,7 +112614,6 @@ saire.pe.gov.br BR
 sairio.com
 sairyusha.co.jp JP
 sais.gov.uk GB
-saisa.edu.ng NG
 saisautolinee.it IT
 saisoncard.co.jp JP
 saissharjah.com AE
@@ -113455,7 +112755,6 @@ saleminternational.org
 salemnews.com
 salemnews.net
 salemreporter.com
-salemuniversity.edu.ng NG
 salenstein.ch CH
 salento-quindio.gov.co CO
 salepepe.it IT
@@ -113951,7 +113250,6 @@ sancristobaldesegovia.es ES
 sancti-spiritus.es ES
 sanctuaryasia.com
 sanctuaryforfamilies.org US
-sanctum.london GB
 sanda-city-lib.jp JP
 sandamianocollege.qld.edu.au AU
 sandanike-kouen.or.jp JP
@@ -114057,7 +113355,6 @@ sangath.com IN
 sangattelevision.org GB
 sangbadpratidin.in IN
 sangbogroup.com KR
-sangdelaterre.fr FR
 sangeetbangla.com IN
 sanger.ac.uk GB
 sanggabuana.ac.id ID
@@ -115136,7 +114433,6 @@ satbayev.university SU
 satcoloman.com ES
 satcube.com SE
 sateco.edu.mw MW
-sateliot.space
 satellite-service.co.jp JP
 sater.se SE
 satesperanto.org FR
@@ -115299,7 +114595,6 @@ savchook.com UA
 savda.it IT
 save-foundation.net CH
 save-me.org.uk GB
-save.lgbt US
 saveachildsheart.org IL
 savebrasil.org.br BR
 saveetha.ac.in IN
@@ -115628,7 +114923,6 @@ scarboroughmuseumstrust.com GB
 scarboroughps.wa.edu.au AU
 scarboroughutc.co.uk GB
 scarcroft.york.sch.uk GB
-scarium.com.br BR
 scarletfm.com GB
 scarpa.com IT
 scarpdetenis.it IT
@@ -115731,7 +115025,6 @@ sch.gr GR
 sch.im IM
 sch.in.ua UA
 schaafcitytheater.nl NL
-schabel.cm CM
 schachendorf.at AT
 schacht-audorf.de DE
 schachtbau.de DE
@@ -116128,8 +115421,6 @@ schools-online.org GB
 schools.ac.cy CY
 schools.am AM
 schools.nsw.edu.au AU
-schoolscompass.com.ng NG
-schoolsense.org.ng NG
 schoolserve.com
 schoolsfocus.net NG
 schoolsite.am AM
@@ -116363,7 +115654,6 @@ science.org
 science.org.au AU
 science.org.nz NZ
 scienceandindustrymuseum.org.uk GB
-scienceandtech.gov.ng NG
 sciencecampaign.org.uk GB
 sciencecollegebilaspur.ac.in IN
 sciencecollegegwl.org IN
@@ -116441,7 +115731,6 @@ scmoorabbin.catholic.edu.au AU
 scmortlake.catholic.edu.au AU
 scmr.com
 scms.catholic.edu.au AU
-scmsgroup.org IN
 scmslc.co.in IN
 scmt.ac.in IN
 scmt.gov.iq IQ
@@ -116609,7 +115898,6 @@ sctechsystem.com US
 scteducation.com IN
 sctengineering.in IN
 sctfia.com CN
-sctp-sa-rdc.online CD
 sctruganina.catholic.edu.au AU
 sctrust.in IN
 sctsv.catholic.edu.au AU
@@ -116926,7 +116214,6 @@ sec.ac.in IN
 sec.act.edu.au AU
 sec.cz CZ
 sec.edu.in IN
-sec.gov.ng NG
 sec.gov.ph PH
 sec.or.th TH
 sec.qld.edu.au AU
@@ -117051,14 +116338,12 @@ seeberger-verlag.de DE
 seeboden.at AT
 seecountries.com PT
 seed.go.kr KR
-seedcouncil.gov.ng NG
 seedfoundation.com US
 seedmagazine.com
 seedmedicalpublishers.com IT
 seedorf-uri.ch CH
 seedorf.ch CH
 seedrioru.com KZ
-seeds.finance
 seedsofpeace.org US
 seedspublishers.org
 seedvaluemarketing.com US
@@ -117238,7 +116523,6 @@ sejsa.pl PL
 seju.org SE
 sejusc.am.gov.br BR
 sekab.com SE
-sekai-tsutsuji.center JP
 sekaibunka.com JP
 sekbudapest.com HU
 seketeacherscollege.ac.zw ZW
@@ -118252,7 +117536,6 @@ shamir.co.il IL
 shamkir-ih.gov.az AZ
 shamrock.com US
 shams-group.net EG
-shanahanuni.edu.ng NG
 shangbaoindonesia.com ID
 shanghai-electric.com CN
 shanghaidelong.com CN
@@ -119280,7 +118563,6 @@ silc.se SE
 sild.is IS
 sile.edu.sg SG
 sile.gov.tr TR
-silence.eco ES
 silenen.ch CH
 silentgliss.ch CH
 silentspring.org US
@@ -119360,7 +118642,6 @@ silvianopolis.mg.gov.br BR
 silviodamico.it IT
 sim.com.pl PL
 sim.edu.in IN
-simacota-santander.gov.co CO
 simacourbe.fr FR
 simad.edu.so SO
 simafri.com
@@ -120205,7 +119486,6 @@ skeyes.be BE
 skeyesmedia.org LB
 skf.com SE
 skf.org.pl PL
-skfo.online RU
 skfond.no NO
 skg-airport.gr GR
 skg.ch CH
@@ -120681,7 +119961,6 @@ slt.ac.th TH
 slt.lk LK
 sltzn.katowice.pl PL
 slu.cz CZ
-slu.edu.ng NG
 slu.edu.ph PH
 slu.se SE
 slub-dresden.de DE
@@ -120706,7 +119985,6 @@ sma.org.au AU
 sma.org.ph PH
 smaalenene.no NO
 smaengines.com
-smaki.pub UA
 smakraftforeninga.no NO
 smaky.com.ua UA
 smalandairport.se SE
@@ -120739,7 +120017,6 @@ smartcar.com
 smartcity.ae AE
 smartctsolutions.com US
 smartdisk.com US
-smartersol.online KE
 smartgrid.or.kr KR
 smartgrow.com.br BR
 smarthinking.com
@@ -120770,7 +120047,6 @@ smarty.cz CZ
 smarves.fr FR
 smascotvale.catholic.edu.au AU
 smashburton.catholic.edu.au AU
-smashfm.love NG
 smashwords.com US
 smatorino.it IT
 smatrustshivanandcollegekagwad.co.in IN
@@ -120932,7 +120208,6 @@ smkn1darulaman.sch.id ID
 smkp.de DE
 smkpsriaman.edu.my MY
 smkseksyen3bandarkinrara.com MY
-smktsea.com MY
 smkttdi.edu.my MY
 sml.at AT
 smlancefield.catholic.edu.au AU
@@ -120987,7 +120262,6 @@ smoothfm.pt PT
 smoothjazzatl.com US
 smoothradio.com GB
 smoothrockfalls.ca CA
-smorsyra.wtf
 smota.vic.edu.au AU
 smp-pce.cz CZ
 smp.cz CZ
@@ -121010,7 +120284,6 @@ smrobinvale.catholic.edu.au AU
 smrosanna.catholic.edu.au AU
 smrss.vic.edu.au AU
 smrt.co.kr KR
-smrt.com.sg SG
 smrushworth.catholic.edu.au AU
 smrutherglen.catholic.edu.au AU
 sms-group.com DE
@@ -121059,7 +120332,6 @@ smtuc.pt PT
 smu.ac.za ZA
 smu.ca CA
 smu.edu.ly LY
-smu.edu.ng NG
 smu.edu.sg SG
 smu.tn TN
 smudge-films.com
@@ -121143,7 +120415,6 @@ sngeducation.org IN
 snggdcg.ac.in IN
 sngimeerut.com IN
 sngpgc.org.in IN
-snh.cm CM
 snhdigitals.com IN
 snhu.edu US
 sniadecja.pl PL
@@ -121370,7 +120641,6 @@ sodai.com IT
 sodastream.com IL
 sodburytc.co.uk GB
 sodeci.com
-sodecoton.cm CM
 sodefor.ci CI
 sodercan.es ES
 soderhallgarden.se SE
@@ -121393,7 +120663,6 @@ sodziausmeistrai.lt LT
 soeding-st-johann.gv.at AT
 soelden.gv.at AT
 soell.gv.at AT
-soen.tokyo
 soenderbrarupdanskeskole.de DE
 soenderjyllands-radiomuseum.dk DK
 soennecken.de DE
@@ -121623,7 +120892,6 @@ solothurnerzeitung.ch CH
 solpap.cz CZ
 solparagliders.com.br BR
 solplaatje.org.za ZA
-sols.foundation MY
 solsch.org.uk GB
 solsenergy.com MY
 solskimuzej.si SI
@@ -121840,13 +121108,11 @@ sopamin-sa.com NE
 sopanbooks.in IN
 sopascoevale.catholic.edu.au AU
 sopebuburundi.com BI
-sopecam.cm CM
 sopeira.com ES
 sopela.eus ES
 sopetran-antioquia.gov.co CO
 sopfeu.qc.ca CA
 sopherpress.com US
-sophia.college IN
 sophiacollege.ac.in IN
 sophiacollege.in IN
 sophiacollegeajmer.in IN
@@ -122124,7 +121390,6 @@ souprovadia.info BG
 sourazlog.net BG
 source-seine.fr FR
 source.info
-source.parts
 sourcebae.com IN
 sourcefabric.org
 sourceforge.net DE
@@ -122137,7 +121402,6 @@ sourribes.fr FR
 sours.fr FR
 soursally.co.id ID
 souruen.com BG
-sousa.pb.gov.br BR
 sousatovcha.com BG
 sousimonbolivar.com BG
 souskalitsa.com BG
@@ -122692,7 +121956,6 @@ spirii.com DK
 spiringen.ch CH
 spirit1053.com US
 spiritairport.com US
-spiritanuniversity.edu.ng NG
 spiritcatholicradio.com US
 spiritdesign.com AT
 spiritenergy.co.uk GB
@@ -122907,7 +122170,6 @@ sportsradio967.com US
 sportsradio970.com US
 sportsseoul.com KR
 sportstv.com.tr TR
-sportsuniversity.edu.ng NG
 sportsworldi.com
 sporttelegram.com DK
 sportunion.at AT
@@ -123140,7 +122402,6 @@ srcentre.com.au AU
 srcity.org US
 srclawcollege.co IN
 srcmzn.com IN
-srcoe.edu.ng NG
 srcollege.co.in IN
 srcollege.net IN
 srcp.org IN
@@ -123439,7 +122700,6 @@ ssinhacollege.co.in IN
 ssins.co.in IN
 ssip.it IT
 ssir.org
-ssis.asia CN
 ssis.edu.vn VN
 ssisi.ie IE
 ssism.org IN
@@ -123502,7 +122762,6 @@ ssphplus.ch CH
 sspipe.com SA
 sspolytechnic.co.in IN
 ssppdow.catholic.edu.au AU
-ssppibadan.edu.ng NG
 sspr.no NO
 ssprangers.com
 ssprintmailpromotions.com US
@@ -123552,7 +122811,6 @@ sstoncricket.com
 ssttcsardarshahar.com IN
 ssu.ac.jp JP
 ssu.ca CA
-ssu.edu.ng NG
 ssu.edu.ph PH
 ssu.gov.ua UA
 ssu.org.au AU
@@ -123791,7 +123049,6 @@ stacey-international.co.uk GB
 stachema.cz CZ
 stackpolebooks.com US
 stacs.org GB
-stad.gent BE
 stad.kommune.no NO
 stad.org SE
 stadaantharingvliet.nl NL
@@ -124370,7 +123627,6 @@ staufenberg-schule.de DE
 staugs.co.uk GB
 staugs.qld.edu.au AU
 staugustine.net
-staugustinecollege.edu.ng NG
 staugustineradio.com US
 staugustines.wa.edu.au AU
 staugustinescollege.org NG
@@ -125009,7 +124265,6 @@ stirlingsquare.com
 stirol.net UA
 stirtoaction.com GB
 stitasduttonpark.qld.edu.au AU
-stitch.money
 stitchfix.com US
 stives-cornwall.co.uk GB
 stivesarchive.org GB
@@ -125051,7 +124306,6 @@ stjoespemberton.wa.edu.au AU
 stjoespinjarra.wa.edu.au AU
 stjoessx.wa.edu.au AU
 stjoeswaroona.wa.edu.au AU
-stjoeys.college AU
 stjoglad.catholic.edu.au AU
 stjohannamwimberg.at AT
 stjohn.ac.th TH
@@ -125626,7 +124880,6 @@ stpaulba.sa.edu.au AU
 stpaulgl.bham.sch.uk GB
 stpauls-delhi.com IN
 stpauls.br BR
-stpauls.church AU
 stpauls.nsw.edu.au AU
 stpauls.sa.edu.au AU
 stpauls.tas.edu.au AU
@@ -126016,7 +125269,6 @@ studio-da.info RU
 studio-gong.de DE
 studio-jager.si SI
 studio-moderna.com SI
-studio.site JP
 studio1.it IT
 studio100.be BE
 studio100.com BE
@@ -126562,7 +125814,6 @@ summitmediacorp.com
 summitqueens.com US
 summitseries.com
 summitspeech.org US
-summituniversity.edu.ng NG
 sumogroupltd.com
 sumqayit-ih.gov.az AZ
 sums.ac.jp JP
@@ -126583,7 +125834,6 @@ sun-tv.co.jp JP
 sun.ac.jp JP
 sun.ac.ug UG
 sun.edu.in IN
-sun.edu.ng NG
 sun.novara.it IT
 sun103.com US
 sunad.com
@@ -126822,7 +126072,6 @@ superfast.com
 superfinanciera.gov.co CO
 superfly.fm AT
 superfm.com.tr TR
-superfm.online NG
 superfm98-5.com.tw TW
 superfund.at AT
 superga.com IT
@@ -126952,7 +126201,6 @@ surinametimes.com
 surividyasagarcollege.org.in IN
 suriyothai.ac.th TH
 surnadal.kommune.no NO
-suro.city DE
 suro.cz CZ
 suroyotv.com SY
 surpierre-fr.ch CH
@@ -127193,7 +126441,6 @@ svenskakyrkan.se SE
 svenskalag.se SE
 svenskalivraddningssallskapet.se SE
 svenskapen.se SE
-svenskasallskapetfornykterhetochfolkbildning.se SE
 svenskateatern.fi FI
 svenskaturistforeningen.se SE
 svenskform.se SE
@@ -127352,7 +126599,6 @@ swaminarayan.brent.sch.uk GB
 swaminarayangurukul.org IN
 swaminarayanmuseum.com IN
 swaminsbedankleshwar.org IN
-swamisahajanand.mba IN
 swamisharnam.net IN
 swamyvivekanandacollege.com IN
 swan.ac.uk GB
@@ -127594,7 +126840,6 @@ sxpgc.ac.in IN
 sxs-bwn.org IN
 sxttc.in IN
 sxyczx.com CN
-syaccoe.com.ng NG
 syadwad.org IN
 syamaprasadcollege.in IN
 syamsudinnoor-airport.com ID
@@ -128390,7 +127635,6 @@ tano.no NO
 tanotofoundation.org SG
 tanp-a.org
 tansenmun.gov.np NP
-tansianuniversity.edu.ng NG
 tansum.ac.th TH
 tanta.edu.eg EG
 tantalknetwork.com US
@@ -128459,7 +127703,6 @@ taqwaschool.act.edu.au AU
 tara-arts.com GB
 tara.no NO
 tarabai.sp.gov.br BR
-tarabascnm.edu.ng NG
 tarabyabritishschools.com TR
 taraclia.md MD
 taraf.tv RO
@@ -128594,7 +127837,6 @@ tastepraha.com CZ
 tastoalpha.com JP
 tasty.lu LU
 tastymade.com
-tasued.edu.ng NG
 tasz.ro RO
 tat.ac.in IN
 tata-daewoo.com KR
@@ -128649,7 +127891,6 @@ tatzmannsdorf.at AT
 tau-edu.kz KZ
 tau.ac.id ID
 tau.ac.jp JP
-tau.edu.ng NG
 tau.edu.zm ZM
 tau.lt LT
 taua.ce.gov.br BR
@@ -128755,7 +127996,6 @@ tayport.org.uk GB
 tayrac.fr FR
 taytv.org TR
 tazacorte.es ES
-tazkiyah.edu.ng NG
 tbas.sa.edu.au AU
 tbaytel.net CA
 tbc-sendai.co.jp JP
@@ -128863,8 +128103,6 @@ tcmce.org IN
 tcmda.com NO
 tcmrm.org US
 tcn.ac.jp JP
-tcn.org.ng NG
-tcnn.edu.ng NG
 tcom-sf.org BG
 tcoms.sg SG
 tcp-as.cz CZ
@@ -128897,7 +128135,6 @@ tda-armements.com
 tdau.uz UZ
 tdc.ac.jp JP
 tdc.co.jp JP
-tdc.ua UA
 tdcgroup.com DK
 tdea.edu.co CO
 tdf.gov.sa SA
@@ -128957,7 +128194,6 @@ team-neusta.de DE
 team-oregon.org US
 team-smile.org JP
 team-ulm.de DE
-team.blue BE
 team.ch CH
 team.de DE
 team.it IT
@@ -129460,7 +128696,6 @@ techmahindra.com IN
 techmex.com.pl PL
 techmix.cz CZ
 technal.com
-technicalcollegeibadan.ng NG
 technicalmuseum.cz CZ
 technicalreports.org US
 technicpark.com CZ
@@ -129924,7 +129159,6 @@ telkoder.org.tr TR
 telkom.co.za ZA
 telkomsel.co.id ID
 telkomuniversity.ac.id ID
-tell.ng NG
 tell.no NO
 tellasin.com ES
 tellerup.dk DK
@@ -129947,7 +129181,6 @@ telugunaadi.com
 telugutimes.net IN
 teluguuniversity.ac.in IN
 telus.com CA
-teluscope.store
 telusdigital.com CA
 telwin.com
 telxius.com ES
@@ -129999,7 +129232,6 @@ tempofm.co.uk GB
 tempofm.com.br BR
 tempomag.com.tr TR
 tempopresenterivista.eu IT
-tempora.ltd IN
 temporeale.it IT
 temposchool.org CA
 temposdixital.gal ES
@@ -130585,7 +129817,6 @@ the-signal.com
 the-star.co.ke KE
 the-tidings.com
 the-tls.co.uk GB
-the-underground.online CA
 the-waff.com JO
 the-wolf.de DE
 the519.org CA
@@ -130898,7 +130129,6 @@ thebankingclub.com US
 thebanner.org
 thebanyan.org IN
 thebarnardbulletin.com
-thebarrington.online GB
 thebartontheatre.com.au AU
 thebasinps.vic.edu.au AU
 thebay.co.uk GB
@@ -130991,11 +130221,9 @@ thebug.fm US
 thebull1017.com US
 thebulletin.be BE
 thebulmersheschool.com GB
-thebureau.com.ng NG
 theburkefoundation.org US
 thebutterflyclub.com AU
 thebwe.com
-thecable.ng NG
 thecabot.org US
 thecai.ie IE
 thecairoreview.com
@@ -131384,7 +130612,6 @@ thekrogerco.com US
 thekudos.org.nz NZ
 thelab.care ZA
 thelafayettesun.com US
-thelagosreview.ng NG
 thelakes.edu.au AU
 thelakes995.com US
 thelakescc.nsw.edu.au AU
@@ -131527,7 +130754,6 @@ thenewsdispatch.com US
 thenewsguard.com US
 thenewsleader.net CA
 thenewslens.com TW
-thenewsnigeria.com.ng NG
 thenewsobserver.com
 thenewsonline.es ES
 thenewsstar.com
@@ -131907,7 +131133,6 @@ thewarrenschool.net GB
 thewartburg.org US
 thewashingtondailynews.com
 thewashingtonsun.com
-thewaterratsvenue.london GB
 thewave.ca CA
 thewave.co.uk GB
 thewaveradio.de DE
@@ -132042,7 +131267,6 @@ thisted.dk DK
 thistv.com US
 thisweekinpalestine.com
 thisweekmedia.com
-thisworld.online IL
 thiva.gr GR
 thivars.fr FR
 thizylesbourgs.fr FR
@@ -132521,7 +131745,6 @@ timearchi.com
 timeclockwizard.com
 timefold.ai BE
 timeforkids.com
-timeform.com
 timelessdramachannel.com PL
 timeoff.com.au AU
 timeout.cat
@@ -132739,7 +131962,6 @@ titus.de DE
 titusbrandsmamuseum.nl NL
 tiu.cz CZ
 tiu.uz UZ
-tiuc.edu.ng NG
 tiue.uz UZ
 tivan.com.au AU
 tivernon.fr FR
@@ -132860,7 +132082,6 @@ tlu.ee EE
 tlug-jena.de DE
 tluszcz.pl PL
 tlv-edu.gov.il IL
-tlv.partners IL
 tlv1.fm IL
 tm-moto.it IT
 tm.com.my MY
@@ -133136,7 +132357,6 @@ toituosm.com NZ
 toivo.fi FI
 tojiro.net JP
 tojo.ch CH
-toka.energy UA
 tokai-com.co.jp JP
 tokai-tv.com JP
 tokaigakuen-u.ac.jp JP
@@ -133254,7 +132474,6 @@ tomlinscote.surrey.sch.uk GB
 tomlinscoteschool.com GB
 tommasini.com IT
 tommygate.com
-tommykaira.club JP
 tommys.org GB
 tomntoms.com KR
 tomocacoffee.com
@@ -133349,7 +132568,6 @@ topeka.org US
 topekacollegiate.org US
 topekazoo.org US
 topenergy.co.nz NZ
-topfaith.edu.ng NG
 topfmsp.com.br BR
 topfundsoehne.de DE
 topgear.com GB
@@ -133387,7 +132605,6 @@ topps.com US
 topradio.be BE
 toprakkale.bel.tr TR
 topremit.com ID
-tops.edu.ng NG
 topsa.pl PL
 topsecret.fr FR
 topsham.org GB
@@ -133992,7 +133209,6 @@ trafalgartheatre.com GB
 trafalgartickets.com GB
 traffic.org GB
 trafficport.nl NL
-trafficradio961.ng NG
 trafford.ac.uk GB
 trafford.gov.uk GB
 trafi.fi FI
@@ -134246,7 +133462,6 @@ trcec.in IN
 trcgiornale.it IT
 trch.co.uk GB
 trclc.org IN
-trcn.gov.ng NG
 trcollege.net IN
 trcz.cz CZ
 tre-ba.jus.br BR
@@ -134587,7 +133802,6 @@ trinitynewbury.org GB
 trinityng.com NG
 trinityschoolofmedicine.org VC
 trinitytheatre.net GB
-trinityuniversity.edu.ng NG
 trinitywarriors.org US
 trinitywildcats.com US
 trinkgut.de DE
@@ -134644,7 +133858,6 @@ trivialliteratur.ch CH
 trix.de DE
 trixxo-theater.be BE
 trizac.fr FR
-trizub-fm.online UA
 trkpgcollege.com IN
 trl.co.uk GB
 trm.md MD
@@ -134980,7 +134193,6 @@ tsumeb.info NA
 tsumugi-shobo.com JP
 tsunashimaen.co.jp JP
 tsune.co.jp JP
-tsuniversity.edu.ng NG
 tsuru.ac.jp JP
 tsuruga-nu.ac.jp JP
 tsurugashima-lib.jp JP
@@ -135406,7 +134618,6 @@ tusass.gl GL
 tuscanyhall.it IT
 tuseb.gov.tr TR
 tusev.org.tr TR
-tushmagazine.com.ng NG
 tussauds.com
 tusson.fr FR
 tuszyn.info.pl PL
@@ -135916,7 +135127,6 @@ ua-bw.de DE
 ua-region.com.ua UA
 ua.aw AW
 ua.edu.ph PH
-ua.energy UA
 ua.gov.tr TR
 ua1.cat
 ua3d.com.ua UA
@@ -135964,7 +135174,6 @@ uaefa.ae AE
 uaeh.edu.mx MX
 uaem.mx MX
 uaemex.mx MX
-uaes.edu.ng NG
 uaeu.ac.ae AE
 uaf.edu US
 uaf.edu.mx MX
@@ -135993,7 +135202,6 @@ ual.com.mx MX
 ual.edu.al AL
 ualberta.ca CA
 uam-lerma.mx MX
-uam.edu.ng NG
 uam.edu.ni NI
 uam.edu.ve VE
 uamaker.nyc US
@@ -136039,7 +135247,6 @@ uasm.md MD
 uasraichur.edu.in IN
 uastm-univ.com NE
 uasz.sn SN
-uat.edu.ng NG
 uat.ro RO
 uatc.ac.tz TZ
 uatc.net.ua UA
@@ -136101,7 +135308,6 @@ ubc.edu.bd BD
 ubcf.org US
 ubd.edu.bn BN
 ube.com JP
-ubec.gov.ng NG
 ubeda.es ES
 ubeeinteractive.com
 uber.com NL
@@ -136154,7 +135360,6 @@ ubt.ac.id ID
 ubt.edu.al AL
 ubt.org.uk GB
 ubtrobot.com
-ubuea.cm CM
 ubueditora.com.br BR
 ubuntu-user.com DE
 ubupan.be BE
@@ -136304,7 +135509,6 @@ ucost.in IN
 ucoz.lv LV
 ucoz.net UA
 ucoz.org UA
-ucoz.site
 ucoz.ua UA
 ucp.br BR
 ucp.edu.co CO
@@ -136345,7 +135549,6 @@ ucsyd.dk DK
 uct.cl CL
 uct.edu.pe PE
 uctc.net US
-ucthcalabar.gov.ng NG
 uctm.edu BG
 uctv.tv US
 ucu.ac.ug UG
@@ -136457,7 +135660,6 @@ udt.net.br BR
 udt.tw TW
 udtrucks.com JP
 udupidhanvantaricollege.com IN
-udusok.edu.ng NG
 udvhadsereg.hu HU
 udx.com
 udyogbandhu.com
@@ -136671,7 +135873,6 @@ ugijar.es ES
 ugine.com FR
 ugj.ac.id ID
 ugk.ac.id ID
-uglc-lambanyi.site GN
 uglcs.org GN
 ugletele.com SU
 ugly-things.com
@@ -136737,7 +135938,6 @@ uhwi.gov.jm JM
 uhwiesen.ch CH
 ui-line.com KR
 ui.ac.id ID
-ui.edu.ng NG
 ui.org.ua UA
 ui.se SE
 uia.ac.id ID
@@ -137031,7 +136231,6 @@ ulidiacollege.com GB
 uliege.be BE
 ulim.md MD
 ulisboa.pt PT
-ulises.online ES
 uljanik.hr YU
 uljas.net
 ulju.ulsan.kr KR
@@ -137280,7 +136479,6 @@ umlauf.de DE
 umlt.ens.tn TN
 umm-tunisie.com TN
 umm.ac.id ID
-umm.edu.ng NG
 umma.ac.ke KE
 ummat.ac.id ID
 ummdy.org MM
@@ -137368,7 +136566,6 @@ umweltdienst.at AT
 umweltinstitut.org DE
 umweltzentrum-tuebingen.de DE
 umy.ac.id ID
-umyu.edu.ng NG
 umzugzugo.ch CH
 un-cruise.com US
 un-ihe.org NL
@@ -137380,7 +136577,6 @@ una.ac.id ID
 una.br BR
 una.edu.ni NI
 unaaa.edu.pe PE
-unaab.edu.ng NG
 unaat.edu.pe PE
 unab.cl CL
 unab.edu.co CO
@@ -137668,7 +136864,6 @@ uni.no NO
 uni.opole.pl PL
 unia.edu.pe PE
 uniabc.br BR
-uniabuja.edu.ng NG
 uniacc.cl CL
 uniag.sk SK
 uniagustiniana.edu.co CO
@@ -137709,7 +136904,6 @@ unibarranquilla.edu.co CO
 unibave.net BR
 unibba.ac.id ID
 unibe.edu.do DO
-uniben.edu.ng NG
 unibh.br BR
 unibi.ac.id ID
 unibit.bg BG
@@ -137731,7 +136925,6 @@ unicach.mx MX
 unicaedu.com VE
 unicaen.fr FR
 unicafuniversity.ac.mw MW
-unical.edu.ng NG
 unical.it IT
 unicalcestruzzi.it IT
 unicamp.br BR
@@ -137793,7 +136986,6 @@ unidataz.cz CZ
 unidavi.edu.br BR
 unidayan.ac.id ID
 unideb.hu HU
-unidel.edu.ng NG
 unidesc.edu.br BR
 unidha.ac.id ID
 unidivers.fr FR
@@ -137874,7 +137066,6 @@ unihobby.cz CZ
 unihorizonte.edu.co CO
 unihumboldt.edu.ve VE
 unii.ac.jp JP
-unijos.edu.ng NG
 unijui.edu.br BR
 unik-artmag.com
 unik-kediri.ac.id ID
@@ -137908,13 +137099,11 @@ unila.edu.mx MX
 unilab.com.ph PH
 unilabs.com CH
 unilabs.cz CZ
-unilag.edu.ng NG
 unilak.ac.id ID
 unilaki.ac.id ID
 unilasalle.edu.br BR
 unileoben.ac.at AT
 unileon.es ES
-unilesa.edu.ng NG
 unilever.co.il IL
 unilever.co.kr KR
 unilever.com NL
@@ -137924,7 +137113,6 @@ unilil.ac.mw MW
 unilins.edu.br BR
 unillanos.edu.co CO
 unilodge.com.au NZ
-unilorin.edu.ng NG
 unilu.ac.id ID
 unilu.ch CH
 unilurio.ac.mz MZ
@@ -137935,7 +137123,6 @@ unima.mw MW
 unima.no NO
 unimac.edu.gh GH
 unimagdalena.edu.co CO
-unimaid.edu.ng NG
 unimak.edu.sl SL
 unimal.ac.id ID
 unimap.edu.my MY
@@ -137973,9 +137160,7 @@ unincca.edu.co CO
 unincor.br BR
 unindra.ac.id ID
 unine.ch CH
-uninet.cm CM
 uninettunouniversity.net IT
-uniniger.edu.ng NG
 uninor.in IN
 uninorte.edu.co CO
 uninova.pt PT
@@ -137984,7 +137169,6 @@ uninp.edu.rs RS
 uninpahu.edu.co CO
 uninus.ac.id ID
 unioeste.br BR
-unioffa.edu.ng NG
 unioil.com PH
 uniojeda.edu.ve VE
 union-experience.si SI
@@ -138024,7 +137208,6 @@ unionsquareacademy.org US
 unionsverlag.com CH
 unior.com SI
 unios.hr HR
-uniosun.edu.ng NG
 uniovi.es ES
 unioviedo.es ES
 unipa.ac.id ID
@@ -138057,7 +137240,6 @@ unipma.ac.id ID
 unipo.sk SK
 unipol.it IT
 unipopprato.it IT
-uniport.edu.ng NG
 unipra.ac.id ID
 unipress-graz.com AT
 unipress-zr.cz CZ
@@ -138068,7 +137250,6 @@ unipress.waw.pl PL
 uniprima.ac.id ID
 uniprix.com CA
 unipro.com.br BR
-unipro.energy IN
 unipu.hr HR
 unipublic.es ES
 unipune.ac.in IN
@@ -138085,7 +137266,6 @@ unique-sportstime.de DE
 unique.cz CZ
 uniquebhopal.com IN
 uniquefm.ca CA
-uniqueschoolsmakurdi.com.ng NG
 uniquindio.edu.co CO
 unir.br BR
 unir.cl CL
@@ -138278,7 +137458,6 @@ univ-batna2.dz DZ
 univ-bba.dz DZ
 univ-bd.ac.id ID
 univ-bechar.dz DZ
-univ-bertoua.cm CM
 univ-biskra.dz DZ
 univ-blida.dz DZ
 univ-blida2.dz DZ
@@ -138289,7 +137468,6 @@ univ-dedougou.bf BF
 univ-dedougou.gov.bf BF
 univ-diffa.ne NE
 univ-dosso.ne NE
-univ-douala.cm CM
 univ-dschang.org CM
 univ-eamar.org GN
 univ-eloued.dz DZ
@@ -138307,7 +137485,6 @@ univ-lemans.fr FR
 univ-lorraine.fr FR
 univ-mahajanga.edu.mg MG
 univ-man.edu.ci CI
-univ-maroua.cm CM
 univ-montp3.fr FR
 univ-msila.dz DZ
 univ-na.edu.ci CI
@@ -138499,7 +137676,6 @@ uniyap.ac.id ID
 uniyos.ac.id ID
 unizar.ac.id ID
 unizg.hr HR
-unizik.edu.ng NG
 unizkm.al AL
 unj.ac.id ID
 unjani.ac.id ID
@@ -138554,7 +137730,6 @@ unmul.ac.id ID
 unmultimedia.org
 unmura.ac.id ID
 unmus.ac.id ID
-unn.edu.ng NG
 unna.de DE
 unnao.nic.in IN
 unnatec.edu.do DO
@@ -138616,7 +137791,6 @@ unsam.ac.id ID
 unsamakassar.ac.id ID
 unsdsn.org US
 unse.edu.ar AR
-unseenlabs.space FR
 unsera.ac.id ID
 unserding.de DE
 unsere-zeit.de DE
@@ -138728,7 +137902,6 @@ unusa.ac.id ID
 unusia.ac.id ID
 unusida.ac.id ID
 unusultra.ac.id ID
-unv-ebolowa.cm CM
 unveilo.co GB
 unverpackt-kiel.de DE
 unverre.fr FR
@@ -138834,7 +138007,6 @@ uot.edu.ly LY
 uot.edu.pk PK
 uottawa.ca CA
 uou.ac.in IN
-uou.edu.ng NG
 uovo.art US
 uovonero.com IT
 uovt.ac.lk LK
@@ -138982,7 +138154,6 @@ upol.cz CZ
 uponor.com FI
 upp.ac.id ID
 upp.edu.mx MX
-upp.edu.pe PE
 upper-plenty-ps.vic.edu.au AU
 uppercasemagazine.com CA
 uppergullyps.vic.edu.au AU
@@ -139294,7 +138465,6 @@ uscis.gov US
 usclas.fr FR
 uscnd.ac.id ID
 usco.edu.co CO
-uscoega.edu.ng NG
 uscourts.gov US
 uscs.edu.br BR
 usd.ac.id ID
@@ -139374,7 +138544,6 @@ usm.com CH
 usm.edu.ve VE
 usm.md MD
 usm.my MY
-usm.sx SX
 usma.edu US
 usmagazine.com
 usmbc.co.kr KR
@@ -140630,7 +139799,6 @@ vda.in IN
 vda.lt LT
 vdab.de DE
 vdc.edu.in IN
-vdcjes.edu.in IN
 vdcperformancemodels.com CA
 vdcsikar.org IN
 vdcskd.com IN
@@ -140793,7 +139961,6 @@ vekabest.nl NL
 vekarateatteri.fi FI
 vekoma.com NL
 vela.ae AE
-vela.partners US
 velammal.edu.in IN
 velanne.fr FR
 velar.it IT
@@ -140855,7 +140022,6 @@ velsen.nl NL
 velsuniv.ac.in IN
 velsvidyashram.ac.in IN
 veltheim.ch CH
-veltori.store TR
 velux.com DK
 velvana.cz CZ
 velvary.cz CZ
@@ -140907,7 +140073,6 @@ venialbo.es ES
 veniceairport.it IT
 venissieux.fr FR
 venisstudios.com AE
-veniteuniversity.edu.ng NG
 venividigoz.com TR
 venizel.fr FR
 venizelos-foundation.gr GR
@@ -141054,7 +140219,6 @@ verisign.com US
 verissimo.mg.gov.br BR
 veritas.at AT
 veritas.cr CR
-veritas.edu.ng NG
 veritasbooksonline.com IE
 veritaslegazpi.com PH
 veritasph.net PH
@@ -141447,7 +140611,6 @@ vibeagency.net
 vibect1051.com TT
 viberti.it IT
 vibes.com
-vibesfm.com.ng NG
 vibilagare.se SE
 viborg-folkeblad.dk DK
 viborg.dk DK
@@ -141479,7 +140642,6 @@ vicho-grancharov.eu BG
 vichy.com
 vichy.de DE
 vichyusa.com
-vicianum.online
 vicien.es ES
 vicinity.com.au AU
 vicinitymotorcorp.com
@@ -141575,7 +140737,6 @@ videoscan.com
 videoscopemag.com
 videosicilia.com
 videostartv.eu IT
-videostrong.com CN
 videotelecarnia.it IT
 videoton.hu HU
 videotron.com CA
@@ -142284,7 +141445,6 @@ ville-gueret.fr FR
 ville-guerigny.fr FR
 ville-guignemicourt.fr FR
 ville-guise.fr FR
-ville-haillicourt.fr FR
 ville-hanches.fr FR
 ville-harnes.fr FR
 ville-hasparren.fr FR
@@ -142372,7 +141532,6 @@ ville-mainvilliers.fr FR
 ville-maizieres-les-metz.fr FR
 ville-mandres-les-roses.fr FR
 ville-mansigne.fr FR
-ville-marange-silvange.fr FR
 ville-marcheprime.fr FR
 ville-marcon.fr FR
 ville-marle.com FR
@@ -142917,7 +142076,6 @@ virtusa.com US
 virtusinterpress.org UA
 virumsorgenfriavis.dk DK
 virus.ua UA
-virusbulletin.com
 viruseditorial.net ES
 virusputnik.ee EE
 viry39.fr FR
@@ -142974,14 +142132,12 @@ visiondeciudad.gt GT
 visionedu.in IN
 visionfactory.jp JP
 visionfly.in IN
-visionfm.ng NG
 visionfour.com MY
 visionmakermedia.org US
 visionmanagement.org IN
 visionnet-libros.com ES
 visionpicturale.com FR
 visionsocietyudr.org IN
-visionuniversity.edu.ng NG
 visionvim.org.in IN
 visionwebsite.eu IT
 visionwebsites.co.uk GB
@@ -144835,7 +143991,6 @@ watersafety.com.au AU
 waterschapserfgoed.nl NL
 watersmeet.co.uk GB
 watersnoodmuseum.nl NL
-waterspringsschool.com.ng NG
 waterstand.jp JP
 waterstechnology.com
 watervalps.sa.edu.au AU
@@ -145014,7 +144169,6 @@ wca-ngo.org NL
 wcab59.com US
 wcb.ab.ca CA
 wcbf.or.jp JP
-wcbs.sport CH
 wcc.nsw.edu.au AU
 wcc.qld.edu.au AU
 wcc.school.nz NZ
@@ -145106,7 +144260,6 @@ wdr4.de DE
 wdrm.com US
 wdrodze.pl PL
 wdsl1520.com US
-wdu.edu.ng NG
 wdun.com US
 wduv.com US
 wduxradio.com US
@@ -145441,7 +144594,6 @@ wells-school.com TH
 wells.gov.uk GB
 wellsmuseum.org.uk GB
 wellspring.edu.lb LB
-wellspringuniversity.edu.ng NG
 wellswayschool.com GB
 welltest.cz CZ
 welltrainedmind.com US
@@ -145558,7 +144710,6 @@ wesleycollege.lk LK
 wesleycollege.net AU
 wesleying.org US
 wesleyschool.in IN
-wesleyuni.edu.ng NG
 wesm913.org US
 wesola.waw.pl PL
 wesopa.nl NL
@@ -145608,7 +144759,6 @@ westderbyschool.co.uk GB
 westendorf.gv.at AT
 westendverlag.de DE
 westerdals.no NO
-westergas.business NL
 westerhamtown.co.uk GB
 westerkwartier.nl NL
 westermann.de DE
@@ -145689,7 +144839,6 @@ westkreuz-verlag.de DE
 westlakes.sa.edu.au AU
 westlakevinnolit.com DE
 westlancs.ac.uk GB
-westland.edu.ng NG
 westlandcheese.com NL
 westlandinfra.nl NL
 westlandsmuseum.nl NL
@@ -145960,7 +145109,6 @@ whereyoubelong.ca CA
 whfl.org US
 whfr.fm US
 whg-gp.de DE
-whgs.edu.pk PK
 which.co.uk GB
 whickhamschool.org GB
 whipmedia.com
@@ -146111,7 +145259,6 @@ widen.com
 widenetworks.net
 widensolen.fr FR
 wider-yachts.com
-widesign.studio TR
 widex.com DK
 widiba.it IT
 widm.ca CA
@@ -146209,7 +145356,6 @@ wignacourtmuseum.com MT
 wigner.hu HU
 wigoltingen.ch CH
 wigstonacademy.org GB
-wigweuniversity.edu.ng NG
 wiha.com DE
 wihatools.com DE
 wihe.waw.pl PL
@@ -146623,7 +145769,6 @@ wioe.com US
 wiomsa.org TZ
 wionews.com IN
 wios-regensburg.de DE
-wios.warszawa.pl PL
 wiosna.org.pl PL
 wiosradio.com US
 wipartners.cz CZ
@@ -147409,7 +146554,6 @@ worldteach.org US
 worldteanews.com
 worldtimes.co.jp JP
 worldunion.in IN
-worldview.space US
 worldvision.at AT
 worldvision.ca CA
 worldvision.ch CH
@@ -147776,7 +146920,6 @@ wuestenrot.de DE
 wuestenrot.sk SK
 wuff.at DE
 wuforadio.com US
-wufpbk.edu.ng NG
 wug.gov.pl PL
 wuh-lengerich.de DE
 wuhanagri.com CN
@@ -147859,7 +147002,6 @@ wvw-gmbh.de DE
 wvxftv.com
 ww.media.pl PL
 wwagfm.com US
-wwcf.blue CA
 wwct.org.uk GB
 wwd.com
 wwe.com US
@@ -147989,7 +147131,6 @@ wyomingpublicradio.net US
 wyongccs.nsw.edu.au AU
 wypr.org US
 wyrd-games.net
-wyrdscience.online
 wyrmpublishing.com
 wyrzysk.pl PL
 wysairport.com CN
@@ -148005,7 +147146,6 @@ wytiradio.com US
 wytr.org US
 wytz.com US
 wyvern.hants.sch.uk GB
-wyvern.space CA
 wyverncollege.wilts.sch.uk GB
 wyvk.com US
 wyvs965.com US
@@ -148223,7 +147363,6 @@ xn--pozocaada-q6a.es ES
 xn--ppettider-z7a.nu SE
 xn--puol-1oa.es ES
 xn--quintanaortuo-tkb.es ES
-xn--ran-gla.online CZ
 xn--rotteflden-i6a.dk DK
 xn--saldaadeburgos-unb.es ES
 xn--sanmartindelcastaar-c4b.com ES
@@ -148390,7 +147529,6 @@ yalova.bel.tr TR
 yaltazoo.org UA
 yam.md MD
 yamadacorp.co.jp JP
-yamaga.site JP
 yamagata-airport.co.jp JP
 yamagata-corp.com JP
 yamagiwa.co.jp JP
@@ -148404,7 +147542,6 @@ yamamay.com IT
 yamamotoya.co.jp JP
 yamamotoyahonten.co.jp JP
 yamana.com CA
-yamanami.tokyo JP
 yamanashi-ken.ac.jp JP
 yamanoideyu.com JP
 yamasa.com JP
@@ -148429,7 +147566,6 @@ yanase.co.jp JP
 yanbucement.com SA
 yanceytimesjournal.com
 yanchepsc.wa.edu.au AU
-yandex.com RU
 yangasc.co.tz TZ
 yangebupps.wa.edu.au AU
 yangiasravlodi.com UZ
@@ -148530,7 +147666,6 @@ ybm.org.il IL
 ybook.co.il IL
 ybr.vic.edu.au AU
 ybs.jp JP
-ybuc.edu.ng NG
 ybux.eu CZ
 ybw.ca CA
 ybyd.com
@@ -149012,7 +148147,6 @@ ystfi.am AM
 ysu.ac.kr KR
 ysu.am AM
 ysu.edu US
-ysu.edu.ng NG
 ysuac.am
 ytb.gov.tr TR
 ytera.com
@@ -149291,7 +148425,6 @@ zamekdecin.cz CZ
 zamekpacov.cz CZ
 zamekwisnicz.pl PL
 zamekzdar.cz CZ
-zamfara.gov.ng NG
 zamilindustrial.com SA
 zamin.com
 zamindarcollege.edu.pk PK
@@ -149300,7 +148433,6 @@ zamora.es ES
 zamora.gob.ec EC
 zamosc.pl PL
 zamperla.com IT
-zamsut.edu.ng NG
 zamudiokoudala.net ES
 zamzam.edu.sd SD
 zamzamgroup.com
@@ -149420,7 +148552,6 @@ zbviradio.com
 zbw.eu DE
 zcm.cz CZ
 zcmc.am AM
-zcoemaru.edu.ng NG
 zcountry947.com US
 zcu.cz CZ
 zcuniversity.edu.zm ZM
@@ -149466,7 +148597,6 @@ zeberio.eus ES
 zebr.cz CZ
 zebra-nadlan.com IL
 zebra.co.jp JP
-zebragroup.africa NG
 zebral.jp JP
 zebralution.com DE
 zebrano-theater.de DE
@@ -149641,7 +148771,6 @@ zermatt.swiss CH
 zernez.ch CH
 zero.de DE
 zero.no NO
-zero2infinity.space ES
 zerockradio.com IL
 zerofoundation.de DE
 zerohalliburton.com
@@ -149800,7 +148929,6 @@ zikaronbasalon.com IL
 zikaronbasalon.org IL
 zikg.eu DE
 zikitbooks.com IL
-zikrulbestari.co.id ID
 zikura.edu.mv MV
 zildjian.com
 zile.bel.tr TR
@@ -150212,7 +149340,6 @@ zpkmvbanda.org.in IN
 zpotice.cz CZ
 zpowkotlin.pl PL
 zpr.de DE
-zprz.city UA
 zpsm.pl PL
 zpsv.cz CZ
 zpth.de DE

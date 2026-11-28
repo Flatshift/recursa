@@ -28,8 +28,11 @@ LIVENESS = FAMILY
 # name reads as a failure. Hosts and adblock formats: a hosts line blocks that name, an adblock rule the names under it too.
 BLOCKLISTS = (
     ["https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts", "https://big.oisd.nl",
-     "https://adguardteam.github.io/AdGuardSDNSFilter/Filters/filter.txt"]
-    + ["https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/%s.txt" % n for n in ("pro", "ultimate", "tif")]
+     "https://adguardteam.github.io/AdGuardSDNSFilter/Filters/filter.txt", "https://lists.cyberhost.uk/malware.txt",
+     "https://threatview.io/Downloads/DOMAIN-High-Confidence-Feed.txt",
+     "https://www.stopforumspam.com/downloads/toxic_domains_whole.txt"]
+    + ["https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/%s.txt" % n for n in (
+        "pro", "ultimate", "tif", "gambling.medium", "spam-tlds-adblock-aggressive")]
     + ["https://blocklistproject.github.io/Lists/%s.txt" % n for n in (
         "abuse", "ads", "crypto", "drugs", "fraud", "gambling", "malware", "phishing", "piracy", "porn", "ransomware", "redirect",
         "scam", "torrent", "tracking")]
@@ -250,7 +253,7 @@ def blocklisted(names, work):
     out = {n: DENIED for n in names.intersection(read_names(DENIED))}
     for n in names:
         labels = n.split(".")
-        for i in range(1, len(labels) - 1):
+        for i in range(1, len(labels)):
             under.setdefault(".".join(labels[i:]), []).append(n)
     for url in BLOCKLISTS:
         with open(cached(url, work), encoding="utf-8", errors="replace") as f:

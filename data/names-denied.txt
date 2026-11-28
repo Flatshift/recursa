@@ -1,4 +1,4 @@
-# Names a filtering public resolver blocked when the lists were audited, one per line, sorted.
+# Names a filtering public resolver or a home filter blocked when the lists were audited, one per line, sorted.
 # tools/build-names.py keeps these out of both lists.
 110mb.com
 a9.com
@@ -33,6 +33,7 @@ arcinazzo.org
 argiusta.com
 arihantcollege.com
 ashleymadison.com
+asociacioncolombianadecienciasbiologicas.org
 assspratapgarh.org.in
 at-ninja.jp
 autosport-ch.com
@@ -298,6 +299,7 @@ studiononline.com
 subhashttcollege.com
 suncolleges.com
 svascollege.com
+svenskasallskapetfornykterhetochfolkbildning.se
 svsvkirilimetodiy.com
 swradioafrica.com
 taboola.com
@@ -341,6 +343,7 @@ wfuramfm.com
 wgbwradio.com
 xorg.pl
 xtyzz.com
+yandex.com
 ymcent.com
 ytemagazine.com
 zety.de
