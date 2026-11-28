@@ -1,5 +1,5 @@
 # Common names with long TTLs, written by hand by category for the Extended test.
-# Built: 2026-11-23
+# Built: 2026-11-28
 # One lower-case registrable domain per line. tools/build-names.py common --check trims this list.
 
 # search
@@ -31,7 +31,7 @@ abebooks.com
 # news
 bloomberg.com
 forbes.com
-pbs.org
+globalnews.ca
 vox.com
 cnbc.com
 thehill.com
@@ -160,7 +160,7 @@ ine.pt
 ipma.pt
 cp.pt
 sejm.gov.pl
-stat.gov.pl
+nik.gov.pl
 imgw.pl
 poczta-polska.pl
 pkp.pl
@@ -178,7 +178,7 @@ parliament.bg
 gov.hr
 sabor.hr
 dzs.hr
-stat.si
+sodisce.si
 nih.gov
 # education
 stanford.edu
@@ -345,8 +345,8 @@ fujifilm.com
 mikrotik.com
 avm.de
 mathworks.com
-sas.com
-tableau.com
+esri.com
+altair.com
 fastmail.com
 strato.de
 leaseweb.com
@@ -366,7 +366,7 @@ paytm.com
 gtbank.com
 safaricom.co.ke
 klarna.com
-transunion.com
+six-group.com
 bankofengland.co.uk
 snb.ch
 suomenpankki.fi
@@ -388,7 +388,7 @@ cbj.gov.jo
 dzbank.de
 volksbank.de
 raiffeisen.ch
-bcv.ch
+lukb.ch
 bawaggroup.com
 mps.it
 bancobpm.it
@@ -452,7 +452,7 @@ orange.com
 ethiotelecom.et
 maroctelecom.ma
 sonatel.sn
-mtnonline.com
+telkom.co.ke
 timeslive.co.za
 allafrica.com
 # regional services: Asia

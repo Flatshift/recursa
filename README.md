@@ -214,10 +214,10 @@ from Settings › About.
 
 The Extended test's names come from two bundled lists. `data/names-common.txt` is written by hand.
 `data/names-pool.txt` is built from Wikidata official-website values (CC0) with `tools/build-names.py`. The tool keeps
-a name only if Cloudflare's family filter (1.1.1.1 for Families) resolves it, and reduces names to registrable domains
-with the Public Suffix List (MPL-2.0). Names under top-level domains that filters, firewalls and intrusion prevention
-often block, such as .ru, .cn, .su and .top, and adult top-level domains such as .xxx and .porn, are left out of
-every list.
+a name only if Google Public DNS and Cloudflare's family filter (1.1.1.1 for Families) both resolve it and neither a
+common public blocklist nor `data/names-denied.txt` holds it, and reduces names to registrable domains with the Public
+Suffix List (MPL-2.0). Names under top-level domains that filters, firewalls and intrusion prevention often block, such
+as .ru, .cn, .su and .top, and adult top-level domains such as .xxx and .porn, are left out of every list.
 
 The GPL covers the code. It grants no rights to the Recursa name or the Recursa icon: see
 [TRADEMARKS.md](TRADEMARKS.md). Contributions are welcome under the terms in [CONTRIBUTING.md](CONTRIBUTING.md).

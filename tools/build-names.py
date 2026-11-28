@@ -4,7 +4,7 @@
 #   tools/build-names.py pool --classes                  verify the Wikidata class IDs (label and count of official websites)
 #   tools/build-names.py pool [--work DIR]               build data/names-pool.txt from Wikidata official websites
 # Flags: --work DIR scratch for downloads and the resumable progress file, --rate N lookups per second (default 20),
-# --limit N small trial run (writes to the work folder, never over the bundled files), --doh URL the pool's liveness and content-filter resolver,
+# --limit N small trial run (writes to the work folder, never over the bundled files), --doh URL the pool's content-filter resolver,
 # --per-country N the most names the pool keeps for one country.
 import argparse, ipaddress, json, os, random, re, sys, time, threading, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COMMON = os.path.join(ROOT, "data", "names-common.txt")
 POOL = os.path.join(ROOT, "data", "names-pool.txt")
+DENIED = os.path.join(ROOT, "data", "names-denied.txt")  # names kept out of both lists by hand
 UA = "Recursa-DNS-Benchmark-build/1 (+https://github.com/flatshift/recursa)"
 PSL_URL = "https://publicsuffix.org/list/public_suffix_list.dat"
 SPARQL = "https://query.wikidata.org/sparql"
@@ -20,8 +21,20 @@ WDAPI = "https://www.wikidata.org/w/api.php"
 # Cloudflare for Families blocks malware and adult sites: a blocked name answers 0.0.0.0, which is not a public address, so
 # both lists drop it like a dead name.
 FAMILY = "https://family.cloudflare-dns.com/dns-query"
-CHECK_ENDPOINTS = ["https://dns.google/resolve", FAMILY]
+GOOGLE = "https://dns.google/resolve"
+CHECK_ENDPOINTS = [GOOGLE, FAMILY]
 LIVENESS = FAMILY
+# Public blocklists that filtering resolvers and home filters load. Both lists drop a name any of them holds, since a blocked
+# name reads as a failure. Hosts and adblock formats: a hosts line blocks that name, an adblock rule the names under it too.
+BLOCKLISTS = (
+    ["https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts", "https://big.oisd.nl",
+     "https://adguardteam.github.io/AdGuardSDNSFilter/Filters/filter.txt"]
+    + ["https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/%s.txt" % n for n in ("pro", "ultimate", "tif")]
+    + ["https://blocklistproject.github.io/Lists/%s.txt" % n for n in (
+        "abuse", "ads", "crypto", "drugs", "fraud", "gambling", "malware", "phishing", "piracy", "porn", "ransomware", "redirect",
+        "scam", "torrent", "tracking")]
+)
+BLOCK_REGEX = "https://raw.githubusercontent.com/mmotti/pihole-regex/master/regex.list"  # one regular expression per line
 COMMON_KEEP, MIN_TTL = 500, 900
 PAGE, PAGE_PAUSE = 20000, 2
 BLOCKED_TLDS = {"local", "localhost", "internal", "onion", "test", "invalid", "example", "lan", "home", "corp", "arpa"}
@@ -219,6 +232,44 @@ def load_psl(work):
         return Psl(f.read())
 
 
+def cached(url, work):
+    # The local copy of `url` in the work folder, downloaded on first use.
+    path = os.path.join(work, re.sub(r"[^a-z0-9.]+", "-", url.split("//")[1].lower()))
+    if not os.path.exists(path):
+        body = fetch(url)
+        if body is None:
+            sys.exit("could not download " + url)
+        with open(path, "wb") as f:
+            f.write(body)
+    return path
+
+
+def blocklisted(names, work):
+    # {name: the list that blocks it} for the names the deny list or a blocklist holds, or a blocklist regular expression matches.
+    names, under = set(names), {}
+    out = {n: DENIED for n in names.intersection(read_names(DENIED))}
+    for n in names:
+        labels = n.split(".")
+        for i in range(1, len(labels) - 1):
+            under.setdefault(".".join(labels[i:]), []).append(n)
+    for url in BLOCKLISTS:
+        with open(cached(url, work), encoding="utf-8", errors="replace") as f:
+            for l in f:
+                p = l.lower().split()
+                if not p or p[0][0] in "#!@[":
+                    continue
+                rule = p[0].startswith("||")
+                d = p[0][2:].split("^")[0] if rule else p[1] if len(p) > 1 and p[0] in ("0.0.0.0", "127.0.0.1") else p[0]
+                for n in ([d] if d in names else []) + (under.get(d, []) if rule else []):
+                    out.setdefault(n, url)
+    with open(cached(BLOCK_REGEX, work), encoding="utf-8") as f:
+        rx = [re.compile(l.strip().replace("[:space:]", r"\s")) for l in f if l.strip() and not l.startswith("#")]
+    for n in names - set(out):
+        if any(r.search(n) for r in rx):
+            out[n] = BLOCK_REGEX
+    return out
+
+
 def label_ok(host):
     labels = host.split(".")
     return (
@@ -254,10 +305,13 @@ def cmd_common(a, work, rate):
             todo.append(n)
     if a.limit:
         todo = todo[: a.limit]
+    listed = blocklisted(todo, work)
 
     def check(name):
         if not label_ok(name) or psl.registrable(name) != name:
             return name, False, "not a registrable name"
+        if name in listed:
+            return name, False, "on " + listed[name]
         ttl = 0
         for ep in CHECK_ENDPOINTS:
             r = doh(ep, name, rate)
@@ -412,9 +466,12 @@ def cmd_pool(a, work, rate):
     common = set(read_names(COMMON))
     found = gather(a, work, psl, common)
     names = sorted(n for n in found if label_ok(n) and n not in common)  # the cached candidates may be older than the rules or the common list
-    log("%d candidates" % len(names))
-    # Liveness and the content filter at one public resolver, with a progress file so a stopped run can resume.
-    progress = os.path.join(work, "pool-progress-%s-%s.tsv" % (urllib.parse.urlsplit(a.doh).hostname, a.limit or "full"))
+    listed = blocklisted(names, work)
+    names = [n for n in names if n not in listed]
+    log("%d candidates, %d more on a blocklist" % (len(names), len(listed)))
+    # Liveness at two public resolvers, one of them the content filter, with a progress file so a stopped run can resume.
+    endpoints = [a.doh, GOOGLE]
+    progress = os.path.join(work, "pool-progress-%s-%s.tsv" % ("+".join(urllib.parse.urlsplit(e).hostname for e in endpoints), a.limit or "full"))
     done = {}
     if os.path.exists(progress):
         for l in open(progress, encoding="utf-8"):
@@ -425,10 +482,14 @@ def cmd_pool(a, work, rate):
     pf = open(progress, "a", encoding="utf-8")
 
     def check(name):
-        r = doh(a.doh, name, rate)
-        if r is None:
-            return  # no answer: leave it undone, a rerun tries again
-        ok = r[0] == 0 and bool(public_a(r[1]))
+        ok = True
+        for ep in endpoints:
+            r = doh(ep, name, rate)
+            if r is None:
+                return  # no answer: leave it undone, a rerun tries again
+            if r[0] != 0 or not public_a(r[1]):
+                ok = False
+                break
         with lock:
             done[name] = ok
             pf.write("%s\t%d\n" % (name, ok))
@@ -485,7 +546,7 @@ def main():
     p.add_argument("--work", default="build-names-work", help="scratch folder for downloads and progress")
     p.add_argument("--rate", type=float, default=20, help="lookups per second")
     p.add_argument("--limit", type=int, default=0, help="trial run size; output goes to the work folder")
-    p.add_argument("--doh", default=LIVENESS, help="the pool's liveness and content-filter resolver (DoH JSON)")
+    p.add_argument("--doh", default=LIVENESS, help="the pool's content-filter resolver (DoH JSON); liveness is also checked at Google")
     p.add_argument("--candidates", type=int, default=300000, help="pool: stop collecting at this many candidates")
     p.add_argument("--per-country", type=int, default=10000, help="pool: most names to keep for one country")
     p.add_argument("--max-names", type=int, default=200000, help="pool: most names to keep")
