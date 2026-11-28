@@ -99,9 +99,9 @@ MIT: 377 packages
       Copyright (c) 2019-2026 The RustCrypto Project Developers
   cipher 0.5.2
       Copyright (c) 2016-2025 RustCrypto Developers
-  clap 4.6.9
+  clap 4.6.10
       Copyright (c) Individual contributors
-  clap_builder 4.6.7
+  clap_builder 4.6.10
       Copyright (c) Individual contributors
   clap_derive 4.6.9
       Copyright (c) Individual contributors
@@ -255,7 +255,7 @@ MIT: 377 packages
       Copyright (c) 2018-2026 The rust-random Project Developers
   glob 0.3.4
       Copyright (c) 2014 The Rust Project Developers
-  h2 0.4.20
+  h2 0.4.21
       Copyright (c) 2017 h2 authors
   half 2.7.1
   hashbrown 0.12.3
@@ -731,7 +731,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 -------------------------------------------------------------------------------
-MIT: 19 packages
+MIT: 23 packages
 -------------------------------------------------------------------------------
 
   uds_windows 1.2.1
@@ -758,9 +758,13 @@ MIT: 19 packages
       Copyright (c) Microsoft Corporation.
   windows-strings 0.5.1
       Copyright (c) Microsoft Corporation.
+  windows-sys 0.45.0
+      Copyright (c) Microsoft Corporation.
   windows-sys 0.52.0
       Copyright (c) Microsoft Corporation.
   windows-sys 0.61.2
+      Copyright (c) Microsoft Corporation.
+  windows-targets 0.42.2
       Copyright (c) Microsoft Corporation.
   windows-targets 0.52.6
       Copyright (c) Microsoft Corporation.
@@ -768,7 +772,11 @@ MIT: 19 packages
       Copyright (c) Microsoft Corporation.
   windows-version 0.1.7
       Copyright (c) Microsoft Corporation.
+  windows_aarch64_msvc 0.42.2
+      Copyright (c) Microsoft Corporation.
   windows_aarch64_msvc 0.52.6
+      Copyright (c) Microsoft Corporation.
+  windows_x86_64_msvc 0.42.2
       Copyright (c) Microsoft Corporation.
   windows_x86_64_msvc 0.52.6
       Copyright (c) Microsoft Corporation.
