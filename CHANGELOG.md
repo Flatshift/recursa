@@ -2,14 +2,14 @@
 
 Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.6.2 (2026-11-29)
 
 - Settings, Monitoring: a Resolvers · Time · Peering switch sets each background monitor: on or off, how often it checks, how long it keeps history, and the time servers to watch.
 - Sidebar: the monitor cards sit under a Monitoring heading, the first is named Resolver, and each shows its page's icon.
 - DNS leak test: Measurement conditions and `recursa leak` compare where this computer's lookups leave the network with where its system resolvers send them.
 - Rebinding protection is checked for each private IPv4 and IPv6 range, and a resolver that filters only some is shown as partial.
 - Extended test: the bundled name lists drop names that no longer resolve or that common blocklists and filtering resolvers block.
-- Extended test: a resolver that starts refusing lookups mid-run is asked no more, noted, and left out of the result.
+- Extended test: a resolver that starts refusing lookups mid-run is asked no more and noted. It is left out of the result, or the run ends there when only two were compared.
 - Latency table: Jitter is the spread of uncached lookups within each zone, averaged over the zones.
 - The CLI results table shows the speed score it ranks by.
 - A benchmark asks 60 queries per test by default, up from 30, and the choices offer 60 in place of 50.
