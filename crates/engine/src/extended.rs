@@ -15,7 +15,7 @@ use crate::stats::round2;
 use crate::{clock, link, power, stats};
 use serde::Serialize;
 use serde_json::json;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant};
@@ -40,6 +40,10 @@ const T9: [f64; 3] = [2.262, 2.685, 2.933];
 const WARM_NAME: &str = "example.net";
 /// A failure this soon before a sleep, with no answer, is taken as the sleep's.
 const EXCUSE_BEFORE_NS: u64 = 2_000_000_000;
+/// A resolver that refused this many of its last `REFUSE_WINDOW` lookups is rate limiting this address: it is asked
+/// no more.
+const REFUSE_LIMIT: usize = 5;
+const REFUSE_WINDOW: usize = 100;
 /// Thresholds of the cumulative curve: 1/16 decade steps from 1 ms, then the timeout.
 const ECDF_STEPS: u32 = 52;
 /// The result's groups, in the order shown.
@@ -658,6 +662,8 @@ pub(crate) struct Drive<'a> {
     pub plan: &'a Plan,
     pub order: &'a [Vec<u8>],
     pub cancel: &'a AtomicBool,
+    /// Targets to ask no more, set by whoever collects. The schedule ends when fewer than two are left.
+    pub stop: &'a [AtomicBool],
     /// The reading of the clock that runs through sleep (`clock::awake_total_ns().1`) when the run started.
     pub origin_ns: u64,
 }
@@ -722,7 +728,11 @@ fn schedule(d: &Drive, jobs: Vec<Option<mpsc::Sender<Job>>>, mut pace: impl FnMu
     clock::prioritize_thread();
     let awake = || Duration::from_nanos(clock::awake_total_ns().0);
     let mut base = awake();
+    let stopped = |t: u8| d.stop[t as usize].load(Ordering::Relaxed);
     for (q, order) in d.order.iter().enumerate() {
+        if order.iter().filter(|&&t| !stopped(t)).count() < 2 {
+            return;
+        }
         for (p, &t) in order.iter().enumerate() {
             let due = d.slot * q as u32 + d.slot * p as u32 / order.len() as u32;
             loop {
@@ -755,7 +765,7 @@ fn schedule(d: &Drive, jobs: Vec<Option<mpsc::Sender<Job>>>, mut pace: impl FnMu
                     }
                 }
             }
-            if let Some(tx) = &jobs[t as usize] {
+            if let Some(tx) = jobs[t as usize].as_ref().filter(|_| !stopped(t)) {
                 let _ = tx.send(Job { q });
             }
         }
@@ -805,7 +815,10 @@ struct Collector<'a> {
     bin_s: f64,
     plan: &'a Plan,
     order: &'a [Vec<u8>],
-    live: &'a [bool],
+    live: Vec<bool>,
+    stop: &'a [AtomicBool],
+    /// Whether each target's latest lookups were refused, newest last.
+    recent: Vec<VecDeque<bool>>,
     total: usize,
     grid: Vec<Vec<Option<Sample>>>,
     /// When each sample was sent (the clock that runs in sleep), in the order they were recorded.
@@ -824,12 +837,16 @@ struct Collector<'a> {
 impl Collector<'_> {
     fn on(&mut self, ev: Ev) {
         match ev {
-            Ev::Msg(Msg::Done { mut sample, sent_ns }) => {
+            Ev::Msg(Msg::Done { mut sample, sent_ns }) if self.live[sample.t as usize] => {
                 let hit = |&(lo, hi): &(u64, u64)| sent_ns >= lo && sent_ns < hi;
                 sample.x = sample.o != Outcome::Ok && self.windows.iter().any(hit);
                 self.grid[sample.i as usize][sample.t as usize] = Some(sample);
                 self.sent_ns.push(sent_ns);
                 self.batch.push(sample);
+                let t = sample.t as usize;
+                if refusing(&mut self.recent[t], sample.o == Outcome::Refused) && !self.stop[t].load(Ordering::Relaxed) {
+                    self.limit(t);
+                }
                 while self.done < self.total && self.row_complete(self.done) {
                     self.done += 1;
                 }
@@ -844,7 +861,8 @@ impl Collector<'_> {
                 self.windows.push(window);
                 self.excuse(window);
             }
-            Ev::Tick => {}
+            // An answer that comes after its resolver was left out is not kept.
+            Ev::Msg(Msg::Done { .. }) | Ev::Tick => {}
         }
         if self.batch.len() >= 256 || self.last_flush.elapsed() >= Duration::from_millis(125) {
             self.flush();
@@ -852,7 +870,40 @@ impl Collector<'_> {
     }
 
     fn row_complete(&self, q: usize) -> bool {
-        self.grid[q].iter().zip(self.live).all(|(s, live)| s.is_some() || !live)
+        self.grid[q].iter().zip(&self.live).all(|(s, live)| s.is_some() || !live)
+    }
+
+    /// Stops asking target `t`, which is rate limiting this address. With two others left it goes out of the result;
+    /// with fewer the schedule ends, and what was measured stays.
+    fn limit(&mut self, t: usize) {
+        self.stop[t].store(true, Ordering::Relaxed);
+        self.flush();
+        let asked = self.grid.iter().filter(|row| row[t].is_some()).count();
+        let out = self.live.iter().filter(|l| **l).count() > 2;
+        if out {
+            self.live[t] = false;
+            // Progress counts the resolvers still measured.
+            let total = self.total as u32;
+            self.h.with(|s| {
+                s.done = s.done.saturating_sub(asked as u32);
+                s.total = s.total.saturating_sub(total);
+            });
+        }
+        let (label, id) = self
+            .h
+            .with(|s| (format!("{} {}", s.targets[t].provider, s.targets[t].variant).trim().to_string(), s.targets[t].resolver_id.clone()));
+        let then = if out {
+            "It was asked no more and is left out of the result."
+        } else {
+            "The run ended there, with fewer than two resolvers left to compare."
+        };
+        self.h.set_target(t, |t| t.fail("dropped", format!("Began refusing lookups after {asked}, which is usually a rate limit.")));
+        self.h.note(
+            "warn",
+            format!("{label} began refusing lookups after {asked} of them, which is usually a rate limit. {then}"),
+            Some(id),
+        );
+        self.h.emit_targets();
     }
 
     fn flush(&mut self) {
@@ -895,7 +946,7 @@ impl Collector<'_> {
             grid: &self.grid[..upto.min(self.total)],
             plan: self.plan,
             order: self.order,
-            live: self.live,
+            live: &self.live,
             total: self.total,
         });
         let Analysis { bins, cold_bins, result, shared_cache } = a;
@@ -911,6 +962,16 @@ impl Collector<'_> {
         self.emitted = upto;
         shared_cache
     }
+}
+
+/// Records whether a target's latest lookup was `refused`, and says whether it has refused enough of its recent ones
+/// to be asked no more.
+fn refusing(recent: &mut VecDeque<bool>, refused: bool) -> bool {
+    recent.push_back(refused);
+    if recent.len() > REFUSE_WINDOW {
+        recent.pop_front();
+    }
+    refused && recent.iter().filter(|r| **r).count() >= REFUSE_LIMIT
 }
 
 /// The `extended` event for the state as it now stands, serialised without a tree of values in between.
@@ -1066,12 +1127,15 @@ pub(crate) fn run(h: &RunHandle, cfg: &RunConfig, selected: &[Resolver], deps: &
         json!({"type": "extended_start", "extended": s.extended})
     });
     h.phase("extended", (live_n * total) as u32);
+    let stop: Vec<AtomicBool> = live.iter().map(|_| AtomicBool::new(false)).collect();
     let mut collector = Collector {
         h,
         bin_s,
         plan: &names,
         order: &order,
-        live: &live,
+        live: live.clone(),
+        stop: &stop,
+        recent: vec![VecDeque::new(); live.len()],
         total,
         grid: vec![vec![None; live.len()]; total],
         sent_ns: Vec::new(),
@@ -1083,7 +1147,7 @@ pub(crate) fn run(h: &RunHandle, cfg: &RunConfig, selected: &[Resolver], deps: &
         emitted: 0,
     };
     let keep_awake = power::KeepAwake::hold();
-    let d = Drive { slot: Duration::from_millis(gap_ms), timeout, plan: &names, order: &order, cancel: &h.cancel, origin_ns };
+    let d = Drive { slot: Duration::from_millis(gap_ms), timeout, plan: &names, order: &order, cancel: &h.cancel, stop: &stop, origin_ns };
     drive(&d, conns, watch(), &mut |ev| collector.on(ev));
     drop(keep_awake);
 
@@ -1632,6 +1696,9 @@ mod tests {
     struct Fake {
         t: usize,
         lag: Option<Duration>,
+        /// Refuses from this many queries on.
+        refuse_from: Option<usize>,
+        asked: usize,
         log: Arc<Mutex<Vec<(usize, Instant)>>>,
     }
 
@@ -1645,6 +1712,10 @@ mod tests {
             let mut bytes = query.to_vec();
             bytes[2] |= 0x80;
             bytes[7] = 1;
+            self.asked += 1;
+            if self.refuse_from.is_some_and(|n| self.asked > n) {
+                bytes[3] |= dns::RCODE_REFUSED as u8;
+            }
             Ok(Reply { bytes, rtt_ns: 5_000_000, user_rtt_ns: 5_000_000, kernel_stamp: false, ttl: None })
         }
     }
@@ -1655,7 +1726,13 @@ mod tests {
             .map(|t| {
                 (0..8)
                     .map(|_| {
-                        Box::new(Fake { t, lag: (t == 1).then(|| Duration::from_millis(200)), log: log.clone() }) as Box<dyn Exchanger>
+                        Box::new(Fake {
+                            t,
+                            lag: (t == 1).then(|| Duration::from_millis(200)),
+                            refuse_from: None,
+                            asked: 0,
+                            log: log.clone(),
+                        }) as Box<dyn Exchanger>
                     })
                     .collect()
             })
@@ -1669,6 +1746,7 @@ mod tests {
             plan: &p,
             order: &order,
             cancel: &cancel,
+            stop: &[AtomicBool::new(false), AtomicBool::new(false)],
             origin_ns: clock::awake_total_ns().1,
         };
         let (mut samples, mut gaps) = (Vec::new(), 0);
@@ -1717,6 +1795,54 @@ mod tests {
         });
         assert_eq!(samples.len(), 12);
         assert_eq!(gaps, 1);
+    }
+
+    #[test]
+    fn scattered_refusals_pass_and_a_run_of_them_stops_the_resolver() {
+        let mut recent = VecDeque::new();
+        // One refusal in thirty, as a filter that answers its blocked names that way gives.
+        assert!((0..3000).all(|n| !refusing(&mut recent, n % 30 == 0)));
+        // A rate limit refuses in runs.
+        let mut recent = VecDeque::new();
+        let hits: Vec<bool> = (0..40).map(|n| refusing(&mut recent, n % 8 == 0)).collect();
+        assert_eq!(hits.iter().position(|h| *h), Some(32));
+    }
+
+    #[test]
+    fn a_stopped_resolver_is_asked_no_more_and_the_schedule_ends_with_one_left() {
+        let slots = 40;
+        let log = Arc::new(Mutex::new(Vec::new()));
+        let conns: Vec<Vec<Box<dyn Exchanger>>> = (0..3)
+            .map(|t| {
+                let refuse_from = (t == 2).then_some(5);
+                vec![Box::new(Fake { t, lag: None, refuse_from, asked: 0, log: log.clone() }) as Box<dyn Exchanger>]
+            })
+            .collect();
+        let order: Vec<Vec<u8>> = vec![vec![0, 1, 2]; slots];
+        let p = plan(slots);
+        let cancel = AtomicBool::new(false);
+        let stop = [AtomicBool::new(false), AtomicBool::new(false), AtomicBool::new(false)];
+        let d = Drive {
+            slot: Duration::from_millis(15),
+            timeout: Duration::from_millis(500),
+            plan: &p,
+            order: &order,
+            cancel: &cancel,
+            stop: &stop,
+            origin_ns: clock::awake_total_ns().1,
+        };
+        let mut asked = [0; 3];
+        drive(&d, conns, || Pace::Go, &mut |ev| {
+            if let Ev::Msg(Msg::Done { sample, .. }) = ev {
+                asked[sample.t as usize] += 1;
+                // Target 2 goes at its first refusal, target 1 half way.
+                if sample.o == Outcome::Refused || sample.t == 1 && sample.i as usize == slots / 2 {
+                    stop[sample.t as usize].store(true, Ordering::Relaxed);
+                }
+            }
+        });
+        assert!((6..12).contains(&asked[2]), "{asked:?}");
+        assert!((slots / 2 + 1..slots - 10).contains(&asked[0]), "{asked:?}");
     }
 
     #[test]

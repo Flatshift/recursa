@@ -5,6 +5,7 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 ## Unreleased
 
 - Extended test: the bundled name lists drop names that no longer resolve or that common blocklists and filtering resolvers block.
+- Extended test: a resolver that starts refusing lookups mid-run is asked no more, noted, and left out of the result.
 
 ## 0.6.1 (2026-11-26)
 
