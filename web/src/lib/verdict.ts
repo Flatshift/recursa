@@ -90,6 +90,9 @@ export interface Dist {
   max: number | null;
   /** The mean after the slowest tenth is pulled down to the 90th percentile (as the engine's `wmean`). */
   wmean: number | null;
+  /** How much the answers vary: p75 − p25, and for the Uncached test that spread within each zone, averaged over the
+   *  zones (zones differ in how far their name servers are, which is not the resolver's variation). */
+  jitter: number | null;
   /** The resolver began refusing or went silent during this test: left out of the score and the answered share. */
   limited: boolean;
 }
@@ -154,6 +157,7 @@ export function blendRows(a: Row[], b: Row[], t: number): Row[] {
         min: mix(e.min, d.min),
         max: mix(e.max, d.max),
         wmean: mix(e.wmean, d.wmean),
+        jitter: mix(e.jitter, d.jitter),
         limited: d.limited,
       };
     }
@@ -191,7 +195,16 @@ export function winsorMean(v: number[]): number | null {
 }
 
 function emptyDist(): Dist {
-  return { n: 0, sent: 0, timeouts: 0, errors: 0, failures: 0, values: [], p25: null, p50: null, p75: null, p95: null, sd: 0, min: null, max: null, wmean: null, limited: false };
+  return { n: 0, sent: 0, timeouts: 0, errors: 0, failures: 0, values: [], p25: null, p50: null, p75: null, p95: null, sd: 0, min: null, max: null, wmean: null, jitter: null, limited: false };
+}
+
+/** p75 − p25 of `v` (sorted), or with `zones` (one list of answers per zone) the mean of that over the zones that have
+ *  two answers. */
+function iqrOf(v: number[], zones?: number[][]): number | null {
+  const iqr = (x: number[]) => q(x, 0.75)! - q(x, 0.25)!;
+  if (!zones) return v.length ? iqr(v) : null;
+  const each = zones.filter((z) => z.length >= 2).map((z) => iqr(z.sort((a, b) => a - b)));
+  return each.length ? each.reduce((a, x) => a + x, 0) / each.length : null;
 }
 
 export function buildRows(run: RunState, current: Resolver[] = [], hitShare = HIT_SHARE.home): Row[] {
@@ -201,6 +214,9 @@ export function buildRows(run: RunState, current: Resolver[] = [], hitShare = HI
     uncached: { v: [], sent: 0, to: 0, err: 0, fail: 0 },
     tld: { v: [], sent: 0, to: 0, err: 0, fail: 0 },
   }));
+  // Each target's Uncached answers by zone (round i asked zone i mod the count), when the run recorded its zones.
+  const zones = run.zones?.length ?? 0;
+  const byZone: number[][][] = Array.from({ length: n }, () => Array.from({ length: zones }, () => []));
   const skip = excused(run);
   run.samples.forEach((s, j) => {
     const a = acc[s.t]?.[s.k];
@@ -208,8 +224,10 @@ export function buildRows(run: RunState, current: Resolver[] = [], hitShare = HI
     // network's: neither is counted (as `compute_stats`).
     if (!a || s.o === 'from_cache' || skip.has(j)) return;
     a.sent++;
-    if (s.o === 'ok') a.v.push(s.us / 1000);
-    else if (s.o === 'timeout') a.to++;
+    if (s.o === 'ok') {
+      a.v.push(s.us / 1000);
+      if (zones && s.k === 'uncached') byZone[s.t][s.i % zones].push(s.us / 1000);
+    } else if (s.o === 'timeout') a.to++;
     else {
       a.err++;
       if (costs(s.o)) a.fail++;
@@ -240,6 +258,7 @@ export function buildRows(run: RunState, current: Resolver[] = [], hitShare = HI
         min: v[0] ?? null,
         max: v[v.length - 1] ?? null,
         wmean: winsorMean(v),
+        jitter: iqrOf(v, zones && k === 'uncached' ? byZone[i] : undefined),
         limited: t.stats?.[k]?.limited ?? false,
       };
       dist[k] = d;

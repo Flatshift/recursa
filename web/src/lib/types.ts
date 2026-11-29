@@ -597,6 +597,8 @@ export interface RunState {
   /** The run's live threat test, one result per resolver; absent unless the run asked for it. */
   live?: Record<string, LiveBlocking>;
   notes: Note[];
+  /** The zones the Uncached test rotated through, round by round; absent on runs from before they were recorded. */
+  zones?: string[];
   cdn: CdnReport | null;
   /** Resolvers whose CDN lookups are done, present only while the mapping is live. */
   cdn_lookups?: Record<string, CdnLookup>;

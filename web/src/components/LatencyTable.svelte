@@ -26,7 +26,7 @@
   const ks = $derived(TESTS.filter((k) => tests.includes(k)));
   const iqr = (r: Row) => {
     const d = r.dist.uncached.n ? r.dist.uncached : r.dist.cached;
-    return d.p75 != null && d.p25 != null ? d.p75 - d.p25 : null;
+    return d.jitter;
   };
   const costTitle = (r: Row) => {
     const c = failureCost(r);
@@ -125,7 +125,7 @@
           {@render head(`${k}-p50`, `${TEST_LABEL[k]} p50`)}
           {@render head(`${k}-p95`, 'p95')}
         {/each}
-        {@render head('iqr', 'Jitter', 'Interquartile range (p75 − p25) of uncached lookups')}
+        {@render head('iqr', 'Jitter', 'Interquartile range (p75 − p25) of uncached lookups, within each zone and averaged over the zones')}
         {@render head('success', 'Answered')}
         {#if hasSetup}{@render head('setup', 'Connect', 'Time to open the connection (TCP connect, plus the TLS handshake for DoT/DoH). Not part of query latency.')}{/if}
         <th scope="col" title="Router hops the plain-DNS answers crossed, from their IP TTL. 0–1 for a public resolver means a device on your network answered.">Hops</th>

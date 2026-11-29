@@ -433,6 +433,9 @@ pub struct RunState {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub live: BTreeMap<String, deepdive::LiveBlocking>,
     pub notes: Vec<Note>,
+    /// The zones the Uncached test rotated through, round by round, once setup has checked them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub zones: Vec<String>,
     pub cdn: Option<cdn::CdnReport>,
     /// Resolvers whose CDN lookups are done, while the edges are still to be timed: for the live view only.
     /// Cleared when the CDN report lands.
@@ -604,6 +607,7 @@ pub(crate) fn spawn(mut cfg: RunConfig, mut deps: Deps) -> Arc<RunHandle> {
         intel: BTreeMap::new(),
         live: BTreeMap::new(),
         notes: vec![],
+        zones: vec![],
         cdn: None,
         cdn_lookups: BTreeMap::new(),
         cdn_timing: None,
@@ -1637,6 +1641,10 @@ fn run(h: &RunHandle, cfg: &RunConfig, selected: &[Resolver], deps: &Deps) {
         zones: effective_uncached_zones(h, set, cfg, selected, &verified, timeout),
         tlds: effective_tlds(h, set, cfg, selected, &verified, timeout),
     };
+    h.publish(|s| {
+        s.zones = fresh.zones.clone();
+        json!({"type": "zones", "zones": s.zones})
+    });
     let auth = authority_ttls(h, set, cfg, &cached, selected, &verified, timeout);
     // The link check pings the gateway from the start of warm-up to the end of the measured phases.
     let pinger = (!link::disabled()).then(|| link::start(move || t0.elapsed().as_millis() as u32));
@@ -3047,6 +3055,7 @@ mod tests {
             intel: BTreeMap::new(),
             live: BTreeMap::new(),
             notes: vec![],
+            zones: vec![],
             cdn: None,
             cdn_lookups: BTreeMap::new(),
             cdn_timing: None,
@@ -3298,6 +3307,7 @@ mod tests {
             intel: BTreeMap::new(),
             live: BTreeMap::new(),
             notes: vec![],
+            zones: vec![],
             cdn: None,
             cdn_lookups: BTreeMap::new(),
             cdn_timing: None,
@@ -3350,6 +3360,7 @@ mod tests {
             intel: BTreeMap::new(),
             live: BTreeMap::new(),
             notes: vec![],
+            zones: vec![],
             cdn: None,
             cdn_lookups: BTreeMap::new(),
             cdn_timing: None,
@@ -3416,6 +3427,7 @@ mod tests {
             intel: BTreeMap::new(),
             live: BTreeMap::new(),
             notes: vec![],
+            zones: vec![],
             cdn: None,
             cdn_lookups: BTreeMap::new(),
             cdn_timing: None,

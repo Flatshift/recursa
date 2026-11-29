@@ -597,6 +597,9 @@ class AppState {
       case 'note':
         next.notes = [...cur.notes, ev.note];
         break;
+      case 'zones':
+        next.zones = ev.zones;
+        break;
       case 'probe':
         next.probes = { ...cur.probes, [ev.resolver_id]: ev.report };
         next.done = ev.done ?? cur.done;

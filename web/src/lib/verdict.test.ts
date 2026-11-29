@@ -37,7 +37,7 @@ function fakeRun(entries: Entry[]): RunState {
 
 /** A Dist as the engine tests set it: only what the scores read. */
 function dist(wmean: number | null, o: Partial<Dist> = {}): Dist {
-  return { n: 0, sent: 0, timeouts: 0, errors: 0, failures: 0, values: [], p25: null, p50: wmean, p75: null, p95: wmean, sd: 0, min: null, max: null, wmean, limited: false, ...o };
+  return { n: 0, sent: 0, timeouts: 0, errors: 0, failures: 0, values: [], p25: null, p50: wmean, p75: null, p95: wmean, sd: 0, min: null, max: null, wmean, jitter: null, limited: false, ...o };
 }
 const all = (w: number): Record<TestKind, Dist> => ({ cached: dist(w), uncached: dist(w), tld: dist(w) });
 const flat = (c: number, u: number, t: number, sent = 0): Record<TestKind, Dist> => ({ cached: dist(c, { sent }), uncached: dist(u, { sent }), tld: dist(t, { sent }) });
@@ -248,6 +248,18 @@ describe('buildRows', () => {
     for (const r of buildRows(fakeRun([{ id: 'b', provider: 'B', ms: v, timeouts: 2 }]), [], HIT_SHARE.lab)) {
       expect(r.perLookup).toBeCloseTo(r.composite!, 9);
     }
+  });
+
+  it('measures uncached jitter within each zone', () => {
+    // Two zones 40 ms apart, each varying by the same 2 ms: rounds alternate between them.
+    const uncached = Array.from({ length: 20 }, (_, i) => (i % 2 ? 60 : 20) + (i >> 1) % 3);
+    const run = fakeRun([{ id: 'a', provider: 'A', ms: { cached: [10, 11, 12, 13, 14], uncached } }]);
+    const pooled = buildRows(run)[0].dist;
+    expect(pooled.uncached.jitter).toBeGreaterThan(30);
+    expect(pooled.cached.jitter).toBe(2);
+    const zoned = buildRows({ ...run, zones: ['a.example', 'b.example'] })[0].dist;
+    expect(zoned.uncached.jitter).toBeCloseTo(1.75, 9);
+    expect(zoned.cached.jitter).toBe(2);
   });
 });
 
