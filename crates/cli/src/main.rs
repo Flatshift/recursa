@@ -610,7 +610,10 @@ fn print_extended(s: &bench::RunState, e: &recursa_engine::extended::ExtendedSta
 }
 
 fn print_table(s: &bench::RunState) {
-    println!("\n{:<34} {:>5} {:>9} {:>9} {:>9} {:>8} {:>8}", "resolver", "via", "cached", "uncached", "tld", "cdn", "answered");
+    println!(
+        "\n{:<34} {:>5} {:>9} {:>9} {:>9} {:>9} {:>8} {:>8}",
+        "resolver", "via", "score", "cached", "uncached", "tld", "cdn", "answered"
+    );
     let f = |t: &bench::TargetInfo, k: &str| {
         t.stats.get(k).filter(|s| s.p50.is_finite()).map(|s| format!("{:.1} ms", s.p50)).unwrap_or_else(|| "—".into())
     };
@@ -634,9 +637,10 @@ fn print_table(s: &bench::RunState) {
             ""
         };
         println!(
-            "{:<34} {:>5} {:>9} {:>9} {:>9} {:>8} {:>7.1}%{flag}",
+            "{:<34} {:>5} {:>9} {:>9} {:>9} {:>9} {:>8} {:>7.1}%{flag}",
             name,
             t.transport.label(),
+            r.composite.map(|c| format!("{c:.1} ms")).unwrap_or_else(|| "—".into()),
             f(t, "cached"),
             f(t, "uncached"),
             f(t, "tld"),
@@ -645,7 +649,7 @@ fn print_table(s: &bench::RunState) {
         );
     }
     println!(
-        "\nRanked by speed score: cached, uncached and TLD lookups weighted 50/40/10, each a mean with its slowest tenth capped at the p90."
+        "\nRanked by score: cached, uncached and TLD lookups weighted 50/40/10, each a mean with its slowest tenth capped at the p90, plus a cost for timeouts and failed answers. The cached, uncached and tld columns are medians."
     );
     if s.cdn.is_some() {
         println!(
