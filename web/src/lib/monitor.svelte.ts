@@ -5,10 +5,14 @@
 import { untrack } from 'svelte';
 import { api, confirmAction } from './api';
 import { app } from './store.svelte';
-import type { MonitorConfig, MonitorResp } from './types';
+import type { BorderMonitorConfig, BorderResp, MonitorConfig, MonitorResp, NtpMonitorConfig, NtpMonitorResp } from './types';
 
 /** How often the resolver monitor may check, in minutes. */
 export const RESOLVER_INTERVAL_MIN = [1, 5, 10, 15, 30, 60];
+/** How often the time monitor may check, in minutes. */
+export const NTP_INTERVAL_MIN = [15, 30, 60, 120, 360];
+/** How often the border monitor may probe, in minutes. Up to 30: a verdict wants at least two probes in an hour. */
+export const BORDER_INTERVAL_MIN = [5, 10, 15, 30];
 /** How long either monitor may keep its history, in days. */
 export const RETENTION_DAYS = [7, 30, 90, 365];
 /** The width the Border and Time charts are drawn at, before they scale to fit. */
@@ -53,6 +57,7 @@ export function monitor<C, R extends { config: C; last: number | null }>(o: Moni
   let cfg = $state<C | null>(null);
   let saving = $state(false);
   let seq = 0;
+  let adopt = false;
   const fail = (e: unknown) => (o.onerror ?? ((m: string) => app.notify(m, 'error')))((e as Error).message);
 
   async function load() {
@@ -62,14 +67,15 @@ export function monitor<C, R extends { config: C; last: number | null }>(o: Moni
       const r = await api.get<R>(`${o.endpoint}?${o.query()}`);
       if (n !== seq) return; // a newer request superseded this one
       data = r;
-      if (!cfg) cfg = $state.snapshot(r.config) as C;
+      if (!cfg || adopt) cfg = $state.snapshot(r.config) as C;
+      adopt = false;
     } catch (e) {
       fail(e);
     }
   }
-  /** Drop the config edited here and take the server's as the new baseline. */
+  /** Take the server's config as the new baseline. The one shown stays until it arrives, so the controls don't blink. */
   function reset() {
-    cfg = null;
+    adopt = true;
     load();
   }
 
@@ -145,6 +151,28 @@ export function resolverMonitor(o: Omit<MonitorOptions<MonitorConfig>, 'endpoint
     endpoint: '/api/monitor',
     onsaved: (c) => {
       if (app.boot) app.boot = { ...app.boot, monitor: c };
+    },
+  });
+}
+
+/** The time monitor, whose config rides in the bootstrap the same way. */
+export function ntpMonitor(o: Omit<MonitorOptions<NtpMonitorConfig>, 'endpoint' | 'onsaved'>) {
+  return monitor<NtpMonitorConfig, NtpMonitorResp>({
+    ...o,
+    endpoint: '/api/ntp/monitor',
+    onsaved: (c) => {
+      if (app.boot) app.boot = { ...app.boot, ntp_monitor: c };
+    },
+  });
+}
+
+/** The border monitor, whose config rides in the bootstrap the same way. */
+export function borderMonitor(o: Omit<MonitorOptions<BorderMonitorConfig>, 'endpoint' | 'onsaved'>) {
+  return monitor<BorderMonitorConfig, BorderResp>({
+    ...o,
+    endpoint: '/api/network/border',
+    onsaved: (c) => {
+      if (app.boot) app.boot = { ...app.boot, border_monitor: c };
     },
   });
 }

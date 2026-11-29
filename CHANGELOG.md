@@ -4,6 +4,8 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 
 ## Unreleased
 
+- Settings, Monitoring: a Resolvers · Time · Peering switch sets each background monitor: on or off, how often it checks, how long it keeps history, and the time servers to watch.
+- Sidebar: the monitor cards sit under a Monitoring heading, the first is named Resolver, and each shows its page's icon.
 - DNS leak test: Measurement conditions and `recursa leak` compare where this computer's lookups leave the network with where its system resolvers send them.
 - Rebinding protection is checked for each private IPv4 and IPv6 range, and a resolver that filters only some is shown as partial.
 - Extended test: the bundled name lists drop names that no longer resolve or that common blocklists and filtering resolvers block.

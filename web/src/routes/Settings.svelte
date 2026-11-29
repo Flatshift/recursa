@@ -4,14 +4,16 @@
   import { api, confirmAction, mobile, loginItem, shell } from '../lib/api';
   import type { ComponentProps } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
-  import type { Housekeeping, MonitorConfig } from '../lib/types';
-  import { RESOLVER_INTERVAL_MIN, RETENTION_DAYS, resolverMonitor } from '../lib/monitor.svelte';
+  import type { BorderMonitorConfig, Housekeeping, MonitorConfig, NtpEntry, NtpMonitorConfig } from '../lib/types';
+  import { BORDER_INTERVAL_MIN, NTP_INTERVAL_MIN, RESOLVER_INTERVAL_MIN, RETENTION_DAYS, borderMonitor, ntpMonitor, resolverMonitor } from '../lib/monitor.svelte';
+  import { MAX_SERVERS } from '../lib/ntp';
   import { monitoredCount, pct, plural } from '../lib/format';
   import { HIT_SHARE, MIX_LABEL, type Mix } from '../lib/verdict';
   import Toolbar from '../components/Toolbar.svelte';
   import Icon from '../components/Icon.svelte';
   import Mark from '../components/Mark.svelte';
   import ResolverChips from '../components/ResolverChips.svelte';
+  import NtpServerChips from '../components/NtpServerChips.svelte';
 
   const mixes = Object.keys(MIX_LABEL) as Mix[];
   const themes = [
@@ -38,6 +40,23 @@
     error = null;
     return monitor.save(next);
   }
+
+  // The Time and Peering monitors, whose configs ride in the bootstrap like the resolver monitor's.
+  type Schedule = { enabled: boolean; interval_min: number; retention_days: number };
+  const ntpCfg = $derived(app.boot?.ntp_monitor ?? null);
+  const ntpMon = ntpMonitor({ onerror: (m) => (error = m) });
+  function saveNtp(next: NtpMonitorConfig) {
+    error = null;
+    return ntpMon.save(next);
+  }
+  let ntpCatalog = $state<NtpEntry[]>([]);
+  const borderCfg = $derived(app.boot?.border_monitor ?? null);
+  const borderMon = borderMonitor({ onerror: (m) => (error = m) });
+  function saveBorder(next: BorderMonitorConfig) {
+    error = null;
+    return borderMon.save(next);
+  }
+  const trace = $derived(app.env?.trace);
 
   // Automatic cleanup of unsaved runs. The engine applies it at start and after each run.
   let keep = $state<Housekeeping | null>(null);
@@ -130,6 +149,21 @@
   ]);
   let pane = $state(location.hash.slice(1));
   const current = $derived(panes.some((p) => p.id === pane) ? pane : 'general');
+  // The Monitoring pane holds all three background monitors, one at a time.
+  const monitors = [
+    { id: 'resolvers', label: 'Resolvers' },
+    { id: 'time', label: 'Time' },
+    { id: 'peering', label: 'Peering' },
+  ] as const;
+  let monitorTab = $state<(typeof monitors)[number]['id']>('resolvers');
+  // Time lists the catalogue's servers; fetched the first time it opens.
+  $effect(() => {
+    if (current !== 'monitoring' || monitorTab !== 'time' || ntpCatalog.length) return;
+    api.get<{ catalog: NtpEntry[] }>('/api/ntp').then(
+      (r) => (ntpCatalog = r.catalog),
+      (e) => (error = (e as Error).message),
+    );
+  });
   $effect(() => {
     void app.route; // In-app navigation pushes the hash with the path, which fires no hashchange.
     const onHash = () => {
@@ -170,6 +204,54 @@
     noticesDialog?.showModal();
   }
 </script>
+
+{#snippet schedule(id: string, toggle: string, c: Schedule, intervals: number[], busy: boolean, save: (next: Partial<Schedule>) => void)}
+  <label class="row check">
+    <input type="checkbox" checked={c.enabled} disabled={busy} onchange={(e) => save({ enabled: (e.currentTarget as HTMLInputElement).checked })} />
+    <span>{toggle}</span>
+  </label>
+  <div class="row">
+    <label class="lbl" for="{id}-interval">Every</label>
+    <select id="{id}-interval" value={c.interval_min} disabled={busy} onchange={(e) => save({ interval_min: Number((e.currentTarget as HTMLSelectElement).value) })}>
+      {#each intervals as m}<option value={m}>{m < 60 ? `${m} min` : `${m / 60} h`}</option>{/each}
+    </select>
+  </div>
+  <div class="row">
+    <label class="lbl" for="{id}-keep">Keep history</label>
+    <select id="{id}-keep" value={c.retention_days} disabled={busy} onchange={(e) => save({ retention_days: Number((e.currentTarget as HTMLSelectElement).value) })}>
+      {#each RETENTION_DAYS as d}<option value={d}>{d} days</option>{/each}
+    </select>
+  </div>
+{/snippet}
+
+{#snippet timeMonitor()}
+  {#if ntpCfg}
+    {@render schedule('time', 'Check time servers in the background while Recursa is running', ntpCfg, NTP_INTERVAL_MIN, ntpMon.saving, (p) => saveNtp({ ...ntpCfg, ...p }))}
+    <div class="row chips-row">
+      <span class="lbl">Servers</span>
+      <div class="grow"><NtpServerChips cfg={ntpCfg} catalog={ntpCatalog} disabled={ntpMon.saving} save={saveNtp} /></div>
+    </div>
+    <p class="note">
+      {plural(ntpCfg.servers.length, 'server')} {ntpCfg.enabled ? 'watched' : 'selected'}, of at most {MAX_SERVERS}. Their record is in Time, under Over time.
+    </p>
+  {:else if !error}
+    <p class="note">Loading…</p>
+  {/if}
+{/snippet}
+
+{#snippet peeringMonitor()}
+  {#if trace === 'unsupported'}
+    <p class="note">Border probing is not available in this build. It needs the path tracer, which this platform does not offer.</p>
+  {:else if borderCfg}
+    {@render schedule('peering', 'Probe the border links in the background while Recursa is running', borderCfg, BORDER_INTERVAL_MIN, borderMon.saving || trace === 'needs_admin', (p) => saveBorder({ ...borderCfg, ...p }))}
+    {#if trace === 'needs_admin'}
+      <p class="note">Needs administrator rights on this computer. Start Recursa as an administrator to switch it on.</p>
+    {/if}
+    <p class="note">The border links are the routers either side of your ISP's edge, towards each CDN. Their record is in Peering, under Over time.</p>
+  {:else if !error}
+    <p class="note">Loading…</p>
+  {/if}
+{/snippet}
 
 {#snippet body()}
   <div class="panes">
@@ -251,7 +333,16 @@
         </p>
       {:else if current === 'monitoring'}
         <h2>Monitoring</h2>
-        {#if cfg}
+        <div class="segmented monitors" role="tablist" aria-label="Monitor">
+          {#each monitors as m}
+            <button role="tab" aria-selected={monitorTab === m.id} onclick={() => ((monitorTab = m.id), (error = null))}>{m.label}</button>
+          {/each}
+        </div>
+        {#if monitorTab === 'time'}
+          {@render timeMonitor()}
+        {:else if monitorTab === 'peering'}
+          {@render peeringMonitor()}
+        {:else if cfg}
           <label class="row check">
             <input
               type="checkbox"
@@ -527,6 +618,13 @@
     align-items: flex-start;
   }
   .chips-row :global(.chips) {
+    flex: 1;
+    min-width: 0;
+  }
+  .monitors {
+    margin-bottom: 14px;
+  }
+  .grow {
     flex: 1;
     min-width: 0;
   }

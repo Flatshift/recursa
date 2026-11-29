@@ -1,48 +1,33 @@
 <script lang="ts">
   // The Time page's "Over time" view: a light background check of a few time servers, kept for weeks, so what one run
   // can't show comes through: how steady each server is, whether it drops out, and whether this computer's clock wanders.
+  import { untrack } from 'svelte';
   import { app } from '../lib/store.svelte';
-  import { W, line, monitor } from '../lib/monitor.svelte';
-  import type { NtpEntry, NtpMonitorConfig, NtpMonitorPoint, NtpMonitorResp, NtpMonitorServer } from '../lib/types';
+  import { NTP_INTERVAL_MIN, W, line, ntpMonitor } from '../lib/monitor.svelte';
+  import type { NtpEntry, NtpMonitorPoint, NtpMonitorServer } from '../lib/types';
   import { ago, ms, signedMs, when } from '../lib/format';
-  import { MAX_CUSTOM, MAX_SERVERS, answeredCells, cut, idMap, nameOf, type TimeSeries } from '../lib/ntp';
+  import { answeredCells, cut, idMap, nameOf, type TimeSeries } from '../lib/ntp';
   import Icon from './Icon.svelte';
+  import NtpServerChips from './NtpServerChips.svelte';
   import TimeChart from './TimeChart.svelte';
   import MonitorPanel from './MonitorPanel.svelte';
 
   let { catalog }: { catalog: NtpEntry[] } = $props();
 
   let days = $state(7);
-  let customText = $state('');
 
-  const mon = monitor<NtpMonitorConfig, NtpMonitorResp>({
-    endpoint: '/api/ntp/monitor',
+  const mon = ntpMonitor({
     query: () => `days=${days}`,
     saved: (c) => (c.enabled ? `Checking ${c.servers.length} time servers every ${c.interval_min} min while Recursa runs.` : 'Time monitoring paused.'),
-    onsaved: (c) => {
-      if (app.boot) app.boot = { ...app.boot, ntp_monitor: c };
-    },
     clearPrompt: 'Delete all time monitoring history? This can’t be undone.',
   });
+  // The monitor was changed in Settings: take its config as the new baseline.
+  $effect(() => {
+    if (!app.monitorRev) return;
+    untrack(() => mon.reset());
+  });
 
-  const choices = $derived(catalog.filter((e) => e.kind !== 'pool' && !e.nts_only));
   const byId = $derived(idMap(catalog));
-  const typed = $derived((mon.cfg?.servers ?? []).filter((s) => !byId.has(s)));
-
-  function toggle(id: string) {
-    if (!mon.cfg) return;
-    const on = mon.cfg.servers.includes(id);
-    if (!on && mon.cfg.servers.length >= MAX_SERVERS) return app.notify(`At most ${MAX_SERVERS} servers are watched.`);
-    mon.save({ ...mon.cfg, servers: on ? mon.cfg.servers.filter((x) => x !== id) : [...mon.cfg.servers, id] });
-  }
-  function addTyped() {
-    const t = customText.trim();
-    if (!mon.cfg || !t) return;
-    if (typed.length >= MAX_CUSTOM) return app.notify(`At most ${MAX_CUSTOM} servers of your own.`);
-    if (mon.cfg.servers.length >= MAX_SERVERS) return app.notify(`At most ${MAX_SERVERS} servers are watched.`);
-    if (!mon.cfg.servers.includes(t)) mon.save({ ...mon.cfg, servers: [...mon.cfg.servers, t] });
-    customText = '';
-  }
 
   const upClass = (p: number) => (p >= 99 ? '' : p >= 90 ? 'some' : 'bad');
   const why = (k: string | null) =>
@@ -107,7 +92,7 @@
     {mon}
     bind:days
     windows={[1, 7, 30]}
-    intervals={[15, 30, 60, 120, 360]}
+    intervals={NTP_INTERVAL_MIN}
     toggleLabel="Watch these time servers in the background"
     toggleName="Watch in the background"
   >
@@ -115,19 +100,7 @@
       {#if mon.cfg}
         <details class="pickers">
           <summary>{mon.cfg.servers.length} server{mon.cfg.servers.length === 1 ? '' : 's'} watched</summary>
-          <div class="chips">
-            {#each choices as e (e.id)}
-              {@const on = mon.cfg.servers.includes(e.id)}
-              <button class="chip" class:on aria-pressed={on} disabled={mon.saving} onclick={() => toggle(e.id)}>{e.name}</button>
-            {/each}
-            {#each typed as t (t)}
-              <button class="chip on" aria-pressed="true" disabled={mon.saving} title="A server you typed. Click to stop watching it." onclick={() => toggle(t)}>{t} ×</button>
-            {/each}
-          </div>
-          <form class="custom" onsubmit={(ev) => (ev.preventDefault(), addTyped())}>
-            <input bind:value={customText} placeholder="Your own server: host or host:port" aria-label="A time server of your own" spellcheck="false" autocapitalize="off" autocomplete="off" />
-            <button class="btn sm" type="submit" disabled={mon.saving || !customText.trim()}>Add</button>
-          </form>
+          <NtpServerChips cfg={mon.cfg} {catalog} disabled={mon.saving} save={mon.save} />
         </details>
       {/if}
     {/snippet}
@@ -241,43 +214,8 @@
     cursor: default;
     color: var(--ink-2);
   }
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 10px;
-  }
-  .chip {
-    border: 1px solid var(--rule-2);
-    background: var(--surface);
-    border-radius: 14px;
-    padding: 3px 10px;
-    font-size: var(--t-xs);
-    cursor: default;
-    color: var(--ink-2);
-  }
-  .chip.on {
-    background: var(--sel);
-    border-color: var(--rule-2);
-    color: var(--ink);
-  }
-  .custom {
-    display: flex;
-    gap: 8px;
-    margin-top: 10px;
-    max-width: 420px;
-  }
-  .custom input {
-    flex: 1;
-    min-width: 0;
-    height: 28px;
-    padding: 0 8px;
-    border: 1px solid var(--rule-2);
-    border-radius: var(--r-md);
-    background: var(--surface);
-    color: var(--ink);
-    font: inherit;
-    font-size: var(--t-sm);
+  .pickers[open] summary {
+    margin-bottom: 10px;
   }
   .fine {
     color: var(--ink-3);

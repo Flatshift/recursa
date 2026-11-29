@@ -195,6 +195,7 @@
 
   <div class="foot">
     <div class="mons">
+    <span class="mons-h">Monitoring</span>
     <a
       class="mon"
       href="/reliability"
@@ -204,9 +205,10 @@
     >
       <span class="dot" aria-hidden="true"></span>
       <span class="ml">
-        <span class="mt">Monitoring</span>
+        <span class="mt">Resolver</span>
         <span class="sub">{#if monitoring?.enabled}Every {monitoring.interval_min} min{:else}Off{/if}</span>
       </span>
+      <Icon name="pulse" size={mobile ? 18 : 14} />
       <Icon name="chevron-right" size={mobile ? 16 : 12} />
     </a>
     {#if clock}
@@ -222,6 +224,7 @@
           <span class="mt">Time</span>
           <span class="sub">{#if clock.enabled}Every {clock.interval_min} min{:else}Off{/if}</span>
         </span>
+        <Icon name="clock" size={mobile ? 18 : 14} />
         <Icon name="chevron-right" size={mobile ? 16 : 12} />
       </a>
     {/if}
@@ -238,6 +241,7 @@
           <span class="mt">Peering</span>
           <span class="sub">{#if border.enabled}Every {border.interval_min} min{:else}Off{/if}</span>
         </span>
+        <Icon name="network" size={mobile ? 18 : 14} />
         <Icon name="chevron-right" size={mobile ? 16 : 12} />
       </a>
     {/if}
@@ -610,6 +614,17 @@
     min-width: 0;
     display: grid;
     gap: 6px;
+  }
+  /* Same voice as the Runs heading, on the same left edge. */
+  .mons-h {
+    padding: 0 8px 2px;
+    font-size: var(--t-xs);
+    font-weight: 620;
+    color: var(--ink-2);
+  }
+  :global(html.mobile) .mons-h {
+    padding: 0 10px 2px;
+    font-size: var(--t-sm);
   }
   .mon {
     display: flex;

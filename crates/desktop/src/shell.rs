@@ -54,10 +54,22 @@ pub fn install(app: &AppHandle, hidden: bool) -> tauri::Result<()> {
     app.manage(Toggles { monitor, login: vec![login_app, login_tray] });
     sync_menus(app);
     // Keep the menus and the UI in step with monitoring, whoever changed it.
-    let mut changes = app.state::<Arc<AppState>>().monitor.subscribe();
+    let state = app.state::<Arc<AppState>>();
+    let mut changes = state.monitor.subscribe();
+    let mut ntp = state.ntp_monitor.subscribe();
+    let mut border = state.border_monitor.subscribe();
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
-        while changes.changed().await.is_ok() {
+        loop {
+            // The Time and Peering monitors are set from Settings too.
+            let changed = tokio::select! {
+                r = changes.changed() => r,
+                r = ntp.changed() => r,
+                r = border.changed() => r,
+            };
+            if changed.is_err() {
+                break;
+            }
             sync_menus(&handle);
             // Both the main window and Settings show the monitoring state.
             let _ = handle.emit("recursa:monitor", ());

@@ -2,27 +2,26 @@
   // The Peering page's "Over time" view: a light background probe of the two routers either side of your ISP's border,
   // the last one inside it and the first one beyond, towards each CDN. When only the far one slows at the same hours
   // each day, the queue is on the link between them. Kept for weeks, so the daily shape shows.
+  import { untrack } from 'svelte';
   import { app } from '../lib/store.svelte';
-  import { W, line, monitor } from '../lib/monitor.svelte';
-  import type { BorderPairHistory, BorderMonitorConfig, BorderResp } from '../lib/types';
+  import { BORDER_INTERVAL_MIN, W, line, borderMonitor } from '../lib/monitor.svelte';
+  import type { BorderPairHistory } from '../lib/types';
   import { ago, holder, ms, when } from '../lib/format';
   import CdnLogo from './CdnLogo.svelte';
   import Icon from './Icon.svelte';
   import MonitorPanel from './MonitorPanel.svelte';
 
-  // Up to 30 minutes: a verdict wants at least two probes in an hour.
-  const INTERVALS = [5, 10, 15, 30];
-
   let days = $state(3);
 
-  const mon = monitor<BorderMonitorConfig, BorderResp>({
-    endpoint: '/api/network/border',
+  const mon = borderMonitor({
     query: () => `hours=${days * 24}`,
     saved: (c) => (c.enabled ? `Probing the border links every ${c.interval_min} min while Recursa runs.` : 'Border probing paused.'),
-    onsaved: (c) => {
-      if (app.boot) app.boot = { ...app.boot, border_monitor: c };
-    },
     clearPrompt: 'Delete all border link history? This can’t be undone.',
+  });
+  // The monitor was changed in Settings: take its config as the new baseline.
+  $effect(() => {
+    if (!app.monitorRev) return;
+    untrack(() => mon.reset());
   });
 
   const cap = $derived(mon.data?.cap ?? app.env?.trace ?? 'unsupported');
@@ -94,7 +93,7 @@
       {mon}
       bind:days
       windows={[1, 3, 7]}
-      intervals={INTERVALS}
+      intervals={BORDER_INTERVAL_MIN}
       toggleLabel="Probe the border links in the background"
       toggleName="Probe in the background"
       locked={needsAdmin}
