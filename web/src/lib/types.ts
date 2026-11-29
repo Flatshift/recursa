@@ -507,7 +507,8 @@ interface Interception {
 export interface LeakTest {
   verdict: 'match' | 'mismatch' | 'unknown';
   servers: string[];
-  system: { name: string; ip: string; asn: number | null; holder: string | null; expected: boolean }[];
+  /** `expected` is null when a network couldn't be looked up, so the address decides nothing. */
+  system: { name: string; ip: string; asn: number | null; holder: string | null; expected: boolean | null }[];
   configured: { server: string; name: string; ip: string; asn: number | null; holder: string | null }[];
   unanswered: string[];
 }

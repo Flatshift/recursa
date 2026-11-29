@@ -7,7 +7,7 @@ use crate::dns::{self, QuerySpec};
 use crate::net::{Exchanger, XErr};
 use serde::Serialize;
 use std::collections::BTreeMap;
-use std::net::{IpAddr, Ipv4Addr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::time::Duration;
 
 #[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
@@ -199,6 +199,9 @@ const REBIND_RANGES: [(&str, &str, &str); 9] = [
 /// answer from that zone then says nothing about rebinding.
 const REBIND_CONTROL: (&str, Ipv4Addr) = ("8-8-8-8.sslip.io", Ipv4Addr::new(8, 8, 8, 8));
 
+/// The same for AAAA. A resolver that returns no IPv6 addresses at all strips nothing by leaving these ranges empty.
+const REBIND_CONTROL6: (&str, Ipv6Addr) = ("2001-4860-4860--8888.sslip.io", Ipv6Addr::new(0x2001, 0x4860, 0x4860, 0, 0, 0, 0, 0x8888));
+
 /// What a resolver did with a name that points at `private`: `Some(true)` stripped it, `Some(false)` returned
 /// it. Protection removes the record (an empty answer) or refuses the name; a SERVFAIL says nothing either way.
 fn stripped(m: &dns::Message, private: IpAddr) -> Option<bool> {
@@ -219,21 +222,23 @@ fn stripped(m: &dns::Message, private: IpAddr) -> Option<bool> {
 /// resolver that blocks sslip.io still gets a result.
 fn rebind_check(c: &mut Ctx) -> Check {
     let name = format!("ub{}.localtest.me", rand_label(10));
-    let m = match c.ask(&QuerySpec::new(&name, dns::TYPE_A)) {
-        Ok(m) => m,
-        Err(e) => return unknown("rebind", &e),
-    };
-    let mut rows = vec![("loopback", stripped(&m, Ipv4Addr::LOCALHOST.into()))];
+    let loopback = c.ask(&QuerySpec::new(&name, dns::TYPE_A));
+    let mut rows = vec![("loopback", loopback.as_ref().ok().and_then(|m| stripped(m, Ipv4Addr::LOCALHOST.into())))];
     let zone = matches!(c.ask(&QuerySpec::new(REBIND_CONTROL.0, dns::TYPE_A)), Ok(m) if m.ipv4_answers().contains(&REBIND_CONTROL.1));
     if zone {
+        let zone6 =
+            matches!(c.ask(&QuerySpec::new(REBIND_CONTROL6.0, dns::TYPE_AAAA)), Ok(m) if m.ipv6_answers().contains(&REBIND_CONTROL6.1));
         for (range, name, addr) in REBIND_RANGES {
             let private: IpAddr = addr.parse().expect("a literal address");
             let qtype = if private.is_ipv4() { dns::TYPE_A } else { dns::TYPE_AAAA };
-            rows.push((range, c.ask(&QuerySpec::new(name, qtype)).ok().and_then(|m| stripped(&m, private))));
+            let m = if private.is_ipv4() || zone6 { c.ask(&QuerySpec::new(name, qtype)).ok() } else { None };
+            rows.push((range, m.and_then(|m| stripped(&m, private))));
         }
     }
-    rebind_verdict(&rows, zone)
-        .unwrap_or_else(|| check("rebind", Status::Unknown, None, "Inconclusive", format!("{name} → {}", summary(&m))))
+    rebind_verdict(&rows, zone).unwrap_or_else(|| match &loopback {
+        Ok(m) => check("rebind", Status::Unknown, None, "Inconclusive", format!("{name} → {}", summary(m))),
+        Err(e) => unknown("rebind", e),
+    })
 }
 
 /// The rebinding check from each range's outcome; `None` when no range was decided. `zone` is whether the

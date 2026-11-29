@@ -45,7 +45,7 @@
 </div>
 <form class="custom" onsubmit={(ev) => (ev.preventDefault(), addTyped())}>
   <input bind:value={customText} placeholder="Your own server: host or host:port" aria-label="A time server of your own" spellcheck="false" autocapitalize="off" autocomplete="off" />
-  <button class="btn sm" type="submit" disabled={disabled || !customText.trim()}>Add</button>
+  <button class="btn sm" type="submit" disabled={disabled || !catalog.length || !customText.trim()}>Add</button>
 </form>
 
 <style>

@@ -343,7 +343,7 @@
       <p>
         The test runs only when you start it, from Measurement conditions or with <code>recursa leak</code>. Each name gives one
         answer until its cache entry expires, so the test sees a few resolver addresses, not all of them. A resolver that forwards
-        to two operators can show a mismatch that is not a leak. If a blocklist covers the test names, the test has no result.
+        to two operators can show a mismatch that is not a leak. If a blocklist covers the test names, or the network of an address can't be looked up, the test has no result.
         Browsers that use their own secure DNS, and other devices on the network, are not covered.
       </p>
     </section>
@@ -383,7 +383,8 @@
           <b>Integrity:</b> NXDOMAIN rewriting, private-address rebinding, Extended DNS Errors and DNS Cookies. The rebinding check asks
           for public names that point at loopback, the private IPv4 ranges, link-local and carrier-grade NAT addresses, and IPv6 loopback,
           unique-local, link-local and IPv4-mapped addresses. It reports which of them the resolver strips. If the resolver doesn't
-          resolve the <code>sslip.io</code> test names at all, only loopback is tested.
+          resolve the <code>sslip.io</code> test names at all, only loopback is tested. If it returns no IPv6 address for them, the IPv6 ranges
+          are left undecided.
         </li>
         <li><b>Transports:</b> TCP, DoT, DoH and IPv6 reachability.</li>
       </ul>

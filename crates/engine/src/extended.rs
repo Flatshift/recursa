@@ -598,7 +598,8 @@ pub(crate) fn analyze(inp: &Input) -> Analysis {
     if kept_slots >= MIN_SLOTS {
         for &t in &live {
             let tail = || kept_counted().filter(|c| c.t == t && inp.plan.touch[c.q] == 0);
-            let first = |c: &&Counted| inp.order[c.q].first() == Some(&(t as u8));
+            // A resolver left out mid-run still leads the order of later slots, where it was not asked.
+            let first = |c: &&Counted| inp.order[c.q].iter().find(|&&o| inp.grid[c.q][o as usize].is_some()) == Some(&(t as u8));
             let asked_first: Vec<Option<f64>> = tail().filter(first).map(|c| c.ms).collect();
             let asked_later: Vec<Option<f64>> = tail().filter(|c| !first(c)).map(|c| c.ms).collect();
             let (Some(f), Some(l)) = (median_of(&ranked(asked_first.iter())), median_of(&ranked(asked_later.iter()))) else { continue };
@@ -1587,6 +1588,20 @@ mod tests {
             )
         });
         let a = run_on(&g, 1000, &order);
+        assert_eq!(a.shared_cache, vec![1]);
+    }
+
+    #[test]
+    fn a_resolver_left_out_does_not_count_as_asked_first() {
+        // Target 2 leads every slot's order but was left out, so the next one in the order was asked first.
+        let order: Vec<Vec<u8>> = (0..1000).map(|q| if q % 2 == 0 { vec![2, 1, 0] } else { vec![2, 0, 1] }).collect();
+        let g: Vec<Vec<Option<Sample>>> = (0..1000)
+            .map(|q| {
+                let slow = if q % 2 == 0 { 50.0 } else { 10.0 };
+                vec![Some(sample(0, q, Outcome::Ok, 20.0)), Some(sample(1, q, Outcome::Ok, slow)), None]
+            })
+            .collect();
+        let a = analyze(&Input { bin_s: 15.0, grid: &g, plan: &plan(1000), order: &order, live: &[true, true, false], total: 1000 });
         assert_eq!(a.shared_cache, vec![1]);
     }
 

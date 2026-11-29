@@ -87,21 +87,33 @@ pub struct Seen {
     pub asn: Option<u64>,
 }
 
-/// Whether the configured path shows the network `s` leaves by: the same AS, or when either AS is unknown, the same address.
-pub fn expected(s: &Seen, configured: &[Seen]) -> bool {
-    configured.iter().any(|c| match (s.asn, c.asn) {
+/// Whether the configured path shows the network `s` leaves by: the same AS, or when either AS is unknown, the same
+/// address. `None` when nothing matches and an AS is unknown: one operator leaves by many addresses, so a different
+/// address alone decides nothing.
+pub fn expected(s: &Seen, configured: &[Seen]) -> Option<bool> {
+    let same = |c: &Seen| match (s.asn, c.asn) {
         (Some(a), Some(b)) => a == b,
         _ => s.ip == c.ip,
-    })
+    };
+    if configured.iter().any(same) {
+        Some(true)
+    } else if s.asn.is_none() || configured.iter().any(|c| c.asn.is_none()) {
+        None
+    } else {
+        Some(false)
+    }
 }
 
 /// `"unknown"` when either path gave nothing, `"mismatch"` when the system path shows an egress the configured one
-/// doesn't, else `"match"`.
+/// doesn't, `"unknown"` when that can't be told for one of them, else `"match"`.
 pub fn verdict(system: &[Seen], configured: &[Seen]) -> &'static str {
+    let each: Vec<Option<bool>> = system.iter().map(|s| expected(s, configured)).collect();
     if system.is_empty() || configured.is_empty() {
         "unknown"
-    } else if system.iter().any(|s| !expected(s, configured)) {
+    } else if each.contains(&Some(false)) {
         "mismatch"
+    } else if each.contains(&None) {
+        "unknown"
     } else {
         "match"
     }
@@ -127,15 +139,24 @@ mod tests {
         let system = [seen("104.23.210.10", Some(13335)), seen("203.0.113.9", Some(64500))];
         let configured = [seen("172.70.1.2", Some(13335))];
         assert_eq!(verdict(&system, &configured), "mismatch");
-        assert!(!expected(&system[1], &configured));
+        assert_eq!(expected(&system[1], &configured), Some(false));
     }
 
     #[test]
     fn an_unknown_as_falls_back_to_the_address() {
         let configured = [seen("203.0.113.9", None)];
         assert_eq!(verdict(&[seen("203.0.113.9", Some(64500))], &configured), "match");
-        assert_eq!(verdict(&[seen("203.0.113.10", Some(64500))], &configured), "mismatch");
         assert_eq!(verdict(&[seen("203.0.113.9", None)], &[seen("203.0.113.9", Some(64500))]), "match");
+    }
+
+    #[test]
+    fn an_unknown_as_with_another_address_decides_nothing() {
+        let known = [seen("172.70.1.2", Some(13335))];
+        assert_eq!(verdict(&[seen("203.0.113.10", Some(64500))], &[seen("203.0.113.9", None)]), "unknown");
+        assert_eq!(verdict(&[seen("104.23.210.10", None)], &known), "unknown");
+        assert_eq!(expected(&seen("104.23.210.10", None), &known), None);
+        // A foreign AS is still a mismatch when another lookup failed.
+        assert_eq!(verdict(&[seen("104.23.210.10", None), seen("203.0.113.9", Some(64500))], &known), "mismatch");
     }
 
     #[test]

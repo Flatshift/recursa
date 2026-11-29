@@ -266,7 +266,8 @@ async fn leak(cli: &Cli) {
             format!("possible leak: lookups also leave through {}, which the system resolvers didn't show", who.join(", "))
         }
         _ if system.is_empty() => "unknown: the test names didn't answer through this computer's resolver".to_string(),
-        _ => "unknown: the system resolvers didn't answer the test names directly".to_string(),
+        _ if configured.is_empty() => "unknown: the system resolvers didn't answer the test names directly".to_string(),
+        _ => "unknown: the network of an address couldn't be looked up".to_string(),
     };
     println!("verdict            {verdict}");
     println!("Browsers with their own secure DNS are not covered.");

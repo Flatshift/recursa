@@ -194,13 +194,15 @@
           <small>Lookups leave through {named(leak.system)}, the same way the system resolvers send them.</small>
         {:else if leak?.verdict === 'mismatch'}Possible leak
           <small>
-            Lookups also leave through {named(leak.system.filter((s) => !s.expected))}, which the system resolvers didn't show. A VPN or profile resolver, an IPv6 resolver or a second upstream can cause this.
+            Lookups also leave through {named(leak.system.filter((s) => s.expected === false))}, which the system resolvers didn't show. A VPN or profile resolver, an IPv6 resolver or a second upstream can cause this.
           </small>
         {:else if leak}Couldn't tell
           <small>
-            {leak.system.length
-              ? "The system resolvers didn't answer the test names directly."
-              : "The test names didn't answer through this computer's resolver; a blocklist may cover them."}
+            {!leak.system.length
+              ? "The test names didn't answer through this computer's resolver; a blocklist may cover them."
+              : !leak.configured.length
+                ? "The system resolvers didn't answer the test names directly."
+                : "The network of an address couldn't be looked up."}
           </small>
         {:else if leakError}<small>{leakError}</small>
         {:else}<small>Compares where lookups really leave with where the system resolvers send them. Browsers with their own secure DNS aren't covered.</small>{/if}
