@@ -560,7 +560,7 @@
           <label>
             <span class="lbl">Queries per test</span>
             <select bind:value={draft.samples}>
-              {#each [10, 20, 30, 50, 100] as n}<option value={n}>{n}</option>{/each}
+              {#each [10, 20, 30, 60, 100] as n}<option value={n}>{n}</option>{/each}
             </select>
           </label>
           <label>

@@ -459,7 +459,7 @@
       <p>
         Free public resolvers share their capacity. Some say that they will limit a client address that sends too much. Recursa
         sends each resolver one query at a time (sends go out at least 4 ms apart in Accurate mode, 1 ms in Quick), so a run sends a resolver tens
-        of queries per second at most, in tests of 3 to 500 queries each (30 by default). Monitoring checks one resolver at a
+        of queries per second at most, in tests of 3 to 500 queries each (60 by default). Monitoring checks one resolver at a
         time, spread evenly through the interval, with up to six queries per check, three to each of its first two servers. A resolver that
         answers nothing is checked again at once together with every other monitored resolver. When resolvers of several operators go
         unanswered in that check and none answers, the cause is taken to be this network or the path, and the cycle is not counted against

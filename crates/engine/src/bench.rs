@@ -177,7 +177,7 @@ fn default_tests() -> Vec<TestKind> {
     TestKind::ALL.to_vec()
 }
 fn default_samples() -> u32 {
-    30
+    60
 }
 pub(crate) const QUERY_TIMEOUT_MS: u64 = 2000;
 

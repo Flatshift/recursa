@@ -53,7 +53,7 @@ enum Cmd {
         /// Comma-separated transports: udp,tcp,dot,doh
         #[arg(long, value_delimiter = ',', default_value = "udp")]
         transports: Vec<String>,
-        /// Queries per test per target (30), or lookups per resolver with --extended (500 to 10000, in steps of 50).
+        /// Queries per test per target (60), or lookups per resolver with --extended (500 to 10000, in steps of 50).
         #[arg(long)]
         samples: Option<u32>,
         /// Compare two to four resolvers on the same names, 5000 lookups each (or --samples), at the --pace given.
@@ -402,7 +402,7 @@ async fn main() {
             if !parsed.is_empty() {
                 cfg.transports = parsed;
             }
-            cfg.samples = samples.unwrap_or(if extended { 5000 } else { 30 });
+            cfg.samples = samples.unwrap_or(if extended { 5000 } else { 60 });
             cfg.mode = if extended {
                 bench::Mode::Extended
             } else if quick {
