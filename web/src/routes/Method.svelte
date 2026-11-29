@@ -42,6 +42,7 @@
     ['extended', 'Extended test'],
     ['forwarders', 'Your router or Pi-hole'],
     ['interception', 'Interception check'],
+    ['leak', 'DNS leak test'],
     ['probes', 'Capability probes'],
     ['cdn', 'CDN mapping'],
     ['intel', 'Network intel'],
@@ -327,6 +328,24 @@
         <li><b>Its memory.</b> If a name that it saw before comes back much faster than a new name, it has a cache. The Cached test then measures that cache, not the resolver.</li>
       </ul>
       <p>These are signs, not proof. A device can answer CHAOS queries as it likes.</p>
+    </section>
+
+    <section id="leak">
+      <h3>DNS leak test</h3>
+      <p>
+        A lookup can leave your network through a resolver you did not choose: a VPN or profile resolver, an IPv6 resolver that the
+        router advertises, or a second upstream. A few public test names answer with the address of the resolver that asked them
+        (<code>whoami.akamai.net</code>, <code>whoami.v4.powerdns.org</code>, <code>whoami.v6.powerdns.org</code> and
+        <code>whoami.ultradns.net</code>). Recursa asks them two ways. First through the operating system, the path every app uses.
+        Then directly to each system resolver address. It names the network of every address that comes back. If the first path
+        shows a network that the second never did, the test reports a possible leak.
+      </p>
+      <p>
+        The test runs only when you start it, from Measurement conditions or with <code>recursa leak</code>. Each name gives one
+        answer until its cache entry expires, so the test sees a few resolver addresses, not all of them. A resolver that forwards
+        to two operators can show a mismatch that is not a leak. If a blocklist covers the test names, the test has no result.
+        Browsers that use their own secure DNS, and other devices on the network, are not covered.
+      </p>
     </section>
 
     <section id="probes">
@@ -624,7 +643,9 @@
         (once per 30 minutes, since checks in that window share one sample), and asks the resolver for up to 20. The Live threat test in setup does the same once for a run, then asks every selected resolver for the same hosts. Check behaviour,
         also only when you start it, sends about 100 queries for test names (the root zone's key set, localtest.me, sslip.io, akahelp.net,
         extended-dns-errors.com, cloudflare.com) to the resolver over UDP, TCP, DoT and DoH where it offers them, plus three UDP queries to the
-        name servers of localtest.me and akahelp.net, to read the TTLs those zones publish. The Extended test downloads nothing. Its names ship with Recursa, and it
+        name servers of localtest.me and akahelp.net, to read the TTLs those zones publish. The DNS leak test, also only when you start it,
+        asks four test names (under akamai.net, powerdns.org and ultradns.net) through the operating system and through each system
+        resolver, and looks up the network of each address that comes back. The Extended test downloads nothing. Its names ship with Recursa, and it
         looks them up through the resolvers you chose. Results stay in a local database:
       </p>
       <p class="mono path">{env?.db ?? '—'}</p>
@@ -640,6 +661,7 @@ recursa run --extended --samples 10000 --pace fast ... # 10,000 lookups at the F
 recursa run --cached-names example.com,wikipedia.org    # your own names for the Cached test
 recursa run --cached-names-file names.txt               # or a file of them
 recursa check               # is port 53 direct or answered locally?
+recursa leak                # do lookups leave through the resolvers this computer is set to use?
 recursa calibrate           # measure the timing floor
 recursa ntp --samples 4     # measure the default time servers (skips servers asked in the last 10 minutes)
 recursa ntp --servers time.cloudflare.com,pool.ntp.org --no-nts   # chosen servers, without the NTS check

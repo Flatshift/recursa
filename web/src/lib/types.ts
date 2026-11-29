@@ -503,6 +503,15 @@ interface Interception {
   } | null;
 }
 
+/** The DNS leak test: where lookups leave through the system resolver, and where the configured resolvers show them leaving. */
+export interface LeakTest {
+  verdict: 'match' | 'mismatch' | 'unknown';
+  servers: string[];
+  system: { name: string; ip: string; asn: number | null; holder: string | null; expected: boolean }[];
+  configured: { server: string; name: string; ip: string; asn: number | null; holder: string | null }[];
+  unanswered: string[];
+}
+
 export interface Env {
   interception?: Interception | null;
   platform: string;

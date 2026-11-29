@@ -27,6 +27,7 @@ pub mod extended;
 pub(crate) mod forwarder;
 pub(crate) mod intel;
 pub mod intercept;
+pub mod leak;
 pub(crate) mod link;
 pub(crate) mod lock;
 pub(crate) mod monitor;

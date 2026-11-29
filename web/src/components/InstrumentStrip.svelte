@@ -10,10 +10,10 @@
   // The instrument describing itself: where it measures from and how precisely. The bar says only
   // what changes the reading of a result and grows louder when something is wrong; a click opens the
   // full conditions.
-  import type { Env, LinkCause, LinkStats, LinkUnavailable } from '../lib/types';
+  import type { Env, LeakTest, LinkCause, LinkStats, LinkUnavailable } from '../lib/types';
   import { holder, score, us } from '../lib/format';
   import { isMac } from '../lib/keys';
-  import { mobile } from '../lib/api';
+  import { api, mobile } from '../lib/api';
   import Icon from './Icon.svelte';
 
   let {
@@ -41,6 +41,26 @@
     unknown: `Nothing else on this ${machine} explains the stalls: the Wi-Fi link itself.`
   };
   const cause = $derived(gw?.host?.cause ? causes[gw.host.cause] : null);
+  // The DNS leak test, run on demand from the conditions.
+  let leak = $state<LeakTest | null>(null);
+  let leakError = $state('');
+  let leakBusy = $state(false);
+  const testLeak = async () => {
+    leakBusy = true;
+    leakError = '';
+    try {
+      leak = await api.post<LeakTest>('/api/leak');
+    } catch (e) {
+      leak = null;
+      leakError = (e as Error).message;
+    }
+    leakBusy = false;
+  };
+  const leaking = $derived(leak?.verdict === 'mismatch');
+  // Holders by name, the AS number where a holder is missing, the address where both are; each once.
+  const named = (rows: { ip: string; asn: number | null; holder: string | null }[]) => [
+    ...new Set(rows.map((r) => holder(r.holder) || (r.asn ? `AS${r.asn}` : r.ip))),
+  ].join(', ');
   // A full-tunnel VPN carries the route to 1.1.1.1, so the link is a tunnel interface: the vantage and
   // the latencies are the VPN's, not this network's.
   const vpn = $derived(!!iface && /^(utun|ipsec|ppp|tun|tap|wg)\d/.test(iface.interface));
@@ -165,6 +185,27 @@
       <span class="mono">{env?.system?.length ? env.system.join(', ') : 'none found'}</span>
       <small>The resolvers this computer is set to use.</small>
     </dd>
+
+    {#if !frozen}
+      <dt>Leaks</dt>
+      <dd class:warn={leaking}>
+        <button type="button" class="btn sm" onclick={testLeak} disabled={leakBusy}>{leakBusy ? 'Testing…' : 'Test'}</button>
+        {#if leak?.verdict === 'match'}No leak found
+          <small>Lookups leave through {named(leak.system)}, the same way the system resolvers send them.</small>
+        {:else if leak?.verdict === 'mismatch'}Possible leak
+          <small>
+            Lookups also leave through {named(leak.system.filter((s) => !s.expected))}, which the system resolvers didn't show. A VPN or profile resolver, an IPv6 resolver or a second upstream can cause this.
+          </small>
+        {:else if leak}Couldn't tell
+          <small>
+            {leak.system.length
+              ? "The system resolvers didn't answer the test names directly."
+              : "The test names didn't answer through this computer's resolver; a blocklist may cover them."}
+          </small>
+        {:else if leakError}<small>{leakError}</small>
+        {:else}<small>Compares where lookups really leave with where the system resolvers send them. Browsers with their own secure DNS aren't covered.</small>{/if}
+      </dd>
+    {/if}
 
     <dt>Port 53</dt>
     <dd class:warn={caught}>

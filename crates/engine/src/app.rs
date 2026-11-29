@@ -656,6 +656,7 @@ impl AppState {
                 detect_interception(self.clone()).await;
                 ok(self.env())
             }
+            ("POST", ["leak"]) => ok(self.leak_test().await?),
             ("GET", ["runs"]) => ok(json!(self.store.list_runs(200))),
             ("POST", ["runs"]) => {
                 let h = self.launch(parse(body)?).await?;
@@ -1028,6 +1029,44 @@ impl AppState {
         let r = self.find_resolver(id)?;
         let out = self.measure_blocking(move |cancel| crate::deepdive::deep_checks(&r, DEEP_DIVE_TIMEOUT, cancel)).await?;
         out.map_err(|m| ApiError::new(502, m))
+    }
+
+    /// The DNS leak test (see [`crate::leak`]): where lookups leave the network through the system resolver and straight
+    /// from each configured one, with the AS of every address. Refused while a run is measuring.
+    pub async fn leak_test(&self) -> Result<Value, ApiError> {
+        use crate::leak::Seen;
+        self.idle()?;
+        let g = tokio::task::spawn_blocking(crate::leak::gather).await.map_err(|e| ApiError::new(500, e.to_string()))?;
+        let mut ips: Vec<IpAddr> = g.system.iter().map(|s| s.1).chain(g.configured.iter().map(|c| c.2)).collect();
+        ips.sort();
+        ips.dedup();
+        let mut info: HashMap<IpAddr, Value> = HashMap::new();
+        for ip in ips {
+            info.insert(ip, self.intel.asn_of(ip).await);
+        }
+        let asn = |ip: &IpAddr| info[ip]["asn"].as_u64();
+        let seen = |ip: &IpAddr| Seen { ip: *ip, asn: asn(ip) };
+        let system: Vec<Seen> = g.system.iter().map(|s| seen(&s.1)).collect();
+        let configured: Vec<Seen> = g.configured.iter().map(|c| seen(&c.2)).collect();
+        Ok(json!({
+            "verdict": crate::leak::verdict(&system, &configured),
+            "servers": g.servers.iter().map(|s| s.to_string()).collect::<Vec<_>>(),
+            "system": g.system.iter().map(|(name, ip)| json!({
+                "name": name,
+                "ip": ip.to_string(),
+                "asn": asn(ip),
+                "holder": info[ip]["holder"],
+                "expected": crate::leak::expected(&seen(ip), &configured),
+            })).collect::<Vec<_>>(),
+            "configured": g.configured.iter().map(|(server, name, ip)| json!({
+                "server": server.to_string(),
+                "name": name,
+                "ip": ip.to_string(),
+                "asn": asn(ip),
+                "holder": info[ip]["holder"],
+            })).collect::<Vec<_>>(),
+            "unanswered": g.unanswered,
+        }))
     }
 
     fn idle(&self) -> Result<(), ApiError> {
@@ -1760,6 +1799,14 @@ pub(crate) mod tests {
             assert_eq!(a.call("DELETE", path, Value::Null).await.unwrap_err().status, 409, "{path}");
         }
         assert_eq!(count(&a, "runs"), 1);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn the_leak_test_is_refused_while_a_run_is_active() {
+        let (a, dir) = seeded();
+        a.run_active.store(true, Ordering::SeqCst);
+        assert_eq!(a.call("POST", "/api/leak", Value::Null).await.unwrap_err().status, 409);
         let _ = std::fs::remove_dir_all(dir);
     }
 

@@ -5,6 +5,7 @@ mod server;
 use clap::{Parser, Subcommand, ValueEnum};
 use recursa_engine::app::AppState;
 use recursa_engine::{bench, calibrate, intercept, net};
+use serde_json::Value;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 use tokio::sync::broadcast::error::RecvError;
@@ -114,6 +115,8 @@ enum Cmd {
     Calibrate,
     /// Check whether plain DNS (port 53) reaches resolvers or is answered locally.
     Check,
+    /// Check where this computer's DNS lookups leave the network.
+    Leak,
     /// List known resolvers.
     List,
     /// Trace the route to a resolver with ICMP probes (about 2 s).
@@ -206,6 +209,69 @@ async fn trace(cli: &Cli, target: &str) {
     }
 }
 
+/// A holder without its registry handle: "CLOUDFLARENET - Cloudflare, Inc." reads "Cloudflare, Inc.".
+fn holder(h: &str) -> &str {
+    h.split_once(" - ").map_or(h, |(_, name)| name)
+}
+
+/// `AS13335 Cloudflare`, or the bare address when the AS couldn't be looked up.
+fn network(asn: &Value, name: &Value, ip: &str) -> String {
+    match (asn.as_u64(), name.as_str()) {
+        (Some(a), Some(h)) => format!("AS{a} {}", holder(h)),
+        (Some(a), None) => format!("AS{a}"),
+        _ => ip.to_string(),
+    }
+}
+
+async fn leak(cli: &Cli) {
+    let app = open_state(cli, false);
+    let v = match app.leak_test().await {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("{}", e.error);
+            exit(&app, 1)
+        }
+    };
+    app.close();
+    let text = |x: &Value| x.as_str().unwrap_or("").to_string();
+    let servers: Vec<String> = v["servers"].as_array().into_iter().flatten().map(text).collect();
+    println!("system resolvers   {}", if servers.is_empty() { "none found".to_string() } else { servers.join(", ") });
+    let system = v["system"].as_array().cloned().unwrap_or_default();
+    let configured = v["configured"].as_array().cloned().unwrap_or_default();
+    for s in &system {
+        let who = network(&s["asn"], &s["holder"], &text(&s["ip"]));
+        println!("lookups leave via  {who:<24} {} ({})", text(&s["ip"]), text(&s["name"]));
+    }
+    for c in &configured {
+        let who = network(&c["asn"], &c["holder"], &text(&c["ip"]));
+        println!("configured path    {who:<24} via {} ({})", text(&c["server"]), text(&c["name"]));
+    }
+    for n in v["unanswered"].as_array().into_iter().flatten() {
+        println!("no answer          {} (blocked or filtered here)", text(n));
+    }
+    let verdict = match v["verdict"].as_str() {
+        Some("match") => "match: lookups leave the way the system resolvers send them".to_string(),
+        Some("mismatch") => {
+            let mut who: Vec<String> = Vec::new();
+            for s in system.iter().filter(|s| s["expected"] == false) {
+                let w = match (s["asn"].as_u64(), s["holder"].as_str()) {
+                    (Some(a), Some(h)) => format!("{} (AS{a})", holder(h)),
+                    (Some(a), None) => format!("AS{a}"),
+                    _ => text(&s["ip"]),
+                };
+                if !who.contains(&w) {
+                    who.push(w);
+                }
+            }
+            format!("possible leak: lookups also leave through {}, which the system resolvers didn't show", who.join(", "))
+        }
+        _ if system.is_empty() => "unknown: the test names didn't answer through this computer's resolver".to_string(),
+        _ => "unknown: the system resolvers didn't answer the test names directly".to_string(),
+    };
+    println!("verdict            {verdict}");
+    println!("Browsers with their own secure DNS are not covered.");
+}
+
 #[tokio::main]
 async fn main() {
     recursa_engine::install_crypto_provider();
@@ -254,6 +320,7 @@ async fn main() {
                 println!("who      {s}");
             }
         }
+        Some(Cmd::Leak) => leak(&cli).await,
         Some(Cmd::Ntp { ref servers, all, samples, no_nts, format, plugin, warning, critical }) => {
             let cat = recursa_engine::ntp::catalog();
             let entries: Vec<recursa_engine::ntp::Entry> = if all {
