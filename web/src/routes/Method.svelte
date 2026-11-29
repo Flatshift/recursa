@@ -360,7 +360,12 @@
           first. The live names go only over DoT or DoH, except to your own resolver on this network (a Pi-hole, your router) or when you allow
           plain DNS for that check. A resolver with no DoT or DoH that isn't on your network is left out of the run's test.
         </li>
-        <li><b>Integrity:</b> NXDOMAIN rewriting, private-address rebinding, Extended DNS Errors and DNS Cookies.</li>
+        <li>
+          <b>Integrity:</b> NXDOMAIN rewriting, private-address rebinding, Extended DNS Errors and DNS Cookies. The rebinding check asks
+          for public names that point at loopback, the private IPv4 ranges, link-local and carrier-grade NAT addresses, and IPv6 loopback,
+          unique-local, link-local and IPv4-mapped addresses. It reports which of them the resolver strips. If the resolver doesn't
+          resolve the <code>sslip.io</code> test names at all, only loopback is tested.
+        </li>
         <li><b>Transports:</b> TCP, DoT, DoH and IPv6 reachability.</li>
       </ul>
     </section>
@@ -617,7 +622,7 @@
         the resolvers selected in the list, Sample 18 queries sends 18 normal queries to each resolver, one time. Check live feeds, only when you start it,
         downloads the URLhaus feed (from the malware-filter mirror) and ThreatView's high-confidence URL feed (at most once in 7 days), looks up to 60 of their hosts through Google or Cloudflare to find live ones
         (once per 30 minutes, since checks in that window share one sample), and asks the resolver for up to 20. The Live threat test in setup does the same once for a run, then asks every selected resolver for the same hosts. Check behaviour,
-        also only when you start it, sends about 90 queries for test names (the root zone's key set, localtest.me, akahelp.net,
+        also only when you start it, sends about 100 queries for test names (the root zone's key set, localtest.me, sslip.io, akahelp.net,
         extended-dns-errors.com, cloudflare.com) to the resolver over UDP, TCP, DoT and DoH where it offers them, plus three UDP queries to the
         name servers of localtest.me and akahelp.net, to read the TTLs those zones publish. The Extended test downloads nothing. Its names ship with Recursa, and it
         looks them up through the resolvers you chose. Results stay in a local database:

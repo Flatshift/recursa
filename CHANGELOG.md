@@ -4,6 +4,7 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 
 ## Unreleased
 
+- Rebinding protection is checked for each private IPv4 and IPv6 range, and a resolver that filters only some is shown as partial.
 - Extended test: the bundled name lists drop names that no longer resolve or that common blocklists and filtering resolvers block.
 - Extended test: a resolver that starts refusing lookups mid-run is asked no more, noted, and left out of the result.
 - Latency table: Jitter is the spread of uncached lookups within each zone, averaged over the zones.

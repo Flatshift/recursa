@@ -181,6 +181,88 @@ pub(crate) fn rand_label(n: usize) -> String {
     (0..n).map(|_| A[fastrand::usize(..A.len())] as char).collect()
 }
 
+/// Private ranges a rebinding filter should strip, beyond loopback: the range, a name that points into it and
+/// the address it points at. sslip.io answers with the address written in the name.
+const REBIND_RANGES: [(&str, &str, &str); 9] = [
+    ("10/8", "10-0-0-1.sslip.io", "10.0.0.1"),
+    ("172.16/12", "172-16-0-1.sslip.io", "172.16.0.1"),
+    ("192.168/16", "192-168-1-1.sslip.io", "192.168.1.1"),
+    ("link-local", "169-254-1-1.sslip.io", "169.254.1.1"),
+    ("CGNAT", "100-64-0-1.sslip.io", "100.64.0.1"),
+    ("IPv6 loopback", "--1.sslip.io", "::1"),
+    ("IPv6 ULA", "fd00--1.sslip.io", "fd00::1"),
+    ("IPv6 link-local", "fe80--1.sslip.io", "fe80::1"),
+    ("IPv4-mapped", "--ffff-c0a8-0101.sslip.io", "::ffff:192.168.1.1"),
+];
+
+/// A public address in the same zone. A resolver that doesn't return it blocks the zone itself, and an empty
+/// answer from that zone then says nothing about rebinding.
+const REBIND_CONTROL: (&str, Ipv4Addr) = ("8-8-8-8.sslip.io", Ipv4Addr::new(8, 8, 8, 8));
+
+/// What a resolver did with a name that points at `private`: `Some(true)` stripped it, `Some(false)` returned
+/// it. Protection removes the record (an empty answer) or refuses the name; a SERVFAIL says nothing either way.
+fn stripped(m: &dns::Message, private: IpAddr) -> Option<bool> {
+    let returned = match private {
+        IpAddr::V4(a) => m.ipv4_answers().contains(&a),
+        IpAddr::V6(a) => m.ipv6_answers().contains(&a),
+    };
+    if returned {
+        Some(false)
+    } else if matches!(m.rcode, dns::RCODE_NOERROR | dns::RCODE_NXDOMAIN | dns::RCODE_REFUSED) {
+        Some(true)
+    } else {
+        None
+    }
+}
+
+/// DNS rebinding protection by private range. Loopback is asked through localtest.me, a second zone, so a
+/// resolver that blocks sslip.io still gets a result.
+fn rebind_check(c: &mut Ctx) -> Check {
+    let name = format!("ub{}.localtest.me", rand_label(10));
+    let m = match c.ask(&QuerySpec::new(&name, dns::TYPE_A)) {
+        Ok(m) => m,
+        Err(e) => return unknown("rebind", &e),
+    };
+    let mut rows = vec![("loopback", stripped(&m, Ipv4Addr::LOCALHOST.into()))];
+    let zone = matches!(c.ask(&QuerySpec::new(REBIND_CONTROL.0, dns::TYPE_A)), Ok(m) if m.ipv4_answers().contains(&REBIND_CONTROL.1));
+    if zone {
+        for (range, name, addr) in REBIND_RANGES {
+            let private: IpAddr = addr.parse().expect("a literal address");
+            let qtype = if private.is_ipv4() { dns::TYPE_A } else { dns::TYPE_AAAA };
+            rows.push((range, c.ask(&QuerySpec::new(name, qtype)).ok().and_then(|m| stripped(&m, private))));
+        }
+    }
+    rebind_verdict(&rows, zone)
+        .unwrap_or_else(|| check("rebind", Status::Unknown, None, "Inconclusive", format!("{name} → {}", summary(&m))))
+}
+
+/// The rebinding check from each range's outcome; `None` when no range was decided. `zone` is whether the
+/// sslip.io names could be asked at all.
+fn rebind_verdict(rows: &[(&str, Option<bool>)], zone: bool) -> Option<Check> {
+    let ranges = |want: Option<bool>| rows.iter().filter(|r| r.1 == want).map(|r| r.0).collect::<Vec<_>>().join(", ");
+    let (kept, returned, open) = (ranges(Some(true)), ranges(Some(false)), ranges(None));
+    let (status, present, value) = match (kept.is_empty(), returned.is_empty()) {
+        (true, true) => return None,
+        (false, true) => (Status::Info, Some(true), "Filters private addresses"),
+        (true, false) => (Status::Info, Some(false), "Returns private addresses"),
+        (false, false) => (Status::Partial, None, "Filters some private ranges"),
+    };
+    let mut evidence = Vec::new();
+    if !returned.is_empty() {
+        evidence.push(format!("returned unfiltered: {returned}"));
+    }
+    if !kept.is_empty() {
+        evidence.push(format!("stripped: {kept}"));
+    }
+    if !open.is_empty() {
+        evidence.push(format!("inconclusive: {open}"));
+    }
+    if !zone {
+        evidence.push("only loopback tested (this resolver doesn't resolve the sslip.io test names)".into());
+    }
+    Some(check("rebind", status, present, value, evidence.join("; ")))
+}
+
 /// Classify a response to a name that an unfiltered baseline resolves normally.
 fn block_signal(m: &dns::Message) -> Option<String> {
     let ede: Vec<u16> = m.ede().iter().map(|(c, _)| *c).filter(|c| matches!(c, 15..=18)).collect();
@@ -411,27 +493,7 @@ pub fn probe(resolver_id: &str, via: &str, ex: &mut dyn Exchanger, timeout: Dura
     }
 
     // DNS rebinding protection: public names that point at private addresses.
-    let rebind_name = format!("ub{}.localtest.me", rand_label(10));
-    match c.ask(&QuerySpec::new(&rebind_name, dns::TYPE_A)) {
-        Ok(m) if m.ipv4_answers().contains(&Ipv4Addr::LOCALHOST) => rep.checks.push(check(
-            "rebind",
-            Status::Info,
-            Some(false),
-            "Returns private addresses",
-            format!("{rebind_name} → 127.0.0.1 returned unfiltered"),
-        )),
-        // Protection removes the private record (an empty answer) or refuses the name. A
-        // SERVFAIL or another error says nothing either way.
-        Ok(m) if matches!(m.rcode, dns::RCODE_NOERROR | dns::RCODE_NXDOMAIN | dns::RCODE_REFUSED) => rep.checks.push(check(
-            "rebind",
-            Status::Info,
-            Some(true),
-            "Filters private addresses",
-            format!("{rebind_name} → {}", summary(&m)),
-        )),
-        Ok(m) => rep.checks.push(check("rebind", Status::Unknown, None, "Inconclusive", format!("{rebind_name} → {}", summary(&m)))),
-        Err(e) => rep.checks.push(unknown("rebind", &e)),
-    }
+    rep.checks.push(rebind_check(&mut c));
 
     // Extended DNS Errors: did any failure carry an RFC 8914 code?
     let emits_ede = matches!(&bogus, Ok(b) if !b.ede().is_empty());
@@ -669,6 +731,51 @@ mod tests {
             authority: vec![],
             opt: None,
         }
+    }
+
+    #[test]
+    fn rebinding_verdict_follows_the_ranges() {
+        let v = |rows: &[(&str, Option<bool>)], zone| rebind_verdict(rows, zone).map(|c| (c.status, c.present, c.evidence));
+        assert_eq!(v(&[("loopback", None)], false), None);
+        assert_eq!(
+            v(&[("loopback", Some(true)), ("10/8", Some(true))], true),
+            Some((Status::Info, Some(true), "stripped: loopback, 10/8".into()))
+        );
+        assert_eq!(
+            v(&[("loopback", Some(false)), ("10/8", None)], true),
+            Some((Status::Info, Some(false), "returned unfiltered: loopback; inconclusive: 10/8".into()))
+        );
+        // A filter that covers some ranges is neither present nor absent.
+        assert_eq!(
+            v(&[("loopback", Some(true)), ("CGNAT", Some(false))], true),
+            Some((Status::Partial, None, "returned unfiltered: CGNAT; stripped: loopback".into()))
+        );
+        // A blocked test zone leaves loopback alone, and the evidence says so.
+        let (_, present, evidence) = v(&[("loopback", Some(true))], false).unwrap();
+        assert_eq!(present, Some(true));
+        assert!(evidence.ends_with("only loopback tested (this resolver doesn't resolve the sslip.io test names)"));
+    }
+
+    #[test]
+    fn stripped_reads_the_answer_and_the_rcode() {
+        let a = |rcode, addr: Option<Ipv4Addr>| dns::Message {
+            flags: 0,
+            rcode,
+            qname: "t.example".into(),
+            answers: addr
+                .map(|a| dns::Record { name: "t.example".into(), rtype: dns::TYPE_A, ttl: 0, data: dns::RData::A(a) })
+                .into_iter()
+                .collect(),
+            authority: vec![],
+            opt: None,
+        };
+        let private: IpAddr = Ipv4Addr::new(10, 0, 0, 1).into();
+        assert_eq!(stripped(&a(dns::RCODE_NOERROR, Some(Ipv4Addr::new(10, 0, 0, 1))), private), Some(false));
+        // Replaced by 0.0.0.0, emptied or refused: all three are a filter at work.
+        assert_eq!(stripped(&a(dns::RCODE_NOERROR, Some(Ipv4Addr::UNSPECIFIED)), private), Some(true));
+        assert_eq!(stripped(&a(dns::RCODE_NXDOMAIN, None), private), Some(true));
+        assert_eq!(stripped(&a(dns::RCODE_REFUSED, None), private), Some(true));
+        assert_eq!(stripped(&a(dns::RCODE_SERVFAIL, None), private), None);
     }
 
     #[test]

@@ -36,7 +36,7 @@ export const CAPS: CapDef[] = [
     key: 'rebind',
     label: 'Rebinding protection',
     group: 'Security',
-    explain: 'Strips answers that point public names at private addresses, which blocks DNS-rebinding attacks on home devices.',
+    explain: 'Strips answers that point public names at private addresses, which blocks DNS-rebinding attacks on home devices. Checked for each private IPv4 and IPv6 range.',
     goodWhenPresent: true,
   },
   {
