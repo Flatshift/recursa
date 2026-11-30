@@ -341,7 +341,8 @@
         shows a network that the second never did, the test reports a possible leak.
       </p>
       <p>
-        The test runs only when you start it, from Measurement conditions or with <code>recursa leak</code>. Each name gives one
+        The test runs once in the background when Recursa starts, with the other network checks, and again when you start it
+        from Measurement conditions or with <code>recursa leak</code>. The status bar shows the result, and each run records it. Each name gives one
         answer until its cache entry expires, so the test sees a few resolver addresses, not all of them. A resolver that forwards
         to two operators can show a mismatch that is not a leak. If a blocklist covers the test names, or the network of an address can't be looked up, the test has no result.
         Browsers that use their own secure DNS, and other devices on the network, are not covered.
@@ -644,7 +645,7 @@
         (once per 30 minutes, since checks in that window share one sample), and asks the resolver for up to 20. The Live threat test in setup does the same once for a run, then asks every selected resolver for the same hosts. Check behaviour,
         also only when you start it, sends about 100 queries for test names (the root zone's key set, localtest.me, sslip.io, akahelp.net,
         extended-dns-errors.com, cloudflare.com) to the resolver over UDP, TCP, DoT and DoH where it offers them, plus three UDP queries to the
-        name servers of localtest.me and akahelp.net, to read the TTLs those zones publish. The DNS leak test, also only when you start it,
+        name servers of localtest.me and akahelp.net, to read the TTLs those zones publish. The DNS leak test, once when Recursa starts and again when you start it,
         asks four test names (under akamai.net, powerdns.org and ultradns.net) through the operating system and through each system
         resolver, and looks up the network of each address that comes back. The Extended test downloads nothing. Its names ship with Recursa, and it
         looks them up through the resolvers you chose. Results stay in a local database:

@@ -515,6 +515,8 @@ export interface LeakTest {
 
 export interface Env {
   interception?: Interception | null;
+  /** The last DNS leak test: run in the background with the other checks, and recorded with each run. */
+  leak?: LeakTest | null;
   platform: string;
   version: string;
   /** Git commit and build time of the running binary. */

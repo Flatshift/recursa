@@ -302,7 +302,7 @@ class AppState {
 
   /** Background detection and calibration have all reported. */
   #envSettled(env: Env) {
-    return !!(env.vantage && env.interception && env.calibration);
+    return !!(env.vantage && env.interception && env.calibration && env.leak);
   }
 
   async #pollEnv() {

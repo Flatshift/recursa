@@ -46,6 +46,8 @@ pub struct AppState {
     pub(crate) monitor_egress_asked: AtomicBool,
     pub vantage: RwLock<Value>,
     pub interception: RwLock<Value>,
+    /// The last DNS leak test, null until one has run.
+    pub leak: RwLock<Value>,
     pub calibration: RwLock<Option<Calibration>>,
     /// The NTP run in progress, or the last one finished.
     pub ntp: Mutex<Option<NtpRun>>,
@@ -248,6 +250,7 @@ impl AppState {
             monitor_egress_asked: AtomicBool::new(false),
             vantage: RwLock::new(Value::Null),
             interception: RwLock::new(Value::Null),
+            leak: RwLock::new(Value::Null),
             calibration: RwLock::new(calibrate.then(|| crate::calibrate::run(crate::calibrate::STARTUP_SAMPLES).ok()).flatten()),
             ntp: Mutex::new(None),
             monitor: watch::Sender::new(monitor_cfg),
@@ -270,7 +273,7 @@ impl AppState {
         if self.closing.load(Ordering::SeqCst) { task.abort() } else { tasks.push(task) }
     }
 
-    /// Look at the network afresh: the vantage point, interception and the local forwarders, forgetting what was
+    /// Look at the network afresh: the vantage point, interception, DNS leak and the local forwarders, forgetting what was
     /// found before. At start, and when Clear All Data takes everything back to a fresh install. A detection still
     /// going is stopped first, so it can't write what it found over the fresh one.
     fn detect_network(self: &Arc<Self>) {
@@ -280,20 +283,25 @@ impl AppState {
         }
         *self.vantage.write().unwrap() = Value::Null;
         *self.interception.write().unwrap() = Value::Null;
+        *self.leak.write().unwrap() = Value::Null;
         self.forwarders.write().unwrap().clear();
         let forwarders = {
             let app = self.clone();
             async move { detect_forwarders(&app).await }
         };
-        for task in [tokio::spawn(detect_vantage(self.clone())), tokio::spawn(detect_interception(self.clone())), tokio::spawn(forwarders)]
-        {
+        for task in [
+            tokio::spawn(detect_vantage(self.clone())),
+            tokio::spawn(detect_interception(self.clone())),
+            tokio::spawn(detect_leak(self.clone())),
+            tokio::spawn(forwarders),
+        ] {
             detection.push(task.abort_handle());
             self.track(task);
         }
     }
 
     /// Start the background work a long-lived front end needs: calibration if it hasn't
-    /// run yet, then vantage and interception detection and the monitoring loop.
+    /// run yet, then vantage, interception and DNS leak detection and the monitoring loop.
     /// Calibration goes first so none of our own traffic disturbs it. Needs a Tokio runtime.
     pub fn start_background(self: &Arc<Self>) {
         let app = self.clone();
@@ -378,6 +386,7 @@ impl AppState {
             "calibration": *self.calibration.read().unwrap(),
             "vantage": *self.vantage.read().unwrap(),
             "interception": *self.interception.read().unwrap(),
+            "leak": *self.leak.read().unwrap(),
             "system": self.system.read().unwrap().iter().map(|i| i.to_string()).collect::<Vec<_>>(),
             "db": self.store.path.display().to_string(),
             "trace": crate::trace::available(),
@@ -656,7 +665,11 @@ impl AppState {
                 detect_interception(self.clone()).await;
                 ok(self.env())
             }
-            ("POST", ["leak"]) => ok(self.leak_test().await?),
+            ("POST", ["leak"]) => {
+                let v = self.leak_test().await?;
+                *self.leak.write().unwrap() = v.clone();
+                ok(v)
+            }
             ("GET", ["runs"]) => ok(json!(self.store.list_runs(200))),
             ("POST", ["runs"]) => {
                 let h = self.launch(parse(body)?).await?;
@@ -1416,6 +1429,13 @@ pub async fn detect_interception(app: Arc<AppState>) {
     }
 }
 
+/// The DNS leak test in the background. It is skipped while a run is measuring; the conditions can run it later.
+pub async fn detect_leak(app: Arc<AppState>) {
+    if let Ok(v) = app.leak_test().await {
+        *app.leak.write().unwrap() = v;
+    }
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -1807,6 +1827,15 @@ pub(crate) mod tests {
         let (a, dir) = seeded();
         a.run_active.store(true, Ordering::SeqCst);
         assert_eq!(a.call("POST", "/api/leak", Value::Null).await.unwrap_err().status, 409);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn the_leak_result_is_carried_in_the_environment() {
+        let (a, dir) = seeded();
+        assert!(a.env()["leak"].is_null());
+        *a.leak.write().unwrap() = json!({"verdict": "x"});
+        assert_eq!(a.env()["leak"]["verdict"], "x");
         let _ = std::fs::remove_dir_all(dir);
     }
 

@@ -14,6 +14,7 @@
   import { holder, score, us } from '../lib/format';
   import { isMac } from '../lib/keys';
   import { api, mobile } from '../lib/api';
+  import { app } from '../lib/store.svelte';
   import Icon from './Icon.svelte';
 
   let {
@@ -41,22 +42,26 @@
     unknown: `Nothing else on this ${machine} explains the stalls: the Wi-Fi link itself.`
   };
   const cause = $derived(gw?.host?.cause ? causes[gw.host.cause] : null);
-  // The DNS leak test, run on demand from the conditions.
-  let leak = $state<LeakTest | null>(null);
+  // The DNS leak test: the engine runs it in the background with the other checks and each run records it;
+  // the conditions can run it again.
+  let tested = $state<LeakTest | null>(null);
   let leakError = $state('');
   let leakBusy = $state(false);
   const testLeak = async () => {
     leakBusy = true;
     leakError = '';
     try {
-      leak = await api.post<LeakTest>('/api/leak');
+      tested = await api.post<LeakTest>('/api/leak');
     } catch (e) {
-      leak = null;
       leakError = (e as Error).message;
     }
     leakBusy = false;
   };
-  const leaking = $derived(leak?.verdict === 'mismatch');
+  const leak = $derived((frozen ? null : tested) ?? env?.leak ?? null);
+  const failed = $derived(!frozen && !!leakError);
+  const leaking = $derived(!failed && leak?.verdict === 'mismatch');
+  // Each resolver address the test names saw asking, once.
+  const egress = $derived(leak ? [...new Map(leak.system.map((s) => [s.ip, s])).values()] : []);
   // Holders by name, the AS number where a holder is missing, the address where both are; each once.
   const named = (rows: { ip: string; asn: number | null; holder: string | null }[]) => [
     ...new Set(rows.map((r) => holder(r.holder) || (r.asn ? `AS${r.asn}` : r.ip))),
@@ -88,11 +93,11 @@
   let open = $state(false);
   const id = CONDITIONS;
 
-  // Above the chevron that opens it, flush with the bar's right edge, so it reads as that control's sheet.
+  // Above the label that opens it, flush with the bar's right edge, so it reads as that control's sheet.
   // Set before the popover shows, so it never paints at the corner first; its width is fixed by CSS.
   function placePop() {
     if (!pop) return;
-    const w = Math.min(420, innerWidth - 16);
+    const w = Math.min(460, innerWidth - 16);
     if (!bar) {
       pop.style.left = `${(innerWidth - w) / 2}px`;
       pop.style.bottom = 'calc(8px + env(safe-area-inset-bottom))';
@@ -133,6 +138,13 @@
         {:else if icpt.verdict === 'partial'}<Icon name="warn" size={12} /> Port 53 partly intercepted
         {:else}<span class="dim">Port 53 unknown</span>{/if}
       </span>
+      {#if leaking}
+        <span class="check flag"><Icon name="warn" size={12} /> Possible leak</span>
+      {:else if leak && !failed}
+        <span class="check calm">
+          {#if leak.verdict === 'match'}<span class="dim">Leaks</span> none{:else}<span class="dim">Leaks unknown</span>{/if}
+        </span>
+      {/if}
       {#if noisy}
         <span class="check alert"><Icon name="warn" size={12} /> {medium} stalls {stallPct}%</span>
       {/if}
@@ -140,7 +152,10 @@
         <span class="check minor"><span class="dim">Userspace timing · floor</span> {us(cal.floor_p50_us)}</span>
       {/if}
     </span>
-    <span class="chev" class:up={!open}><Icon name="chevron-down" size={12} /></span>
+    <span class="open">
+      <span class="full">Measurement conditions</span><span class="short">Conditions</span>
+      <span class="chev" class:up={!open}><Icon name="chevron-down" size={12} /></span>
+    </span>
   </button>
 </footer>
 {/if}
@@ -186,17 +201,34 @@
       <small>The resolvers this computer is set to use.</small>
     </dd>
 
-    {#if !frozen}
+    {#if !frozen || leak}
       <dt>Leaks</dt>
-      <dd class:warn={leaking}>
-        <button type="button" class="btn sm" onclick={testLeak} disabled={leakBusy}>{leakBusy ? 'Testing…' : 'Test'}</button>
-        {#if leak?.verdict === 'match'}No leak found
+      <dd class="act" class:warn={leaking}>
+        <span class:dim={!leak && !failed}>
+          {#if leaking}<Icon name="warn" size={13} />{/if}
+          {failed
+            ? "Couldn't run"
+            : leak?.verdict === 'match'
+              ? 'No leak found'
+              : leaking
+                ? 'Possible leak'
+                : leak
+                  ? "Couldn't tell"
+                  : 'Not tested yet'}
+        </span>
+        {#if !frozen}
+          <button type="button" class="btn sm" onclick={testLeak} disabled={leakBusy}>
+            {leakBusy ? 'Testing…' : leak || failed ? 'Test again' : 'Run test'}
+          </button>
+        {/if}
+        {#if failed}<small>{leakError}</small>
+        {:else if leak?.verdict === 'match'}
           <small>Lookups leave through {named(leak.system)}, the same way the system resolvers send them.</small>
-        {:else if leak?.verdict === 'mismatch'}Possible leak
+        {:else if leak?.verdict === 'mismatch'}
           <small>
             Lookups also leave through {named(leak.system.filter((s) => s.expected === false))}, which the system resolvers didn't show. A VPN or profile resolver, an IPv6 resolver or a second upstream can cause this.
           </small>
-        {:else if leak}Couldn't tell
+        {:else if leak}
           <small>
             {!leak.system.length
               ? "The test names didn't answer through this computer's resolver; a blocklist may cover them."
@@ -204,13 +236,28 @@
                 ? "The system resolvers didn't answer the test names directly."
                 : "The network of an address couldn't be looked up."}
           </small>
-        {:else if leakError}<small>{leakError}</small>
         {:else}<small>Compares where lookups really leave with where the system resolvers send them. Browsers with their own secure DNS aren't covered.</small>{/if}
+        {#if !failed && egress.length}
+          <ul class="seen">
+            {#each egress as s (s.ip)}
+              <li class:off={s.expected === false}>
+                <span class="mono">{s.ip}</span>
+                <span>{[s.asn ? `AS${s.asn}` : '', holder(s.holder)].filter(Boolean).join(' ') || 'network unknown'}</span>
+                {#if s.expected === false}<span>not shown by the system resolvers</span>{/if}
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        <small>
+          {#if leak && !failed}Tested through the system resolver{frozen ? ' before this run' : ''}.{/if}
+          <a href="/method#leak" onclick={(e) => (e.preventDefault(), pop?.hidePopover(), app.navigate('/method#leak'))}>How the test works</a>
+        </small>
       </dd>
     {/if}
 
     <dt>Port 53</dt>
     <dd class:warn={caught}>
+      {#if caught}<Icon name="warn" size={13} />{/if}
       {#if !icpt}Checking…
       {:else if icpt.verdict === 'direct'}Direct
       {:else if icpt.verdict === 'intercepted'}Intercepted
@@ -226,6 +273,7 @@
 
     <dt>Link</dt>
     <dd class:warn={noisy}>
+      {#if noisy}<Icon name="warn" size={13} />{/if}
       {#if iface}{vpn ? 'VPN' : kind} <span class="mono dim">{iface.interface}</span>{/if}
       {#if vpn}<small class="note">Traffic leaves through a VPN tunnel: the vantage and the latencies are the VPN's, not this network's.</small>{/if}
       {#if gw}
@@ -323,10 +371,26 @@
     align-items: center;
     gap: 5px;
   }
+  /* The control's own name: set in the interface face and split from the readings by a hairline. */
+  .open {
+    display: inline-flex;
+    align-items: center;
+    align-self: stretch;
+    gap: 6px;
+    flex-shrink: 0;
+    padding-left: 14px;
+    border-left: 1px solid var(--rule);
+    font-variation-settings: 'MONO' 0, 'CASL' 0;
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .short {
+    display: none;
+  }
   .chev {
     display: inline-grid;
     flex-shrink: 0;
-    color: var(--ink-3);
+    color: var(--ink-2);
     transition: transform var(--dur-fast) var(--ease-out);
   }
   .chev.up {
@@ -356,8 +420,12 @@
   /* Narrow windows drop the least useful details first; alerts and flags always stay. */
   @container (width < 760px) {
     .net .name,
-    .minor {
+    .minor,
+    .full {
       display: none;
+    }
+    .short {
+      display: inline;
     }
   }
   .tight {
@@ -378,10 +446,10 @@
     position: fixed;
     inset: auto;
     margin: 0;
-    width: min(420px, calc(100vw - 16px));
+    width: min(460px, calc(100vw - 16px));
     max-height: calc(100vh - var(--status-h) - 20px);
     overflow-y: auto;
-    padding: 12px 14px 14px;
+    padding: 14px 16px 10px;
     border: 0;
     border-radius: var(--r-lg);
     background: var(--surface);
@@ -395,13 +463,12 @@
     justify-content: space-between;
     align-items: baseline;
     gap: 12px;
-    padding-bottom: 8px;
-    margin-bottom: 4px;
+    padding-bottom: 10px;
     border-bottom: 1px solid var(--rule);
   }
   .pop header b {
     color: var(--ink);
-    font-size: var(--t-sm);
+    font-size: var(--t-base);
   }
   .pop dl {
     display: grid;
@@ -411,26 +478,67 @@
   }
   .pop dt,
   .pop dd {
-    padding: 6px 0;
+    padding: 9px 0;
   }
   .pop dt + dd ~ dt,
   .pop dt + dd ~ dt + dd {
     border-top: 1px solid var(--rule);
   }
+  /* The reading is the line to scan: a size up from its label and from the explanation under it. */
   .pop dt {
     color: var(--ink-3);
+    line-height: calc(1.45 * var(--t-sm));
   }
   .pop dd {
     margin: 0;
+    font-size: var(--t-sm);
     color: var(--ink);
   }
   .pop dd.warn {
     font-weight: 600;
   }
+  .pop dd :global(svg) {
+    vertical-align: -2px;
+  }
+  /* A row with something to run: the reading on the left, its button on the right. */
+  .pop dd.act {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    column-gap: 12px;
+    align-items: start;
+  }
+  .pop dd.act .btn {
+    grid-column: 2;
+    grid-row: 1;
+    margin: -4px 0;
+  }
+  .pop dd.act small,
+  .pop .seen {
+    grid-column: 1 / -1;
+  }
+  /* The addresses the test names saw asking. */
+  .pop .seen {
+    margin: 6px 0 2px;
+    padding: 0;
+    list-style: none;
+    font-size: var(--t-xs);
+    font-weight: 400;
+    color: var(--ink-2);
+  }
+  .pop .seen li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 10px;
+    padding: 2px 0;
+  }
+  .pop .seen li.off {
+    font-weight: 600;
+    color: var(--ink);
+  }
   .pop small {
     display: block;
-    margin-top: 2px;
-    font-size: inherit;
+    margin-top: 3px;
+    font-size: var(--t-xs);
     font-weight: 400;
     color: var(--ink-3);
   }
