@@ -2,6 +2,11 @@
 
 Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.6.3 (2026-11-29)
+
+- The DNS leak test runs in the background when Recursa starts. The status bar shows the result, each run records it, and Measurement conditions lists the addresses it saw.
+- Status bar: a labelled Measurement conditions control opens the conditions, which are larger and easier to scan.
+
 ## 0.6.2 (2026-11-29)
 
 - Settings, Monitoring: a Resolvers · Time · Peering switch sets each background monitor: on or off, how often it checks, how long it keeps history, and the time servers to watch.
