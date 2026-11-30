@@ -281,6 +281,8 @@ class AppState {
       this.draft.ext_samples = this.draft.ext_samples === 10000 ? 10000 : 5000;
       // A draft saved when the choices held 50 in place of 60.
       if (this.draft.samples === 50) this.draft.samples = 60;
+      // A draft saved when the choices went down to 10.
+      if (this.draft.samples < 30) this.draft.samples = 30;
       // A draft saved before the pace was renamed holds 'quick'.
       if ((this.draft.pace as string | undefined) === 'quick') this.draft.pace = 'fast';
       this.draft.pace ??= 'standard';

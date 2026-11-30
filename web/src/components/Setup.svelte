@@ -5,7 +5,7 @@
   import { shortcut, shortcutParts } from '../lib/keys';
   import type { Check, Resolver, TestKind, Transport } from '../lib/types';
   import CachedNames from './CachedNames.svelte';
-  import { TEST_HINT, TRANSPORT_LABEL, PACES, documented, duration, gapOf, label, ms, runEstimateMs } from '../lib/format';
+  import { TEST_HINT, TRANSPORT_LABEL, PACES, documented, duration, gapOf, label, list, ms, runEstimateMs } from '../lib/format';
   import { TEST_LABEL } from '../lib/phases';
   import { onResolverContext } from '../lib/resolverMenu';
   import { latestChecks } from '../lib/measured';
@@ -560,7 +560,7 @@
           <label>
             <span class="lbl">Queries per test</span>
             <select bind:value={draft.samples}>
-              {#each [10, 20, 30, 60, 100] as n}<option value={n}>{n}</option>{/each}
+              {#each [30, 60, 100] as n}<option value={n}>{n}</option>{/each}
             </select>
           </label>
           <label>
@@ -598,9 +598,8 @@
               <Icon name="info" size={14} />
               <span>
                 <b>Rate limits.</b>
-                {#each limited as r, i}{i ? ' ' : ''}{r.limits?.text}{/each}
-                Recursa asks each resolver one question at a time, so a run sends tens of queries per second at most. It records the peak it
-                sent, and says so if a resolver stops answering partway.
+                {list(limited.map((r) => r.provider))} may limit heavy use. Recursa's default settings keep a run well under known
+                rate limits.
                 <a href="/method#politeness" onclick={(e) => (e.preventDefault(), app.navigate('/method#politeness'))}>How this works</a>
               </span>
             </p>
