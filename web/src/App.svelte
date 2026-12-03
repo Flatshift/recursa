@@ -299,6 +299,17 @@
     min-height: 0;
     height: 100%;
   }
+  /* Over Liquid Glass the page is clear: the docked sidebar lets the glass show (app.css grounds each page's body). */
+  :global(html.glass) .side-slot:not(.overlay, .drawer) :global(.side) {
+    background: transparent;
+    /* A selected row tints the glass and lets it show, where a solid fill would cover it. */
+    --side-sel: var(--glass-tint);
+    /* Its cards (the runs list, the monitors) are chips on the glass, with the same tints for hover and selection. */
+    --surface: var(--glass-chip);
+    --surface-2: var(--glass-tint);
+    --surface-3: var(--glass-tint-2);
+    --sel: var(--glass-tint);
+  }
   .route {
     position: relative;
     min-height: 0;

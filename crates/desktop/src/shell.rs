@@ -292,14 +292,23 @@ fn build_main(app: &AppHandle, route: &str) -> tauri::Result<WebviewWindow> {
             let _ = &w;
         }
     });
+    // On macOS 26 and later the page is clear behind the sidebar and a sheet of Liquid Glass shows there.
+    #[cfg(target_os = "macos")]
+    let b = if crate::chrome::has_glass() { b.transparent(true).initialization_script(GLASS_SCRIPT) } else { b };
     #[cfg(target_os = "macos")]
     let b =
         b.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true).traffic_light_position(tauri::LogicalPosition::new(18.0, 29.0));
     let w = b.build()?;
     #[cfg(target_os = "macos")]
     crate::chrome::install(&w);
+    #[cfg(target_os = "macos")]
+    crate::chrome::glass(&w, 0.0);
     Ok(w)
 }
+
+/// Marks the page as sitting on Liquid Glass before it first paints (a document-start script runs once `<html>` exists).
+#[cfg(target_os = "macos")]
+const GLASS_SCRIPT: &str = "document.documentElement.classList.add('glass');";
 
 /// The panel's width in logical px; its height starts at `PANEL_HEIGHT` and the page then asks for what it needs.
 #[cfg(target_os = "macos")]
@@ -341,8 +350,12 @@ fn toggle_panel(app: &AppHandle, rect: tauri::Rect) {
 /// Built once, on the first click, and hidden and shown after that. It stays out of the Dock and the window state.
 #[cfg(target_os = "macos")]
 fn build_panel(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+    // On macOS 26 and later the page is clear and a sheet of Liquid Glass shows behind it.
+    let glass = crate::chrome::has_glass();
     let w = WebviewWindowBuilder::new(app, PANEL, WebviewUrl::App(PANEL.into()))
         .title("Recursa")
+        .transparent(glass)
+        .initialization_script(if glass { GLASS_SCRIPT } else { "" })
         .inner_size(PANEL_WIDTH, PANEL_HEIGHT)
         .visible(false)
         .decorations(false)
@@ -357,6 +370,7 @@ fn build_panel(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .on_new_window(new_window_to_browser)
         .build()?;
     crate::chrome::round(&w, 14.0);
+    crate::chrome::glass(&w, 14.0);
     let p = w.clone();
     w.on_window_event(move |event| {
         if let tauri::WindowEvent::Focused(false) = event

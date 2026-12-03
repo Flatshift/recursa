@@ -241,6 +241,19 @@ body,
   overscroll-behavior: none;
 }
 
+/* The native window put Liquid Glass behind the page (macOS 26 and later): what leaves its background clear shows it. */
+html.glass,
+html.glass body {
+  background: transparent;
+}
+/* Fills for controls that sit on the glass: they tint it and let it show. A chip (a resting button, a picked segment),
+   then the hover and the pressed or track tint. */
+html.glass {
+  --glass-chip: color-mix(in oklch, var(--bg) 50%, transparent);
+  --glass-tint: color-mix(in oklch, var(--ink) 9%, transparent);
+  --glass-tint-2: color-mix(in oklch, var(--ink) 14%, transparent);
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -684,6 +697,10 @@ html.mobile .segbtn input:checked + span {
   min-height: 0;
   min-width: 0;
   height: 100%;
+}
+/* Over Liquid Glass the toolbar is clear, so the rest of a page paints the ground the body no longer does. */
+:where(html.glass .view-root > :not(.toolbar)) {
+  background-color: var(--bg);
 }
 .view-body {
   display: flex;

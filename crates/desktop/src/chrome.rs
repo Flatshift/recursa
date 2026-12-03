@@ -8,9 +8,12 @@ use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
 
 use objc2::rc::Retained;
-use objc2::runtime::AnyObject;
+use objc2::runtime::{AnyClass, AnyObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
-use objc2_app_kit::{NSColor, NSLayoutAttribute, NSTitlebarAccessoryViewController, NSView, NSWindow, NSWindowButton, NSWindowStyleMask};
+use objc2_app_kit::{
+    NSAutoresizingMaskOptions, NSColor, NSLayoutAttribute, NSTitlebarAccessoryViewController, NSView, NSWindow, NSWindowButton,
+    NSWindowOrderingMode, NSWindowStyleMask,
+};
 use objc2_foundation::{NSKeyValueObservingOptions, NSObjectNSKeyValueObserverRegistration, NSRect, NSString, ns_string};
 use tauri::{WebviewWindow, WindowEvent};
 
@@ -118,6 +121,28 @@ pub(crate) fn ns_window(w: &WebviewWindow) -> Option<Retained<NSWindow>> {
     // SAFETY: Tauri hands out the live NSWindow behind this webview window; retaining it
     // keeps it valid for as long as we hold it.
     unsafe { Retained::retain(ptr) }
+}
+
+/// Whether this macOS has Liquid Glass (26 and later).
+pub fn has_glass() -> bool {
+    AnyClass::get(c"NSGlassEffectView").is_some()
+}
+
+/// Put a sheet of Liquid Glass behind a transparent webview, filling the window. Does nothing before macOS 26.
+pub fn glass(w: &WebviewWindow, radius: f64) {
+    let tw = w.clone();
+    let _ = w.run_on_main_thread(move || {
+        let (Some(cls), Some(ns)) = (AnyClass::get(c"NSGlassEffectView"), ns_window(&tw)) else { return };
+        let Some(view) = ns.contentView() else { return };
+        // SAFETY: NSGlassEffectView is an NSView subclass; it is looked up by name because the SDK bindings predate it.
+        let glass: Retained<NSView> = unsafe {
+            let a: objc2::rc::Allocated<NSView> = msg_send![cls, alloc];
+            msg_send![a, initWithFrame: view.bounds()]
+        };
+        glass.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable);
+        let _: () = unsafe { msg_send![&*glass, setCornerRadius: radius] };
+        view.addSubview_positioned_relativeTo(&glass, NSWindowOrderingMode::Below, None);
+    });
 }
 
 /// Round a borderless window's corners without Tauri's private API: the window turns clear and not opaque, and its

@@ -311,6 +311,17 @@
     overflow-y: auto;
     background: var(--bg);
   }
+  /* Liquid Glass sits behind the window: it shows around the sheets. */
+  :global(html.glass) .root {
+    background: transparent;
+  }
+  /* The header and footer sit on the glass: their controls take the translucent fills. */
+  :global(html.glass) .top,
+  :global(html.glass) footer {
+    --surface: var(--glass-chip);
+    --surface-2: var(--glass-tint);
+    --surface-3: var(--glass-tint-2);
+  }
   .wrap {
     display: flex;
     flex-direction: column;

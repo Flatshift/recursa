@@ -2,6 +2,10 @@
 
 Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- macOS 26 and later: the monitoring panel, the sidebar, the toolbar and the status bar are Liquid Glass, and follow the system's transparency and tint settings.
+
 ## 0.6.5 (2026-12-03)
 
 - macOS: the menu-bar icon opens a monitoring panel (resolvers, time, border link) in place of the menu.

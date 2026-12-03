@@ -316,6 +316,13 @@
     background: var(--side);
     container-type: inline-size;
   }
+  :global(html.glass) .strip {
+    background: transparent;
+  }
+  :global(html.glass) .bar:hover,
+  :global(html.glass) .bar[aria-expanded='true'] {
+    background: var(--glass-tint);
+  }
   .bar {
     display: flex;
     align-items: center;
