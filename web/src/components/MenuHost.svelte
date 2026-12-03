@@ -76,6 +76,13 @@
     display: grid;
     font-size: var(--t-sm);
   }
+  /* Over Liquid Glass the menu is rounder, and its rows follow its corner. */
+  :global(html.glass) .menu:not(.sheet) {
+    border-radius: var(--r-lg);
+  }
+  :global(html.glass) .menu:not(.sheet) button {
+    border-radius: var(--r-md);
+  }
   button {
     text-align: left;
     padding: 4px 10px;

@@ -22,72 +22,9 @@
     if (history.length > 1) history.back();
     else app.navigate(back!);
   }
-
-  // A view switcher in the bar gets one bubble that slides to the picked tab, in place of a fill on each tab. Its
-  // place is measured from the picked button and handed to CSS, again whenever the pick or the layout changes.
-  // Over Liquid Glass the bubble is a lens: it carries a copy of the tabs, held in register with the real ones, which
-  // CSS enlarges while the bubble is lifted, so what passes under it is magnified.
-  let bar = $state<HTMLElement>();
-  $effect(() => {
-    if (!bar) return;
-    const el = bar;
-    const glass = document.documentElement.classList.contains('glass');
-    const timers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
-    const copied = new WeakMap<HTMLElement, string>();
-    const lens = (seg: HTMLElement) => {
-      const tabs = [...seg.children].filter((c) => c.tagName === 'BUTTON');
-      const sig = tabs.map((t) => t.outerHTML).join('');
-      if (copied.get(seg) === sig && seg.querySelector(':scope > .lens')) return;
-      copied.set(seg, sig);
-      let inner = seg.querySelector<HTMLElement>(':scope > .lens > .lens-in');
-      if (!inner) {
-        const l = document.createElement('span');
-        l.className = 'lens';
-        l.inert = true;
-        l.setAttribute('aria-hidden', 'true');
-        inner = document.createElement('span');
-        inner.className = 'lens-in';
-        l.append(inner);
-        seg.append(l);
-      }
-      inner.replaceChildren(...tabs.map((t) => t.cloneNode(true)));
-    };
-    const place = () => {
-      for (const seg of el.querySelectorAll<HTMLElement>('.segmented')) {
-        const on = seg.querySelector<HTMLElement>(":scope > button:is(.on, [aria-selected='true'], [aria-pressed='true'])");
-        if (on) {
-          const [a, b] = [seg.getBoundingClientRect(), on.getBoundingClientRect()];
-          const x = `${b.left - a.left}px`;
-          // On its way to another tab the bubble is lifted, as it is while pressed.
-          if (seg.classList.contains('thumb') && seg.style.getPropertyValue('--thumb-x') !== x) {
-            seg.classList.add('moving');
-            clearTimeout(timers.get(seg));
-            timers.set(seg, setTimeout(() => seg.classList.remove('moving'), 110));
-          }
-          seg.style.setProperty('--thumb-x', x);
-          seg.style.setProperty('--thumb-w', `${b.width}px`);
-          if (glass) lens(seg);
-        }
-        seg.classList.toggle('thumb', !!on);
-      }
-    };
-    // The lens is ours: changes inside it, or its own arrival, are not a reason to measure again.
-    const picks = new MutationObserver((recs) => {
-      const ours = (n: Node) => n instanceof Element && !!n.closest('.lens');
-      if (recs.some((r) => !ours(r.target) && ![...r.addedNodes, ...r.removedNodes].some(ours))) place();
-    });
-    picks.observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'aria-selected', 'aria-pressed'] });
-    const sizes = new ResizeObserver(place);
-    sizes.observe(el);
-    place();
-    return () => {
-      picks.disconnect();
-      sizes.disconnect();
-    };
-  });
 </script>
 
-<header class="toolbar chrome" class:bare={!app.sidebar} data-tauri-drag-region="deep" bind:this={bar}>
+<header class="toolbar chrome" class:bare={!app.sidebar} data-tauri-drag-region="deep">
   {#if back}
     <button class="tb-icon" aria-label="Back" onclick={goBack}><Icon name="chevron-left" size={22} /></button>
   {:else}
@@ -108,11 +45,6 @@
 </header>
 
 <style>
-  /* Damped springs: the slide, and a looser one for the lens settling back to rest. */
-  .toolbar {
-    --spring: linear(0, 0.043, 0.148, 0.284, 0.429, 0.567, 0.691, 0.796, 0.879, 0.942, 0.988, 1.018, 1.035, 1.044, 1.046, 1.044, 1.038, 1.032, 1.025, 1.019, 1.014, 1.009, 1.005, 1.002, 1, 0.999, 0.998, 0.998, 1);
-    --spring-soft: linear(0, 0.071, 0.244, 0.462, 0.682, 0.874, 1.021, 1.118, 1.167, 1.179, 1.163, 1.13, 1.09, 1.051, 1.018, 0.993, 0.977, 0.969, 0.968, 0.972, 0.978, 0.985, 0.992, 0.998, 1.002, 1.004, 1.006, 1.006, 1.005, 1.004, 1.003, 1.001, 1);
-  }
   .toolbar {
     container: toolbar / inline-size;
     display: flex;
@@ -123,39 +55,6 @@
     border-bottom: 1px solid var(--rule);
     background: var(--bg);
     min-width: 0;
-  }
-  /* The view switcher's bubble: one raised chip that slides to the picked tab with a little overshoot, and swells
-     while the control is pressed. */
-  .toolbar :global(.segmented.thumb) {
-    position: relative;
-  }
-  .toolbar :global(.segmented.thumb::before) {
-    content: '';
-    position: absolute;
-    inset: 2px auto 2px 0;
-    width: var(--thumb-w);
-    translate: var(--thumb-x);
-    border-radius: var(--r-sm);
-    background: var(--surface);
-    box-shadow: 0 0 0 0.5px color-mix(in oklch, var(--ink) 14%, transparent);
-    transition:
-      translate 360ms var(--spring),
-      width 360ms var(--spring),
-      scale 160ms var(--ease-out);
-  }
-  .toolbar :global(.segmented.thumb:active::before),
-  .toolbar :global(.segmented.thumb.moving::before) {
-    scale: 1.06 1.14;
-  }
-  .toolbar :global(.segmented.thumb button) {
-    position: relative;
-    background: transparent;
-    box-shadow: none;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .toolbar :global(.segmented.thumb::before) {
-      transition: none;
-    }
   }
   /* Over Liquid Glass the bubble is a lens (the `.lens` the script adds; the drawn bubble steps aside). At rest it is
      a flat chip. Lifted, while it travels or is pressed, it grows, clears and gains a bevelled rim, and the copy of
@@ -184,8 +83,8 @@
       --lens-edge: oklch(1 0 0 / 0.16);
     }
   }
-  :global(html.glass) .toolbar :global(.segmented.thumb::before) {
-    content: none;
+  :global(html.glass) .toolbar :global(.segmented.thumb > .pill) {
+    display: none;
   }
   :global(html.glass) .toolbar :global(.segmented.thumb),
   :global(html.glass) .toolbar :global(.segmented.thumb button),

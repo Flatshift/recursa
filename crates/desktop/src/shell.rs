@@ -231,7 +231,7 @@ pub fn show_settings(app: &AppHandle, section: Option<&str>) {
         None => "settings".into(),
     };
     // A sectioned window, sized so no pane scrolls at the default size; it may be resized, not maximized.
-    let built = WebviewWindowBuilder::new(app, SETTINGS, WebviewUrl::App(url.into()))
+    let b = WebviewWindowBuilder::new(app, SETTINGS, WebviewUrl::App(url.into()))
         .title("Settings")
         .inner_size(720.0, 500.0)
         .min_inner_size(640.0, 440.0)
@@ -240,10 +240,19 @@ pub fn show_settings(app: &AppHandle, section: Option<&str>) {
         .maximizable(false)
         // Its outside links (the GPL) open in the default browser, as the main window's do.
         .on_navigation(keep_inside(app))
-        .on_new_window(new_window_to_browser)
-        .build();
-    match built {
+        .on_new_window(new_window_to_browser);
+    // On macOS 26 and later the section list is on Liquid Glass, which runs to the top of the window under the
+    // traffic lights; the page draws its own ground beside it.
+    #[cfg(target_os = "macos")]
+    let b = if crate::chrome::has_glass() {
+        b.transparent(true).initialization_script(GLASS_SCRIPT).title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true)
+    } else {
+        b
+    };
+    match b.build() {
         Ok(w) => {
+            #[cfg(target_os = "macos")]
+            crate::chrome::glass(&w, 0.0);
             // Off macOS the app menu lands on every new window; a dialog has no use for it.
             #[cfg(not(target_os = "macos"))]
             let _ = w.remove_menu();

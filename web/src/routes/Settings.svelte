@@ -462,7 +462,10 @@
 {/snippet}
 
 {#if shell}
-  <div class="window chrome">{@render body()}</div>
+  <div class="window chrome">
+    <div class="grip" data-tauri-drag-region></div>
+    {@render body()}
+  </div>
 {:else}
   <div class="view-root">
     <Toolbar title={!mobile || showRoot ? 'Settings' : (panes.find((p) => p.id === current)?.label ?? 'Settings')} />
@@ -474,6 +477,34 @@
   .window {
     height: 100%;
     background: var(--bg);
+  }
+  /* Over Liquid Glass (macOS 26 and later) the window has no title bar of its own: the section list is on the glass,
+     up to the top edge under the traffic lights, the settings beside it keep the solid ground, and a strip along the
+     top moves the window. */
+  .grip {
+    display: none;
+  }
+  @media (min-width: 561px) {
+    :global(html.glass) .window {
+      position: relative;
+      background: linear-gradient(to right, transparent 172px, var(--bg) 172px);
+    }
+    :global(html.glass) .grip {
+      display: block;
+      position: absolute;
+      inset: 0 0 auto;
+      height: 30px;
+    }
+    :global(html.glass) .nav {
+      padding-top: 46px;
+      background: transparent;
+      --side-sel: var(--glass-tint);
+      --r-md: 9px;
+    }
+    /* With no title bar above it, the pane starts a little lower. */
+    :global(html.glass) .window .pane {
+      padding-top: 34px;
+    }
   }
   .panes {
     display: grid;

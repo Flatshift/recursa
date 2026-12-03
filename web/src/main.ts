@@ -1,6 +1,7 @@
 import './app.css';
 import { mount } from 'svelte';
 import App from './App.svelte';
+import { thumbs } from './lib/thumbs';
 
 const target = document.getElementById('app')!;
 // The iOS shell sets this when the engine couldn't start: show why, since there's no app to run.
@@ -14,4 +15,5 @@ if (fatal) {
   target.append(h, p);
 } else {
   mount(App, { target });
+  thumbs(document.body);
 }

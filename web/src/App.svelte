@@ -309,11 +309,34 @@
     --surface-2: var(--glass-tint);
     --surface-3: var(--glass-tint-2);
     --sel: var(--glass-tint);
+    /* Rounder corners that follow the window's own, the way shapes nest on glass. */
+    --r-md: 9px;
+    --r-lg: 12px;
   }
   .route {
     position: relative;
     min-height: 0;
     min-width: 0;
+  }
+  /* Over Liquid Glass a page meets the bars softly: what scrolls toward the toolbar or the status bar fades into the
+     ground just before the edge. */
+  :global(html.glass) .route::before,
+  :global(html.glass.strip-on) .route::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    height: 12px;
+    pointer-events: none;
+  }
+  :global(html.glass) .route::before {
+    top: calc(var(--bar-h) + 1px);
+    background: linear-gradient(var(--bg), transparent);
+  }
+  :global(html.glass.strip-on) .route::after {
+    bottom: 0;
+    background: linear-gradient(transparent, var(--bg));
   }
   .starting {
     position: absolute;

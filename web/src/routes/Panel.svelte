@@ -314,6 +314,9 @@
   /* Liquid Glass sits behind the window: it shows around the sheets. */
   :global(html.glass) .root {
     background: transparent;
+    /* Rounder corners that follow the panel's own. */
+    --r-md: 9px;
+    --r-lg: 12px;
   }
   /* The header and footer sit on the glass: their controls take the translucent fills. */
   :global(html.glass) .top,
@@ -453,6 +456,21 @@
   }
   .chart:hover {
     background: var(--surface-2);
+  }
+  /* Rows and the chart answer the pointer the way the sidebar does: a tint over the glass, and a slight give when pressed. */
+  button.row,
+  .chart {
+    transition:
+      background-color var(--dur-fast) var(--ease-out),
+      scale 160ms var(--ease-out);
+  }
+  button.row:active,
+  .chart:active {
+    scale: 0.985;
+  }
+  :global(html.glass) button.row:hover,
+  :global(html.glass) .chart:hover {
+    background: var(--glass-tint);
   }
   .chart svg {
     display: block;

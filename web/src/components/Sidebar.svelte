@@ -89,6 +89,20 @@
     if (app.boot?.caps.settings_window) return openSettings(section);
     go(e, section ? `/settings#${section}` : '/settings');
   }
+
+  // The selection among the places is one pill that slides to the current place. Its spot is measured from that
+  // place and handed to CSS; a run being the selection leaves no place picked, and the pill goes.
+  let placesEl = $state<HTMLElement>();
+  $effect(() => {
+    void app.route.name;
+    if (!placesEl || mobile) return;
+    const on = placesEl.querySelector<HTMLElement>('.item.on');
+    if (on) {
+      placesEl.style.setProperty('--sel-y', `${on.offsetTop}px`);
+      placesEl.style.setProperty('--sel-h', `${on.offsetHeight}px`);
+    }
+    placesEl.classList.toggle('sel', !!on);
+  });
 </script>
 
 <nav class="side chrome" aria-label="Sidebar">
@@ -104,7 +118,8 @@
     {/if}
   </div>
 
-  <ul class="places">
+  <ul class="places" bind:this={placesEl}>
+    <li class="pill" aria-hidden="true"></li>
     {#each places as p}
       {@const on = app.route.name === p.match}
       <li>
@@ -307,6 +322,37 @@
   }
   .item.on :global(svg) {
     color: var(--accent-text);
+  }
+  .places {
+    position: relative;
+  }
+  .pill {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    top: 0;
+    height: var(--sel-h, 32px);
+    translate: 0 var(--sel-y, 0);
+    border-radius: var(--r-md);
+    background: var(--side-sel);
+    opacity: 0;
+    transition:
+      translate 360ms var(--spring),
+      opacity var(--dur-fast) var(--ease-out);
+  }
+  .places:global(.sel) .pill {
+    opacity: 1;
+  }
+  .places:global(.sel) .item {
+    position: relative;
+  }
+  .places:global(.sel) .item.on {
+    background: transparent;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pill {
+      transition: none;
+    }
   }
   /* Each place has a line glyph in one fixed box, so the labels start on one line. No hue: the sidebar is chrome. */
   .ic {

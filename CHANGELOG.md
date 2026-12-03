@@ -4,7 +4,8 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 
 ## Unreleased
 
-- macOS 26 and later: the monitoring panel, the sidebar, the toolbar and the status bar are Liquid Glass, and follow the system's transparency and tint settings.
+- macOS 26 and later: the monitoring panel, the sidebar, the toolbar, the status bar and Settings are Liquid Glass, and follow the system's transparency and tint settings. Menus, tooltips and popovers are frosted.
+- The selection slides between choices in every segmented control and between places in the sidebar.
 - Peering map: link labels no longer sit on each other, on a box, or run off the top.
 
 ## 0.6.5 (2026-12-03)

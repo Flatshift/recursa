@@ -98,6 +98,9 @@
   --ease-exit: cubic-bezier(0.55, 0.055, 0.675, 0.19);
   --dur-fast: 140ms;
   --dur: 200ms;
+  /* Damped springs, for things that slide into place: one with a small overshoot, and a looser one for settling. */
+  --spring: linear(0, 0.043, 0.148, 0.284, 0.429, 0.567, 0.691, 0.796, 0.879, 0.942, 0.988, 1.018, 1.035, 1.044, 1.046, 1.044, 1.038, 1.032, 1.025, 1.019, 1.014, 1.009, 1.005, 1.002, 1, 0.999, 0.998, 0.998, 1);
+  --spring-soft: linear(0, 0.071, 0.244, 0.462, 0.682, 0.874, 1.021, 1.118, 1.167, 1.179, 1.163, 1.13, 1.09, 1.051, 1.018, 0.993, 0.977, 0.969, 0.968, 0.972, 0.978, 0.985, 0.992, 0.998, 1.002, 1.004, 1.006, 1.006, 1.005, 1.004, 1.003, 1.001, 1);
 
   --z-sticky: 10;
   --z-dropdown: 20;
@@ -698,6 +701,20 @@ html.mobile .segbtn input:checked + span {
   min-width: 0;
   height: 100%;
 }
+/* Over Liquid Glass, what floats above a page (menus, tooltips, popovers) is a frosted pane: what is under it shows
+   through, blurred. A page can only blur, not use the system material, and it steps aside when the system asks for
+   less transparency. */
+@media not (prefers-reduced-transparency: reduce) {
+  html.glass :is(.menu:not(.sheet), .tt, .pop) {
+    background: color-mix(in oklch, var(--surface) 68%, transparent);
+    -webkit-backdrop-filter: blur(24px) saturate(1.6);
+    backdrop-filter: blur(24px) saturate(1.6);
+    box-shadow:
+      inset 0 0 0 0.5px color-mix(in oklch, var(--ink) 16%, transparent),
+      inset 0 1px 0 0 oklch(1 0 0 / 0.22),
+      var(--shadow-pop);
+  }
+}
 /* Over Liquid Glass the toolbar is clear, so the rest of a page paints the ground the body no longer does. */
 :where(html.glass .view-root > :not(.toolbar)) {
   background-color: var(--bg);
@@ -749,6 +766,42 @@ html.mobile .segbtn input:checked + span {
   background: var(--surface);
   color: var(--ink);
   box-shadow: 0 0 0 0.5px color-mix(in oklch, var(--ink) 14%, transparent);
+}
+/* Once measured (lib/thumbs.ts) the fill is one bubble that slides to the picked choice with a little overshoot, and
+   swells while it travels or the control is pressed. */
+.segmented.thumb {
+  position: relative;
+}
+.segmented > .pill {
+  display: none;
+}
+.segmented.thumb > .pill {
+  display: block;
+  position: absolute;
+  inset: var(--seg-pad, 2px) auto var(--seg-pad, 2px) 0;
+  width: var(--thumb-w);
+  translate: var(--thumb-x);
+  border-radius: var(--seg-r, var(--r-sm));
+  background: var(--surface);
+  box-shadow: 0 0 0 0.5px color-mix(in oklch, var(--ink) 14%, transparent);
+  transition:
+    translate 360ms var(--spring),
+    width 360ms var(--spring),
+    scale 160ms var(--ease-out);
+}
+.segmented.thumb:active > .pill,
+.segmented.thumb.moving > .pill {
+  scale: 1.04 1.1;
+}
+.segmented.thumb button {
+  position: relative;
+  background: transparent;
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .segmented.thumb > .pill {
+    transition: none;
+  }
 }
 
 /* Segmented choice (radios, checkboxes or buttons in a sunken well; the chosen item is raised). `.xs` for a small control. */
@@ -847,6 +900,8 @@ html.mobile .segmented {
   padding: 4px;
   gap: 2px;
   border-radius: var(--r-lg);
+  --seg-pad: 4px;
+  --seg-r: var(--r-md);
 }
 html.mobile .segmented button {
   flex: 1 1 auto;
@@ -885,6 +940,20 @@ html.mobile .segmented button {
 }
 .views [aria-selected='true'] {
   view-transition-name: run-tab;
+}
+/* Once the tabs have their sliding bubble (lib/thumbs.ts), that is what moves: the tab row is shown live through the
+   transition, with no snapshot of the chosen tab crossing over (its text would change before the bubble arrived). */
+.views.thumb {
+  view-transition-name: run-tabs;
+}
+.views.thumb [aria-selected='true'] {
+  view-transition-name: none;
+}
+::view-transition-old(run-tabs) {
+  display: none;
+}
+::view-transition-new(run-tabs) {
+  animation: none;
 }
 ::view-transition-group(run-panel) {
   overflow: clip;
