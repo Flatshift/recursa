@@ -2,8 +2,9 @@
 
 Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.6.5 (2026-12-03)
 
+- macOS: the menu-bar icon opens a monitoring panel (resolvers, time, border link) in place of the menu.
 - When the resolver you already use is the fastest, the verdict, the picks and the CLI table say so and that nothing needs changing. An ISP resolver one hop away is no longer left out as answered locally when port 53 is direct.
 - When a forwarder's fresh lookups beat every pick, the verdict says its upstream is already faster than any resolver tested; the picks remain the alternatives.
 - A forwarder added by hand (your router's address, say) is a baseline like the system one, never the pick.
