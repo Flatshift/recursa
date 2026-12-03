@@ -92,6 +92,16 @@ describe('layout', () => {
     const [a, b] = t.edges.filter((e) => edges[e.index].to === 4);
     expect(a.above).not.toBe(b.above);
   });
+  it('keeps labels on neighbouring rows from facing each other', () => {
+    // Two carriers side by side: the first one's lower child and the second one's upper child are on neighbouring rows,
+    // and each label would stack toward the other.
+    const gs = [g(0, 'home', 1), g(1, 'isp', 2), g(2, 'carrier', 3), g(3, 'carrier', 3), g(4, 'content', 4), g(5, 'content', 4), g(6, 'content', 4), g(7, 'content', 4)];
+    const tall = (from: number, to: number): NetLink => ({ ...l(from, to, 1, true), silent_hops: 2 });
+    const es = [l(0, 1), l(1, 2), l(1, 3), tall(2, 4), tall(2, 5), tall(3, 6), tall(3, 7)];
+    const u = layout(gs, es);
+    const label = (to: number) => u.edges.find((e) => es[e.index].to === to)!;
+    expect(label(5).above || !label(6).above).toBe(true);
+  });
   it('survives a cycle', () => {
     expect(layout(groups.slice(0, 3), [l(0, 1), l(1, 2), l(2, 1)]).nodes).toHaveLength(3);
   });

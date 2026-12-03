@@ -134,25 +134,98 @@ export function layout(groups: NetGroup[], edges: NetLink[], o: TreeOpts = TREE,
   // A label sits in the gap before its destination, where the curve has flattened to that row and labels of the
   // edges fanning out of one node are a row apart. It goes on the side the curve does not come in from (above a
   // diamond, whose name is below it); a second edge into the same node takes the other side.
+  const curve = (x1: number, y1: number, x2: number, y2: number) => `M${x1} ${y1}C${(x1 + x2) / 2} ${y1} ${(x1 + x2) / 2} ${y2} ${x2} ${y2}`;
   const into = new Map<number, boolean>();
   const paths = edges.map((e, index): TreeEdge | null => {
     const a = at.get(e.from);
     const b = at.get(e.to);
     if (!a || !b) return null;
     const [x1, y1, x2, y2] = [side(a, true), a.y + a.h / 2, side(b, false), b.y + b.h / 2];
-    const xm = (x1 + x2) / 2;
     const prev = into.get(e.to);
     const above = prev == null ? diamond.has(e.to) || y1 >= y2 : !prev;
     into.set(e.to, above);
-    return { index, d: `M${x1} ${y1}C${xm} ${y1} ${xm} ${y2} ${x2} ${y2}`, lx: x2 - (o.colW - o.nodeW) / 2, ly: y2, above };
+    return { index, d: curve(x1, y1, x2, y2), lx: x2 - (o.colW - o.nodeW) / 2, ly: y2, above };
   });
   const laid = paths.filter((p): p is TreeEdge => p != null);
+  // Labels in one gap on neighbouring rows can face each other (one stacked down, the next stacked up) and run
+  // together, as can several into one node. A label that touches another moves to whichever spot touches fewest: either
+  // side of its row, of the row it leaves from (in the gap after its source), or of a point between the two. A few rounds settle it.
+  const lines = (p: TreeEdge) => {
+    const e = edges[p.index];
+    return (e.handoff ? 1 : 0) + (e.silent_hops > 0 ? 1 : 0) + (e.rtt_step_ms != null ? 1 : 0);
+  };
+  type Spot = Pick<TreeEdge, 'lx' | 'ly' | 'above'>;
+  const span = (p: TreeEdge, s: Spot): [number, number] => {
+    const more = (lines(p) - 1) * 14;
+    return s.above ? [s.ly - 18 - more, s.ly - 4] : [s.ly + 5, s.ly + 19 + more];
+  };
+  const gap = o.colW - o.nodeW;
+  const labelled = laid.filter((p) => lines(p) > 0);
+  const home = new Map(labelled.map((p) => [p, { lx: p.lx, ly: p.ly }]));
+  const touching = (p: TreeEdge, s: Spot) => {
+    const [t, b] = span(p, s);
+    const others = labelled.filter((q) => {
+      if (q === p || Math.abs(q.lx - s.lx) >= gap) return false;
+      const [qt, qb] = span(q, q);
+      return t < qb && qt < b;
+    }).length;
+    // A box under the label (about 92 wide) counts the same as another label.
+    const boxes = nodes.filter((n) => !diamond.has(n.id) && s.lx + 46 > n.x && s.lx - 46 < n.x + n.w && t < n.y + n.h && n.y < b).length;
+    return others + boxes;
+  };
+  for (let round = 0; round < 4; round++) {
+    let moved = false;
+    for (const p of labelled) {
+      const now = touching(p, p);
+      if (!now) continue;
+      const from = at.get(edges[p.index].from)!;
+      const p0 = home.get(p)!;
+      const [sx, sy] = [side(from, true) + gap / 2, from.y + from.h / 2];
+      // Its own row first, then points along the link back toward where it leaves from.
+      const spots: Spot[] = [0, 0.5, 0.25, 0.75, 1].flatMap((k) => {
+        const [lx, ly] = [p0.lx + (sx - p0.lx) * k, p0.ly + (sy - p0.ly) * k];
+        return [
+          { lx, ly, above: true },
+          { lx, ly, above: false },
+        ];
+      });
+      const best = spots.map((s) => ({ s, n: touching(p, s) })).reduce((x, y) => (y.n < x.n ? y : x));
+      if (best.n < now) {
+        Object.assign(p, best.s);
+        moved = true;
+        continue;
+      }
+      // Nowhere better on its own: trading sides with the other label at the same box can free them both (a tall
+      // label and a short one fit one way round and not the other).
+      for (const q of labelled) {
+        if (q === p || edges[q.index].to !== edges[p.index].to || q.lx !== p.lx || q.ly !== p.ly || q.above === p.above) continue;
+        const before = now + touching(q, q);
+        [p.above, q.above] = [q.above, p.above];
+        if (touching(p, p) + touching(q, q) < before) {
+          moved = true;
+          break;
+        }
+        [p.above, q.above] = [q.above, p.above];
+      }
+    }
+    if (!moved) break;
+  }
+  // A label stacked up from the first row can reach past the top edge: everything moves down by what it needs.
+  const lift = Math.max(0, ...labelled.map((p) => 2 - span(p, p)[0]));
+  if (lift) {
+    for (const n of nodes) n.y += lift;
+    for (const p of laid) {
+      const [a, b] = [at.get(edges[p.index].from)!, at.get(edges[p.index].to)!];
+      p.ly += lift;
+      p.d = curve(side(a, true), a.y + a.h / 2, side(b, false), b.y + b.h / 2);
+    }
+  }
   // A label stacked down from the last row (up to three lines of 14) reaches past the box; the height keeps it in.
   const below = laid.filter((p) => !p.above).map((p) => p.ly + 48 + o.pad);
   return {
     nodes,
     edges: laid,
     width: o.pad + Math.max(o.pad + o.nodeW, ...nodes.map((n) => n.x + n.w)),
-    height: Math.max(o.pad * 2 + Math.max(0, ...y.values()) + o.nodeH, ...below),
+    height: Math.max(lift + o.pad * 2 + Math.max(0, ...y.values()) + o.nodeH, ...below),
   };
 }
