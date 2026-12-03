@@ -193,7 +193,7 @@
     </dd>
 
     <dt>IPv6</dt>
-    <dd>{v ? (v.ipv6_reachable ? 'Reaches resolvers directly' : 'Not reachable from this network') : '…'}</dd>
+    <dd>{v ? (v.ipv6_reachable ? 'Reaches resolvers directly' : v.ipv6_reachable == null ? 'Not known: the address lookup failed' : 'Not reachable from this network') : '…'}</dd>
 
     <dt>System</dt>
     <dd>

@@ -80,6 +80,7 @@
 
   // ---- The record, as the over-time chart takes it: one cell per column of the window, up to now. ----
   const GAP_LABEL = { sleep: 'Computer asleep', stall: 'Recursa stalled' };
+  const GAP_MOSTLY = { sleep: 'Computer mostly asleep', stall: 'Recursa mostly stalled' };
   const record = $derived.by(() => {
     const h = mon.data?.history;
     if (!h || !watched.length) return null;
@@ -97,8 +98,8 @@
         const c = by.get(i);
         if (!c || c[1] === 0) return null;
         const cls = cellClass(c, h.cell, r.first ?? -Infinity, now);
-        const gap = cls === 'thin' ? gapCause(h.gaps, startOf(i), Math.min(now, startOf(i) + h.cell)) : null;
-        const note = [gap && (gap === 'sleep' ? 'mostly asleep' : 'Recursa mostly stalled'), c[6] ? `${c[6]} not counted: several operators unanswered at once` : null].filter(Boolean).join(' · ');
+        // Why a thin cell is thin is the column's to say: it is named as a gap below.
+        const note = c[6] ? `${c[6]} not counted: several operators unanswered at once` : '';
         return { t0: startOf(i), t1: startOf(i) + h.cell, p5: c[8] ?? null, p25: c[9] ?? null, p50: c[3], p75: c[10] ?? null, p95: c[4], sent: c[1] - (c[6] ?? 0), lost: Math.max(0, c[1] - (c[6] ?? 0) - c[2]), cls: cls === 'none' ? undefined : cls, note: note || undefined };
       });
       const own = ownSuccess(r);
@@ -115,15 +116,27 @@
         .join(' · ');
       return { id: r.resolver_id, name: nameOf(r.resolver_id), sub, cells };
     });
-    // Columns where no resolver has a check: named for what the machine was doing.
+    // Columns where no resolver has a check, or that were mostly asleep or stalled (a brief wake checks one resolver
+    // and leaves the rest blank): named for what the machine was doing.
     const gaps: OverTimeGap[] = [];
     for (let i = 0; i < slots; i++) {
-      if (series.some((s) => s.cells[i])) continue;
       const cause = gapCause(h.gaps, startOf(i), Math.min(now, startOf(i) + h.cell));
-      const label = cause ? GAP_LABEL[cause] : 'No checks';
+      const checked = series.some((s) => s.cells[i]);
+      if (!cause && checked) continue;
+      const label = cause ? (checked ? GAP_MOSTLY : GAP_LABEL)[cause] : 'No checks';
       const last = gaps[gaps.length - 1];
       if (last && last.t1 === startOf(i) && last.label === label) last.t1 = startOf(i + 1);
       else gaps.push({ t0: startOf(i), t1: startOf(i + 1), kind: cause ?? 'none', label });
+    }
+    // Gaps that touch and share a cause (a night of "asleep" and "mostly asleep" hours) stay separate boxes, named once
+    // at the first: with the plain cause when their labels differ.
+    for (let i = 0; i < gaps.length; ) {
+      let j = i + 1;
+      while (j < gaps.length && gaps[j].t0 === gaps[j - 1].t1 && gaps[j].kind === gaps[i].kind) j++;
+      const run = gaps.slice(i, j);
+      const cause = gaps[i].kind as keyof typeof GAP_LABEL;
+      run.forEach((g, k) => (g.name = k ? '' : run.every((r) => r.label === g.label) ? g.label : GAP_LABEL[cause]));
+      i = j;
     }
     const outs: OverTimeOutage[] = watched.flatMap((r) =>
       r.outages.map((o) => {
@@ -162,18 +175,24 @@
     const h = mon.data!.history;
     const elapsed = Math.min(Math.ceil(h.hours / (h.cell / 3_600_000)), Math.ceil((Date.now() - h.since) / h.cell));
     const seen = new Set(recorded.flatMap((r) => r.buckets.filter((c) => c[1] > 0).map((c) => Math.round((c[0] - h.since) / h.cell))));
-    const blank = Array.from({ length: elapsed }, (_, i) => i).filter((i) => !seen.has(i)).map((i) => h.since + i * h.cell);
-    const hoursOf = (cells: number) => Math.round((cells * h.cell) / 3_600_000);
-    const blankH = hoursOf(blank.length);
-    const asleepH = hoursOf(blank.filter((t) => gapCause(h.gaps, t, Math.min(Date.now(), t + h.cell)) === 'sleep').length);
-    const blankWhy = !asleepH ? "Recursa wasn't running then" : asleepH === blankH ? 'this computer was asleep' : `this computer was asleep for about ${plural(asleepH, 'hour')}, and Recursa wasn't running for the rest`;
+    // A cell mostly slept through counts too, though a brief wake left a check or two in it.
+    const why = Array.from({ length: elapsed }, (_, i) => gapCause(h.gaps, h.since + i * h.cell, Math.min(Date.now(), h.since + (i + 1) * h.cell)) ?? (seen.has(i) ? null : 'off'));
+    const hoursOf = (cause: string) => Math.round((why.filter((w) => w === cause).length * h.cell) / 3_600_000);
+    const [asleepH, stalledH, offH] = [hoursOf('sleep'), hoursOf('stall'), hoursOf('off')];
+    const blankH = asleepH + stalledH + offH;
+    const reasons = [
+      asleepH ? ['this computer was asleep', asleepH] as const : null,
+      stalledH ? ['Recursa was stalled', stalledH] as const : null,
+      offH ? ["Recursa wasn't running", offH] as const : null,
+    ].filter((r) => r != null);
+    const blankWhy = reasons.length === 1 ? reasons[0][0] : list(reasons.map(([what, n]) => `${what} for about ${plural(n, 'hour')}`));
     const cycles = Math.max(...recorded.map((r) => r.cycles));
     const lossy = recorded.filter((r) => (ownSuccess(r) ?? 1) < 0.99 && !own(r).length);
     const detail = [
       `${plural(recorded.length, 'resolver')} checked from this network in ${plural(cycles, 'cycle')}, now every ${interval} min. A resolver is down for a cycle only when none of its servers answers anything.`,
       lossy.length ? `${list(lossy.map((r) => nameOf(r.resolver_id)))} never went down but dropped more than 1% of queries.` : '',
       recorded.some((r) => own(r).length < r.outages.length) ? 'When several operators stopped answering at once, it is not counted against any of them.' : '',
-      blankH > 0 ? `About ${plural(blankH, 'hour')} ${blankH === 1 ? 'is' : 'are'} blank: ${blankWhy}.` : '',
+      blankH > 0 ? `About ${plural(blankH, 'hour')} ${blankH === 1 ? 'has' : 'have'} few or no checks: ${blankWhy}.` : '',
     ]
       .filter(Boolean)
       .join(' ');
@@ -340,6 +359,7 @@
             <span><i class="sw-loss"><b class="w"></b><b class="s"></b><b class="c"></b></i>Unanswered: some, most, all</span>
             <span><i class="sw-out"></i>Down</span>
             <span><i class="sw-gap"></i>No checks, asleep or stalled</span>
+            <span><i class="sw-gap brief"></i>The same, briefly</span>
             <span><i class="sw-shared"></i>Not counted: several operators failed at once</span>
             <span><i class="sw-thin"></i>Mostly unmeasured</span>
             <span><i class="sw-mark"></i>Operator reported an incident</span>
@@ -649,6 +669,11 @@
     background: repeating-linear-gradient(135deg, var(--ink-3) 0 1px, transparent 1px 4px), var(--surface-2);
     outline: 1px solid var(--rule);
     outline-offset: -1px;
+  }
+  .sw-gap.brief {
+    height: 6px !important;
+    align-self: start;
+    outline-color: var(--ink-3);
   }
   .sw-shared {
     background: var(--ink-3);

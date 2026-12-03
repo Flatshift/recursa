@@ -46,7 +46,7 @@ export interface Resolver {
   custom_id?: string;
   /** Custom entries folded into this catalog entry. */
   aliases?: string[];
-  /** On a system resolver that is a local forwarder (dnsmasq, Pi-hole, a router's DNS proxy): what it is. */
+  /** On a system resolver, or one you added, that is a local forwarder (dnsmasq, Pi-hole, a router's DNS proxy): what it is. */
   forwarder?: string | null;
   /** What the operator publishes about how much one client may send; only present when it publishes something. */
   limits?: { qps?: number | null; per?: string | null; text: string; source: string } | null;
@@ -475,7 +475,8 @@ interface Calibration {
 interface Vantage {
   ipv4: string | null;
   ipv6: string | null;
-  ipv6_reachable: boolean;
+  /** Null when the public-address lookup found nothing, so it isn't known. */
+  ipv6_reachable: boolean | null;
   network?: IpInfo;
   geo?: { country?: string } | null;
 }

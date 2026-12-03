@@ -2245,6 +2245,12 @@ fn plain_dns_stopped() -> bool {
     udp_dead && ask(Transport::Tcp, "1.1.1.1").is_some()
 }
 
+/// Whether a public address's plain-DNS answers came from a device on this network: they crossed one router or none.
+/// An ISP's own resolver can really sit that close, so the system resolver is not judged on hops when the port-53 check found DNS reaching resolvers directly.
+fn answered_on_lan(hops: Option<u8>, system: bool, port53_direct: bool) -> bool {
+    hops.is_some_and(|h| h <= 1) && !(system && port53_direct)
+}
+
 /// Time TCP handshakes to each public resolver's address (DoT port first, then HTTPS,
 /// then 53), interleaved over five rounds. Then flag plain-DNS targets whose answers
 /// beat that floor: a device on this network answered them. Meanwhile, trace the route to each address.
@@ -2333,6 +2339,8 @@ fn check_paths(set: Setup, h: &RunHandle, selected: &[Resolver], deps: &Deps) ->
         }
         let private: BTreeSet<&str> =
             s.resolvers.iter().filter(|r| r.any_ip().is_some_and(|ip| crate::catalog::is_private(&ip))).map(|r| r.id.as_str()).collect();
+        let system: BTreeSet<&str> = s.resolvers.iter().filter(|r| r.group == "system").map(|r| r.id.as_str()).collect();
+        let port53_direct = s.env.pointer("/interception/verdict").and_then(Value::as_str) == Some("direct");
         for t in s.targets.iter_mut().filter(|t| t.transport == Transport::Udp) {
             let ttl = &mut ttls[t.idx];
             ttl.sort_unstable();
@@ -2340,8 +2348,7 @@ fn check_paths(set: Setup, h: &RunHandle, selected: &[Resolver], deps: &Deps) ->
             if private.contains(t.resolver_id.as_str()) {
                 continue;
             }
-            // A public resolver can't be zero or one router hop away.
-            let on_lan = t.hops.is_some_and(|h| h <= 1);
+            let on_lan = answered_on_lan(t.hops, system.contains(t.resolver_id.as_str()), port53_direct);
             let ok = &ok_us[t.idx];
             let too_fast = paths.get(&t.resolver_id).and_then(|p| p.rtt_ms).is_some_and(|rtt| {
                 rtt >= 4.0 && !ok.is_empty() && ok.iter().filter(|us| (**us as f64 / 1000.0) < rtt * 0.5).count() * 5 >= ok.len()
@@ -2737,24 +2744,37 @@ fn cost(s: &stats::Summary) -> Option<f64> {
 /// what its timeouts and failed answers cost on average ([`TIMEOUT_COST_MS`] for each one, spread over every query sent). A limited test
 /// is left out of both.
 pub(crate) fn composite(t: &TargetInfo) -> Option<f64> {
-    score(&t.stats)
+    score(&t.stats, &TEST_WEIGHTS)
 }
 
-fn score(stats: &BTreeMap<String, stats::Summary>) -> Option<f64> {
+/// The weights of the fresh-lookups half: only the uncached and TLD tests, which a cache cannot answer. The UI mirrors this.
+pub(crate) const FRESH_WEIGHTS: [(&str, f64); 2] = [("uncached", 0.8), ("tld", 0.2)];
+
+/// The speed score over the fresh lookups only ([`FRESH_WEIGHTS`]).
+pub fn fresh(t: &TargetInfo) -> Option<f64> {
+    score(&t.stats, &FRESH_WEIGHTS)
+}
+
+/// [`composite`] over the given weights: tests not named are left out of the mean and of the failure cost.
+fn score(stats: &BTreeMap<String, stats::Summary>, weights: &[(&str, f64)]) -> Option<f64> {
     let (mut sum, mut w) = (0.0, 0.0);
-    for (k, wt) in TEST_WEIGHTS {
+    for (k, wt) in weights.iter().copied() {
         if let Some(v) = stats.get(k).filter(|s| !s.limited).and_then(cost) {
             sum += v * wt;
             w += wt;
         }
     }
-    (w > 0.0).then(|| sum / w + failure_cost_of(stats))
+    (w > 0.0).then(|| sum / w + failure_cost_of(stats, weights))
 }
 
 /// The average wait timeouts and failed answers add to each lookup: the share of queries that timed out or failed,
-/// times [`TIMEOUT_COST_MS`].
-fn failure_cost_of(stats: &BTreeMap<String, stats::Summary>) -> f64 {
-    let (to, sent) = stats.values().filter(|s| !s.limited).fold((0u32, 0u32), |(a, n), s| (a + s.timeouts + s.failures, n + s.sent));
+/// times [`TIMEOUT_COST_MS`], over the tests in `weights`.
+fn failure_cost_of(stats: &BTreeMap<String, stats::Summary>, weights: &[(&str, f64)]) -> f64 {
+    let (to, sent) = stats
+        .iter()
+        .filter(|(k, s)| !s.limited && weights.iter().any(|(w, wt)| w == k && *wt > 0.0))
+        .map(|(_, s)| s)
+        .fold((0u32, 0u32), |(a, n), s| (a + s.timeouts + s.failures, n + s.sent));
     if sent == 0 { 0.0 } else { TIMEOUT_COST_MS * to as f64 / sent as f64 }
 }
 
@@ -2769,11 +2789,16 @@ pub fn cdn_penalty(s: &RunState, t: &TargetInfo) -> Option<f64> {
 }
 
 /// A local forwarder (dnsmasq, Pi-hole, the gateway's DNS proxy) among the resolvers this computer is set
-/// to use. It is measured and ranked as a reference line but never named the best pick: it isn't an
+/// to use or that were added by hand. It is measured and ranked as a reference line but never named the best pick: it isn't an
 /// alternative to choose, its cache answers from your own network, and what you choose is what it forwards to.
 /// An ISP's resolver is no forwarder of this kind and competes like any other.
 pub fn is_baseline(s: &RunState, t: &TargetInfo) -> bool {
     s.resolvers.iter().find(|r| r.id == t.resolver_id).is_some_and(|r| r.forwarder.is_some())
+}
+
+/// Whether the target's resolver is one this computer is set to use (the system resolver).
+pub fn is_system(s: &RunState, t: &TargetInfo) -> bool {
+    s.resolvers.iter().find(|r| r.id == t.resolver_id).is_some_and(|r| r.group == "system")
 }
 
 /// One target in ranking order.
@@ -2785,7 +2810,7 @@ pub struct Ranked<'a> {
 
 impl Ranked<'_> {
     /// Reliable, not intercepted, and with a speed score.
-    fn eligible(&self) -> bool {
+    pub fn eligible(&self) -> bool {
         self.composite.is_some() && !self.target.intercepted && self.success >= RELIABLE
     }
 }
@@ -2805,10 +2830,46 @@ pub fn ranked(s: &RunState) -> Vec<Ranked<'_>> {
     v
 }
 
+/// A forwarder cannot answer the uncached and TLD tests from its cache, so its times on them are its upstream's plus the hop to it.
+/// When it still beats every pick there, by more than this run's variation, the resolver it forwards to now is faster than any tested.
+pub struct UpstreamAhead<'a> {
+    pub forwarder: &'a TargetInfo,
+    pub forwarder_ms: f64,
+    pub pick: &'a TargetInfo,
+    pub pick_ms: f64,
+}
+
+/// The forwarder and the best pick on the fresh half, when the forwarder is ahead by at least 0.05 ms and not tied with it.
+pub fn upstream_ahead(s: &RunState) -> Option<UpstreamAhead<'_>> {
+    let rows = ranked(s);
+    let mut seen = BTreeSet::new();
+    let pick = rows
+        .iter()
+        .filter(|r| r.eligible() && !is_baseline(s, r.target) && seen.insert(r.target.resolver_id.as_str()))
+        .filter_map(|r| Some((r.target, fresh(r.target)?, r.composite?)))
+        .min_by(|a, b| a.1.total_cmp(&b.1).then(a.2.total_cmp(&b.2)))?;
+    let forwarder = rows
+        .iter()
+        .filter(|r| r.eligible() && is_baseline(s, r.target))
+        .filter_map(|r| Some((r.target, fresh(r.target)?, r.composite?)))
+        .min_by(|a, b| a.1.total_cmp(&b.1).then(a.2.total_cmp(&b.2)))?;
+    (pick.1 - forwarder.1 >= 0.05 && !tied_on(s, forwarder.0, pick.0, &FRESH_WEIGHTS)).then_some(UpstreamAhead {
+        forwarder: forwarder.0,
+        forwarder_ms: forwarder.1,
+        pick: pick.0,
+        pick_ms: pick.1,
+    })
+}
+
 /// Whether `behind` trails `ahead` by less than this run can tell apart: both speed scores redrawn 200 times from
 /// their own queries (timeouts, failed answers and other errors drawn as such), and the 95% interval of the difference reaches zero.
 /// Mirrors `tiedWith` in the UI step for step, seed included, so the run list and the verdict agree.
-pub(crate) fn tied(s: &RunState, ahead: &TargetInfo, behind: &TargetInfo) -> bool {
+pub fn tied(s: &RunState, ahead: &TargetInfo, behind: &TargetInfo) -> bool {
+    tied_on(s, ahead, behind, &TEST_WEIGHTS)
+}
+
+/// [`tied`] judged on the speed score over `weights`.
+pub(crate) fn tied_on(s: &RunState, ahead: &TargetInfo, behind: &TargetInfo, weights: &[(&str, f64)]) -> bool {
     // Per test: answered round trips (ms, sorted), timeouts, failures, queries counted.
     type Draws = Vec<(&'static str, Vec<f64>, u32, u32, u32)>;
     let collect = |t: &TargetInfo| -> Draws {
@@ -2853,7 +2914,7 @@ pub(crate) fn tied(s: &RunState, ahead: &TargetInfo, behind: &TargetInfo) -> boo
                 st.insert(k.to_string(), stats::summarize(&mut out, *sent, timeouts, 0, failures));
             }
         }
-        score(&st)
+        score(&st, weights)
     };
     let mut diffs = Vec::new();
     for _ in 0..200 {
@@ -2997,7 +3058,7 @@ mod tests {
         // 3 timeouts in 300 queries: 1% of lookups wait a second more, 10 ms on average.
         t.stats.get_mut("uncached").unwrap().timeouts = 3;
         assert!((composite(&t).unwrap() - 20.0).abs() < 1e-9);
-        assert_eq!(failure_cost_of(&TargetInfo::new(&r, Transport::Udp, false, r.primary(false).unwrap()).stats), 0.0);
+        assert_eq!(failure_cost_of(&TargetInfo::new(&r, Transport::Udp, false, r.primary(false).unwrap()).stats, &TEST_WEIGHTS), 0.0);
     }
 
     #[test]
@@ -3153,7 +3214,7 @@ mod tests {
         assert!(!s.targets[0].stats["cached"].limited && !s.targets[0].stats["uncached"].limited);
         let mut without = s.targets[0].stats.clone();
         without.remove("tld");
-        assert_eq!(composite(&s.targets[0]), score(&without));
+        assert_eq!(composite(&s.targets[0]), score(&without, &TEST_WEIGHTS));
         assert!(composite(&s.targets[0]).is_some());
         assert_eq!(success(&s.targets[0]), 1.0);
         let sel = s.resolvers.clone();
@@ -3202,7 +3263,7 @@ mod tests {
         for t in &s.targets {
             let sum = &t.stats["cached"];
             assert_eq!((sum.sent, sum.timeouts), (29, 0));
-            assert_eq!(failure_cost_of(&t.stats), 0.0);
+            assert_eq!(failure_cost_of(&t.stats, &TEST_WEIGHTS), 0.0);
         }
         let sel = s.resolvers.clone();
         assert!(load_notes(&s, &sel).iter().any(|(t, _)| t.contains("excused")));
@@ -3240,8 +3301,8 @@ mod tests {
         assert!(s.targets[0].stats["tld"].limited);
         let mut without = s.targets[0].stats.clone();
         without.remove("tld");
-        assert_eq!(composite(&s.targets[0]), score(&without));
-        assert_eq!(failure_cost_of(&s.targets[0].stats), 0.0);
+        assert_eq!(composite(&s.targets[0]), score(&without, &TEST_WEIGHTS));
+        assert_eq!(failure_cost_of(&s.targets[0].stats, &TEST_WEIGHTS), 0.0);
     }
 
     #[test]
@@ -3270,26 +3331,20 @@ mod tests {
         assert!(load_notes(&s, &sel)[0].0.contains("publishes no limit"));
     }
 
-    #[test]
-    fn a_local_system_resolver_is_a_baseline_not_a_pick() {
+    /// A finished run holding one target per resolver, each with its cached, uncached and TLD medians.
+    fn run_of(rows: Vec<(Resolver, [f64; 3])>) -> RunState {
         let mut v = vec![10.0; 20];
         let base = stats::summarize(&mut v, 20, 0, 0, 0);
-        let mut local = crate::catalog::system_entries(&["192.168.1.53".parse().unwrap()]).remove(0);
-        local.forwarder = Some("Pi-hole (dnsmasq-pi-hole-v2.93)".into());
-        let isp = crate::catalog::system_entries(&["203.0.113.9".parse().unwrap()]).remove(0);
-        let cf = crate::catalog::by_id("cloudflare");
-        let target = |r: &Resolver, p50: f64, idx: usize| {
+        let target = |(i, (r, ms)): (usize, &(Resolver, [f64; 3]))| {
             let mut t = TargetInfo::new(r, Transport::Udp, false, r.primary(false).unwrap());
-            t.idx = idx;
+            t.idx = i;
             t.state = "ready".into();
-            for k in ["cached", "uncached", "tld"] {
+            for (k, p50) in ["cached", "uncached", "tld"].into_iter().zip(*ms) {
                 t.stats.insert(k.into(), stats::Summary { wmean: p50, ..base.clone() });
             }
             t
         };
-        let mut isp = isp;
-        isp.id = "system-1".into();
-        let s = RunState {
+        RunState {
             id: "t".into(),
             started_at: 0,
             finished_at: None,
@@ -3299,8 +3354,8 @@ mod tests {
             total: 0,
             config: RunConfig::with_resolvers(vec![]),
             env: Value::Null,
-            targets: vec![target(&local, 6.0, 0), target(&isp, 12.0, 1), target(&cf, 15.0, 2)],
-            resolvers: vec![local, isp, cf],
+            targets: rows.iter().enumerate().map(target).collect(),
+            resolvers: rows.into_iter().map(|(r, _)| r).collect(),
             samples: vec![],
             warm: vec![],
             probes: BTreeMap::new(),
@@ -3319,12 +3374,54 @@ mod tests {
             timings: vec![],
             extended: None,
             seq: 0,
-        };
+        }
+    }
+
+    fn local_isp_cf(local_ms: [f64; 3], isp_ms: f64, cf_ms: f64) -> RunState {
+        let mut local = crate::catalog::system_entries(&["192.168.1.53".parse().unwrap()]).remove(0);
+        local.forwarder = Some("Pi-hole (dnsmasq-pi-hole-v2.93)".into());
+        let mut isp = crate::catalog::system_entries(&["203.0.113.9".parse().unwrap()]).remove(0);
+        isp.id = "system-1".into();
+        run_of(vec![(local, local_ms), (isp, [isp_ms; 3]), (crate::catalog::by_id("cloudflare"), [cf_ms; 3])])
+    }
+
+    #[test]
+    fn a_local_system_resolver_is_a_baseline_not_a_pick() {
+        let s = local_isp_cf([6.0; 3], 12.0, 15.0);
         // The router or Pi-hole is the fastest, and stays in the ranking, but isn't the best pick;
         // an ISP's resolver is an alternative like any other, even at a private address.
         assert_eq!(ranked(&s)[0].target.resolver_id, "system-0");
         assert!(is_baseline(&s, &s.targets[0]) && !is_baseline(&s, &s.targets[1]) && !is_baseline(&s, &s.targets[2]));
         assert_eq!(summary(&s)["best"]["resolver_id"], "system-1");
+    }
+
+    #[test]
+    fn a_public_address_one_hop_away_is_local_unless_the_system_resolver_reaches_it_directly() {
+        assert!(answered_on_lan(Some(1), false, true) && answered_on_lan(Some(0), false, false));
+        assert!(!answered_on_lan(Some(0), true, true) && !answered_on_lan(Some(1), true, true));
+        assert!(answered_on_lan(Some(1), true, false));
+        assert!(!answered_on_lan(Some(2), false, false) && !answered_on_lan(None, false, false));
+    }
+
+    #[test]
+    fn fresh_ignores_the_cached_test_and_composite_keeps_all_three() {
+        let s = local_isp_cf([1.0, 6.0, 6.0], 12.0, 15.0);
+        assert!((fresh(&s.targets[0]).unwrap() - 6.0).abs() < 1e-9);
+        assert!((composite(&s.targets[0]).unwrap() - (0.5 + 0.4 * 6.0 + 0.1 * 6.0)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_forwarder_ahead_on_fresh_lookups_means_its_upstream_is_ahead() {
+        let s = local_isp_cf([6.0; 3], 12.0, 15.0);
+        let a = upstream_ahead(&s).unwrap();
+        assert_eq!((a.forwarder.resolver_id.as_str(), a.pick.resolver_id.as_str()), ("system-0", "system-1"));
+        assert!((a.forwarder_ms - 6.0).abs() < 1e-9 && (a.pick_ms - 12.0).abs() < 1e-9);
+        // Faster only on cached lookups, which a forwarder answers itself: nothing to say.
+        assert!(upstream_ahead(&local_isp_cf([1.0, 13.0, 13.0], 12.0, 15.0)).is_none());
+        // No forwarder.
+        let mut s = local_isp_cf([6.0; 3], 12.0, 15.0);
+        s.resolvers[0].forwarder = None;
+        assert!(upstream_ahead(&s).is_none());
     }
 
     #[test]

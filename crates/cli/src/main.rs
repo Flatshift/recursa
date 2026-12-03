@@ -493,19 +493,21 @@ async fn main() {
                 }
             };
             let (mut rx, _) = h.subscribe();
-            loop {
+            // A run that ended before we subscribed sends nothing more.
+            let mut live = h.state().status == "running";
+            while live {
                 match rx.recv().await {
                     Ok(ev) => {
                         let v: serde_json::Value = serde_json::from_str(&ev).unwrap_or_default();
                         match v["type"].as_str() {
                             Some("phase") if !json => eprintln!("· {}", v["phase"].as_str().unwrap_or("")),
-                            Some("done") => break,
+                            Some("done") => live = false,
                             _ => {}
                         }
                     }
                     // Missing a few progress events is fine; only the end matters.
-                    Err(RecvError::Lagged(_)) => continue,
-                    Err(RecvError::Closed) => break,
+                    Err(RecvError::Lagged(_)) => {}
+                    Err(RecvError::Closed) => live = false,
                 }
             }
             let s = h.state().clone();
@@ -685,7 +687,15 @@ fn print_table(s: &bench::RunState) {
     let f = |t: &bench::TargetInfo, k: &str| {
         t.stats.get(k).filter(|s| s.p50.is_finite()).map(|s| format!("{:.1} ms", s.p50)).unwrap_or_else(|| "—".into())
     };
-    for r in bench::ranked(s) {
+    let rows = bench::ranked(s);
+    let picks = || rows.iter().filter(|r| r.eligible() && !bench::is_baseline(s, r.target)).map(|r| r.target);
+    let fastest = picks().next();
+    // The system resolver as runner-up, too close to the fastest to tell apart (as the verdict's `kept`).
+    let tied_system = fastest
+        .and_then(|f| Some((f, picks().find(|t| t.provider != f.provider)?)))
+        .filter(|(f, u)| !bench::is_system(s, f) && bench::is_system(s, u) && bench::tied(s, f, u))
+        .map(|(_, u)| u.idx);
+    for r in &rows {
         let t = r.target;
         let name = format!("{} {}", t.provider, t.variant);
         if t.state != "ready" {
@@ -700,7 +710,19 @@ fn print_table(s: &bench::RunState) {
         let flag = if t.intercepted {
             "  ⚠ answered locally"
         } else if bench::is_baseline(s, t) {
-            "  · your own resolver: a baseline, never the pick"
+            if bench::is_system(s, t) {
+                "  · your own resolver: a baseline, never the pick"
+            } else {
+                "  · a forwarder on your network: a baseline, never the pick"
+            }
+        } else if bench::is_system(s, t) {
+            if fastest.is_some_and(|f| f.idx == t.idx) {
+                "  · your system resolver: already the fastest, nothing to change"
+            } else if tied_system == Some(t.idx) {
+                "  · your system resolver: tied with the fastest, nothing to gain by changing"
+            } else {
+                "  · your system resolver"
+            }
         } else {
             ""
         };
@@ -722,6 +744,17 @@ fn print_table(s: &bench::RunState) {
     if s.cdn.is_some() {
         println!(
             "cdn: ms per round trip to the CDN edges the resolver chose, vs the nearest any resolver found. It doesn't move the order."
+        );
+    }
+    if let (Some(a), Some(best)) = (bench::upstream_ahead(s), fastest) {
+        let name = |t: &bench::TargetInfo| format!("{} {}", t.provider, t.variant).trim().to_string();
+        println!(
+            "\nUncached and TLD lookups, which {} cannot answer from its cache, scored {:.1} ms through it and {:.1} ms straight from {}. The resolver it forwards to now answers them faster than any tested here, so pointing it at one of these would slow them down. {} is the fastest of the alternatives.",
+            name(a.forwarder),
+            a.forwarder_ms,
+            a.pick_ms,
+            name(a.pick),
+            name(best)
         );
     }
     for n in &s.notes {

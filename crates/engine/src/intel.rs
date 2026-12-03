@@ -268,7 +268,9 @@ impl Intel {
                 (v4.map(|t| t.0), v6.map(|t| t.0), country)
             }
         };
-        let mut out = json!({ "ipv4": v4.map(|i| i.to_string()), "ipv6": v6.map(|i| i.to_string()), "ipv6_reachable": v6.is_some() });
+        // With no address found at all the lookup failed, which says nothing about IPv6: unknown, not absent.
+        let v6_reachable = (v4.is_some() || v6.is_some()).then_some(v6.is_some());
+        let mut out = json!({ "ipv4": v4.map(|i| i.to_string()), "ipv6": v6.map(|i| i.to_string()), "ipv6_reachable": v6_reachable });
         if let Some(ip) = v4.or(v6) {
             out["network"] = self.ip_info(ip).await;
         }
@@ -421,9 +423,17 @@ fn statuspage(
     // Where the trouble is: a regional group says so ("Umbrella Asia"); a service-wide
     // component takes it from the open incidents' own words, else it is everywhere.
     let mut said = Places::default();
+    let mut everywhere = false;
     for i in relevant.iter().filter(|i| !is_closed(i["status"].as_str())) {
         let update = i["incident_updates"].as_array().and_then(|u| u.first()).and_then(|u| u["body"].as_str()).unwrap_or("");
-        said.merge(regions::detect(&format!("{}. {update}", i["name"].as_str().unwrap_or(""))));
+        let places = regions::detect(&format!("{}. {update}", i["name"].as_str().unwrap_or("")));
+        // Maintenance that hasn't started and names no place doesn't widen an incident that does.
+        everywhere |= places.is_empty() && i["status"].as_str() != Some("scheduled");
+        said.merge(places);
+    }
+    // One open incident that names no place keeps the trouble everywhere.
+    if everywhere {
+        said = Places::default();
     }
     let mut scopes: Vec<Value> = Vec::new();
     for c in matched.iter().filter(|c| c["status"].as_str().is_some_and(|s| s != "operational")) {
@@ -476,8 +486,14 @@ fn better_stack(feed: &str, name: &str, page: &str, v: Option<Value>) -> Value {
         .map(str::to_string);
     // Open reports carry the place in their title ("Service degradation in Asia") or update.
     let mut said = Places::default();
+    let mut everywhere = false;
     for r in included.iter().filter(|i| i["type"] == "status_report" && i["attributes"]["ends_at"].is_null()) {
-        said.merge(regions::detect(&format!("{}. {}", r["attributes"]["title"].as_str().unwrap_or(""), update.as_deref().unwrap_or(""))));
+        let places = regions::detect(&format!("{}. {}", r["attributes"]["title"].as_str().unwrap_or(""), update.as_deref().unwrap_or("")));
+        everywhere |= places.is_empty();
+        said.merge(places);
+    }
+    if everywhere {
+        said = Places::default();
     }
     let scopes = if matches!(state, "operational" | "unknown") { vec![] } else { vec![scope(state, &said)] };
     let incidents: Vec<Value> = included
@@ -676,6 +692,32 @@ mod tests {
         assert_eq!((us["state"].as_str(), us["locality"].as_str()), (Some("operational"), Some("elsewhere")));
         let sg = settled(feed, Some("SG"));
         assert_eq!(sg["state"], "degraded_performance");
+    }
+
+    #[test]
+    fn an_open_incident_with_no_place_widens_the_scope_unless_it_is_only_scheduled() {
+        let summary = json!({ "components": [{ "id": "c", "name": "Recursive DNS", "status": "partial_outage" }] });
+        let scopes = |other: &str| {
+            let incidents = json!({ "incidents": [
+                { "name": "Degraded resolution in Singapore", "status": "investigating", "components": [], "incident_updates": [] },
+                { "name": "Resolver maintenance", "status": other, "components": [], "incident_updates": [] },
+            ]});
+            let feed = statuspage(
+                "cloudflare",
+                "Cloudflare",
+                "https://www.cloudflarestatus.com",
+                Some(summary.clone()),
+                Some(incidents),
+                |c, _| c == "Recursive DNS",
+                |n| n.contains("Resolver") || n.contains("resolution"),
+            );
+            feed["scopes"][0].clone()
+        };
+        let empty = |v: &Value, key: &str| v[key].as_array().is_none_or(|a| a.is_empty());
+        let everywhere = scopes("in_progress");
+        assert!(empty(&everywhere, "regions") && empty(&everywhere, "countries"), "{everywhere}");
+        let regional = scopes("scheduled");
+        assert!(!empty(&regional, "regions") || !empty(&regional, "countries"), "{regional}");
     }
 
     #[test]

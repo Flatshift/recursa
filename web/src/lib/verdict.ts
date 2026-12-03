@@ -97,13 +97,14 @@ export interface Dist {
   limited: boolean;
 }
 
-/** A local forwarder among the resolvers this computer uses (dnsmasq, Pi-hole, the gateway's DNS proxy; mirrors
- *  `is_baseline` in bench.rs): ranked as a reference line, never named the best pick, since it isn't an alternative to
- *  choose and its cache answers from your own network. An ISP's resolver is no such thing and competes. Runs made
- *  before detection existed have no `forwarder`; the same address, as the app knows it now, stands in. */
+/** A local forwarder among the resolvers this computer uses or that you added (dnsmasq, Pi-hole, the gateway's DNS
+ *  proxy; mirrors `is_baseline` in bench.rs): ranked as a reference line, never named the best pick, since it isn't an
+ *  alternative to choose and its cache answers from your own network. An ISP's resolver is no such thing and competes.
+ *  System-resolver runs made before detection have no `forwarder`; the same address, as the app knows it now, stands in. */
 function forwarderOf(resolver: Resolver | undefined, ip: string, current: Resolver[] = []): string | null {
-  if (!resolver || resolver.group !== 'system') return null;
-  return resolver.forwarder || current.find((c) => c.group === 'system' && c.forwarder && (c.ipv4[0] ?? c.ipv6[0] ?? c.name) === ip)?.forwarder || null;
+  if (!resolver || (resolver.group !== 'system' && resolver.group !== 'custom')) return null;
+  if (resolver.forwarder || resolver.group !== 'system') return resolver.forwarder || null;
+  return current.find((c) => c.forwarder && (c.ipv4[0] ?? c.ipv6[0] ?? c.name) === ip)?.forwarder || null;
 }
 
 export interface Row {
@@ -548,6 +549,22 @@ function bestPerResolver(rows: Row[]): Map<string, Row> {
   return m;
 }
 
+/** A forwarder can't answer the uncached and TLD tests from its cache, so its times on them are its upstream's plus the
+ *  hop to it. When it still beats every pick there, by more than this run's variation, the resolver it forwards to now
+ *  answers them faster than any tested (mirrors `upstream_ahead` in bench.rs). */
+function upstreamAhead(run: RunState, rows: Row[], per: Map<string, Row>): { fwd: Row; at: number; pick: Row; pickAt: number } | null {
+  const fresh: Scorer = (dist, tests) => compositeOf(dist, tests, PART_WEIGHTS.fresh);
+  const lowest = (list: Row[]) =>
+    list
+      .map((r) => ({ r, s: fresh(r.dist, run.config.tests, r) }))
+      .filter((x): x is { r: Row; s: number } => x.s != null)
+      .sort((a, b) => a.s - b.s || (a.r.composite ?? Infinity) - (b.r.composite ?? Infinity))[0];
+  const fwd = lowest(rows.filter((r) => r.eligible && r.baseline));
+  const pick = lowest([...per.values()]);
+  if (!fwd || !pick || pick.s - fwd.s < 0.05 || tiedWith(run, fwd.r, pick.r, fresh)) return null;
+  return { fwd: fwd.r, at: fwd.s, pick: pick.r, pickAt: pick.s };
+}
+
 export function verdict(run: RunState, rows: Row[], hitShare = HIT_SHARE.home): Verdict {
   // Your own local resolver is a reference line, not a candidate.
   const eligible = rank(rows.filter((r) => r.eligible && !r.baseline));
@@ -573,8 +590,14 @@ export function verdict(run: RunState, rows: Row[], hitShare = HIT_SHARE.home): 
   }
   const nameOfRow = (r: Row) => label(r.target.provider, r.target.variant);
   const name = nameOfRow(best);
+  const per = bestPerResolver(rows);
+  const upstream = upstreamAhead(run, rows, per);
   const ahead = rank(rows).find((r) => r.eligible && r.baseline && (r.composite ?? Infinity) < (best.composite ?? Infinity));
-  if (ahead) {
+  if (upstream) {
+    caveats.push(
+      `Uncached and TLD lookups, which ${nameOfRow(upstream.fwd)} (${upstream.fwd.forwarder}) cannot answer from its cache, scored ${ms(upstream.at)} through it and ${ms(upstream.pickAt)} straight from ${nameOfRow(upstream.pick)}. The resolver it forwards to now answers them faster than any tested here, so pointing it at one of these would slow them down. The picks are the alternatives, should you change it anyway.`,
+    );
+  } else if (ahead) {
     caveats.push(
       `${nameOfRow(ahead)} scores faster than ${name}, but it is a forwarder on your network (${ahead.forwarder}), so it is a reference line and not a pick: it answers repeats from a cache on your network and forwards the rest to whatever you choose.`,
     );
@@ -596,7 +619,6 @@ export function verdict(run: RunState, rows: Row[], hitShare = HIT_SHARE.home): 
   };
   const { gap, tie, text: fastest, short: fastestShort } = lead(best, best.composite, runnerUp, runnerUp?.composite);
 
-  const per = bestPerResolver(rows);
   const picks: Pick[] = [];
   const speedOf = (id: string) => per.get(id)?.composite ?? Infinity;
   const candidates = [...per.keys()];
@@ -849,9 +871,26 @@ export function verdict(run: RunState, rows: Row[], hitShare = HIT_SHARE.home): 
     });
   }
 
-  const sentence = tie
-    ? `${name}${via(best)} and ${next}${via(runnerUp!)} are tied for fastest from this network.`
-    : `${name}${via(best)} answers fastest from this network.`;
+  // A pick this computer already uses says so: there is nothing to change. Protection and privacy said it above.
+  for (const p of picks) {
+    if (!own.has(p.resolverId) || p.evidence.startsWith('already your')) continue;
+    p.note = ['already yours', p.note].filter(Boolean).join(', ');
+    p.evidence = `already your resolver, no change needed; ${p.evidence}`;
+  }
+
+  // The resolver this computer already uses can be the answer, and then the verdict is to keep it. A forwarder's
+  // upstream can be too: the picks stay the alternatives, and the verdict says none of them is faster.
+  const inUse = (r: Row | null) => r?.resolver?.group === 'system';
+  const kept = inUse(best) ? best : tie && inUse(runnerUp) ? runnerUp! : null;
+  let sentence: string;
+  if (upstream) {
+    const alt = tie ? `${name}${via(best)} and ${next}${via(runnerUp!)} are tied for fastest of the alternatives.` : `${name}${via(best)} is the fastest alternative.`;
+    sentence = `${nameOfRow(upstream.fwd)}’s upstream answers fresh lookups faster than any resolver tested. ${alt}`;
+  } else if (tie) {
+    sentence = `${name}${via(best)} and ${next}${via(runnerUp!)} are tied for fastest from this network.`;
+  } else {
+    sentence = `${name}${via(best)} answers fastest from this network${kept ? ', and you already use it: nothing to change' : ''}.`;
+  }
   const parts: string[] = [];
   const u = best.dist.uncached.p50;
   const c = best.dist.cached.p50;
@@ -861,6 +900,7 @@ export function verdict(run: RunState, rows: Row[], hitShare = HIT_SHARE.home): 
   parts.push(best.success === 1 ? 'every query answered' : `${pct(best.success)} answered`);
   let detail = parts.join(', ') + '.';
   if (runnerUp && gap != null && !tie) detail += ` ${next} is next, ${ms(gap)} slower.`;
+  if (kept && tie && !upstream) detail += ` ${nameOfRow(kept)} is the resolver you already use, so there is nothing to gain by changing.`;
   // The quickest answer can send you to slower edges, and every new connection pays for that.
   // Under a millisecond a round trip, the difference isn't worth a sentence.
   const near = per.get(picks.find((p) => p.goal === GOAL.cdn)?.resolverId ?? '');

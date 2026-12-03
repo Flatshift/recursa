@@ -277,17 +277,28 @@
         and names your local devices. It does not resolve names itself, so the resolvers that you choose do the work behind it.
       </p>
       <p>
-        <b>How Recursa finds it.</b> Recursa asks each local resolver for <code>version.bind</code> (a standard CHAOS query).
+        <b>How Recursa finds it.</b> Recursa asks each local resolver, the ones {here} uses and the ones you added, for
+        <code>version.bind</code> (a standard CHAOS query).
         dnsmasq replies with its name and version. Pi-hole, which uses dnsmasq, replies with <code>dnsmasq-pi-hole-…</code>. Some
-        configurations do not reply. A resolver that is {here}'s default gateway is always a router DNS proxy. Recursa
+        configurations do not reply. A resolver that is {here}'s default gateway is a router DNS proxy, unless one lookup
+        through it is seen to leave from your network's own public address, which shows that it resolves names itself. Recursa
         treats nothing else as a forwarder. Your ISP's resolvers, a public resolver, or a real resolver on your network (Unbound,
-        for example) are alternatives, and compete like all others, at any address.
+        for example) are alternatives, and compete like all others, at any address. When the resolver that you already use
+        scores best, Recursa names it and says that there is nothing to change.
       </p>
       <p>
         <b>Why it is a baseline, not a pick.</b> You cannot change to it: what you choose is the resolver behind it. Its cached
         answers come from your own network in a few milliseconds, and tell nothing about that resolver. With the high cached
         weight, it would always rank first. So it stays in the ranking as a reference line, marked <i>baseline</i>, and Recursa
         never names it the best resolver. It answers a different question: does <i>it</i> make your DNS slow?
+      </p>
+      <p>
+        <b>What it tells about the resolver behind it.</b> A forwarder cannot answer the uncached and TLD tests from its cache,
+        so its times on them are those of the resolver behind it, plus the hop to the forwarder. Recursa compares that half of
+        the score with the best pick's. If the forwarder is ahead by more than the run's variation, the resolver behind it
+        answers fresh lookups faster than any resolver tested, and the verdict says so. The picks are still named: they are
+        the alternatives, and the ones to compare when you choose what the forwarder sends its queries to. The cached answers
+        of the resolver behind it cannot be measured through the forwarder.
       </p>
       <p>
         <b>Small devices.</b> Modems and cheap routers often run dnsmasq on a slow CPU with little memory. DNS shares that CPU with
@@ -314,7 +325,9 @@
         rules, or AP features such as UniFi DNS Assistance). Recursa uses two independent signals. First, it times TCP handshakes
         to the address of each resolver. This gives the real network round trip, and no real answer can be faster. Second, it
         reads the IP TTL of each answer. A public resolver is many router hops away. An answer that crossed zero or one hop came
-        from your local network, whatever its source address is.
+        from your local network, whatever its source address is. The system resolver is the one exception: an ISP's own
+        resolver can be that near. When the port-53 check finds that DNS reaches resolvers directly, Recursa does not flag the
+        system resolver on its hop count.
       </p>
       <p>
         Recursa measures flagged targets but does not rank them. Probes and CDN lookups for them use DoT or DoH, which a device

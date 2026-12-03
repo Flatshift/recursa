@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { bandPath, blendSeries, fitSpans, lastFilled, linePath, lossClass, lossHeight, overlayValues, slotAt, slotGrid, spreadLabels, timeTicks, type OverTimeCell, type OverTimeSeries } from './overtime';
+import { bandPath, blendSeries, fitFirst, fitSpans, lastFilled, linePath, lossClass, lossHeight, overlayValues, slotAt, slotGrid, spreadLabels, timeTicks, type OverTimeCell, type OverTimeSeries } from './overtime';
 
 const cell = (t0: number, w = 15_000, over: Partial<OverTimeCell> = {}): OverTimeCell => ({ t0, t1: t0 + w, p5: 4, p25: 5, p50: 6, p75: 8, p95: 12, sent: 50, lost: 0, ...over });
 const series = (cells: (OverTimeCell | null)[]): OverTimeSeries => ({ id: 'a', name: 'Example', cells });
@@ -103,6 +103,12 @@ describe('spreadLabels', () => {
     const out = spreadLabels([98, 99, 100], 16, 0, 100);
     expect(Math.max(...out)).toBe(100);
     expect(Math.min(...out)).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('fitFirst', () => {
+  it('falls back to a later span when the first is taken', () => {
+    expect(fitFirst([[[0, 50]], [[40, 90], [100, 150]], [[95, 120]]], 6)).toEqual([0, 1, -1]);
   });
 });
 

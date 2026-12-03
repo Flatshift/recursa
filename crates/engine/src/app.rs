@@ -36,8 +36,8 @@ pub struct AppState {
     pub runs: Mutex<HashMap<String, Arc<RunHandle>>>,
     pub active_run: Mutex<Option<String>>,
     pub system: Arc<RwLock<Vec<IpAddr>>>,
-    /// What each local system resolver turned out to be: a forwarder (dnsmasq, Pi-hole, the gateway's
-    /// DNS proxy) with its description, or none. Filled in by `detect_forwarders`.
+    /// What each local resolver (the system's, or one added by hand) turned out to be: a forwarder (dnsmasq,
+    /// Pi-hole, the gateway's DNS proxy) with its description, or none. Filled in by `detect_forwarders`.
     pub forwarders: RwLock<HashMap<IpAddr, Option<String>>>,
     /// Where each monitored resolver's lookups reach authoritative servers from, by resolver id. Memory only; kept by the
     /// monitoring loop.
@@ -287,14 +287,13 @@ impl AppState {
         self.forwarders.write().unwrap().clear();
         let forwarders = {
             let app = self.clone();
-            async move { detect_forwarders(&app).await }
+            // The vantage first: the forwarders' gateway test compares against its public address.
+            async move {
+                detect_vantage(app.clone()).await;
+                detect_forwarders(&app).await
+            }
         };
-        for task in [
-            tokio::spawn(detect_vantage(self.clone())),
-            tokio::spawn(detect_interception(self.clone())),
-            tokio::spawn(detect_leak(self.clone())),
-            tokio::spawn(forwarders),
-        ] {
+        for task in [tokio::spawn(detect_interception(self.clone())), tokio::spawn(detect_leak(self.clone())), tokio::spawn(forwarders)] {
             detection.push(task.abort_handle());
             self.track(task);
         }
@@ -335,13 +334,14 @@ impl AppState {
 
     pub fn resolvers(&self) -> Vec<Resolver> {
         let mut all = catalog::system_entries(&self.system.read().unwrap());
+        let mut custom: Vec<Resolver> = self.store.custom_list().into_iter().filter_map(|v| serde_json::from_value(v).ok()).collect();
         {
+            // A forwarder is one whether this computer uses it or it was added by hand.
             let known = self.forwarders.read().unwrap();
-            for r in all.iter_mut() {
+            for r in all.iter_mut().chain(custom.iter_mut()) {
                 r.forwarder = r.name.parse::<IpAddr>().ok().and_then(|ip| known.get(&ip).cloned().flatten());
             }
         }
-        let mut custom: Vec<Resolver> = self.store.custom_list().into_iter().filter_map(|v| serde_json::from_value(v).ok()).collect();
         // A custom entry for the system resolver's own address (a named Pi-hole, say) names
         // that row instead of adding a second one: same server, measured once.
         custom.retain(|c| {
@@ -572,6 +572,12 @@ impl AppState {
         if cfg.mode == bench::Mode::Extended {
             crate::extended::check(&cfg, &resolvers).map_err(|e| ApiError::new(400, e))?;
         }
+        // A saved or stored IPv6 choice doesn't apply on a network found to have none: no public IPv6 address was
+        // seen, and there is no route to one either (the lookup alone can fail on a network that has IPv6).
+        let no_v6 = cfg.family != bench::Family::V4 && self.vantage.read().unwrap()["ipv6_reachable"] == false && !v6_route();
+        if no_v6 {
+            cfg.family = bench::Family::V4;
+        }
         // The run's thread sets `measuring` itself, only while it times.
         let (claim, measure) = self.claim_run().await?;
         let app = self.clone();
@@ -600,6 +606,9 @@ impl AppState {
             }),
         };
         let h = bench::spawn(cfg, deps);
+        if no_v6 {
+            h.note("info", "This network has no IPv6, so the run used IPv4.".into(), None);
+        }
         // The run's thread clears the flag when it ends.
         claim.hand_off();
         *self.active_run.lock().unwrap() = Some(h.id.clone());
@@ -1401,19 +1410,34 @@ pub async fn detect_vantage(app: Arc<AppState>) {
     *app.vantage.write().unwrap() = v;
 }
 
-/// Identify the local system resolvers that aren't known yet: dnsmasq and Pi-hole by what they say they
-/// are, the default gateway as a router's DNS proxy. A second at most per resolver, once per address.
+/// Whether this computer has a route to the IPv6 internet: a UDP socket pointed there, which sends nothing.
+fn v6_route() -> bool {
+    std::net::UdpSocket::bind("[::]:0").and_then(|s| s.connect("[2001:4860:4860::8888]:53")).is_ok()
+}
+
+/// Identify the local resolvers that aren't known yet, the system's and those added by hand: dnsmasq and Pi-hole by what
+/// they say they are, the default gateway as a router's DNS proxy. A second at most per resolver, once per address.
 async fn detect_forwarders(app: &AppState) {
+    let added = app.store.custom_list().into_iter().filter_map(|v| v["name"].as_str()?.parse::<IpAddr>().ok());
     let todo: Vec<IpAddr> = {
         let known = app.forwarders.read().unwrap();
-        app.system.read().unwrap().iter().filter(|ip| catalog::is_private(ip) && !known.contains_key(ip)).copied().collect()
+        let system = app.system.read().unwrap();
+        let local: std::collections::BTreeSet<IpAddr> =
+            system.iter().copied().chain(added).filter(|ip| catalog::is_private(ip) && !known.contains_key(ip)).collect();
+        local.into_iter().collect()
     };
     if todo.is_empty() {
         return;
     }
+    // The gateway's egress test needs this network's public address: look it up here if nothing has yet.
+    if app.vantage.read().unwrap().is_null() {
+        let v = app.intel.vantage().await;
+        *app.vantage.write().unwrap() = v;
+    }
+    let public = app.vantage.read().unwrap()["ipv4"].as_str().and_then(|s| s.parse::<IpAddr>().ok());
     let found = tokio::task::spawn_blocking(move || {
         let gateway = crate::sysdns::default_gateway();
-        todo.into_iter().map(|ip| (ip, crate::forwarder::identify(ip, gateway))).collect::<Vec<_>>()
+        todo.into_iter().map(|ip| (ip, crate::forwarder::identify(ip, gateway, public))).collect::<Vec<_>>()
     })
     .await
     .unwrap_or_default();
@@ -1472,6 +1496,13 @@ pub(crate) mod tests {
         let all = a.resolvers();
         assert_eq!(all[0].forwarder.as_deref(), Some("Pi-hole (dnsmasq-pi-hole-v2.93)"));
         assert_eq!(all[1].forwarder, None, "an ISP resolver stays a candidate");
+        // The same holds for one added by hand: a router's address that this computer isn't set to use.
+        let router: IpAddr = "192.0.2.1".parse().unwrap();
+        let r = Resolver::custom(router, Some("Gateway".into()), None, None);
+        a.store.custom_put(&r.id, &serde_json::to_value(&r).unwrap());
+        a.forwarders.write().unwrap().insert(router, Some("your default gateway (a router's DNS proxy)".into()));
+        let all = a.resolvers();
+        assert!(all.iter().find(|x| x.id == r.id).unwrap().forwarder.is_some());
     }
 
     #[tokio::test]

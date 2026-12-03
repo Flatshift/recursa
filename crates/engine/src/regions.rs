@@ -556,10 +556,29 @@ impl Places {
     }
 }
 
+/// The text without the word that names a time zone ("Pacific Time", "India Standard Time", "Central European Summer
+/// Time"): a zone is not a place. Only a plain word directly before counts, so "in Asia Pacific. Time to…" is kept.
+fn without_zones(text: &str) -> String {
+    let mut words: Vec<&str> = text.split_whitespace().collect();
+    let mut i = 0;
+    while i < words.len() {
+        if words[i].trim_end_matches(|c: char| !c.is_alphanumeric()).eq_ignore_ascii_case("time") {
+            let kind = i > 0 && ["standard", "daylight", "summer"].iter().any(|k| words[i - 1].eq_ignore_ascii_case(k));
+            let at = i - kind as usize;
+            if at > 0 && words[at - 1].chars().all(char::is_alphabetic) {
+                words.drain(at - 1..i);
+                i = at - 1;
+            }
+        }
+        i += 1;
+    }
+    words.join(" ")
+}
+
 /// Places named in a piece of text. Empty when it names none, or says the report is for
 /// everywhere (then nothing narrows it).
 pub fn detect(text: &str) -> Places {
-    let text = capitals(&text.replace("U.S.", "United States").replace("U.K.", "United Kingdom"));
+    let text = capitals(&without_zones(text).replace("U.S.", "United States").replace("U.K.", "United Kingdom"));
     let mut hay = norm(&text);
     if EVERYWHERE.iter().any(|e| hay.contains(&norm(e))) {
         return Places::default();
@@ -687,6 +706,11 @@ mod tests {
         assert!(!detect("Resolvers in Frankfurt, Germany are slow").covers(&us()));
         // New Mexico is not Mexico, and a US state is the United States.
         assert_eq!(detect("Maintenance in New Mexico").countries, vec!["US"]);
+        assert!(detect("Maintenance begins at 02:00 Pacific Time").is_empty());
+        assert!(detect("Maintenance begins at 02:00 India Standard Time.").is_empty());
+        assert!(detect("Starts 03:00 Central European Summer Time (CEST)").is_empty());
+        assert_eq!(detect("Slow in Singapore since 09:00 Japan time").countries, vec!["SG"]);
+        assert!(detect("Degraded service in Asia Pacific. Time to fix unknown").covers(&Client::from_code("AU").unwrap()));
         assert!(detect("Maintenance in Ashburn, Virginia").covers(&us()));
         assert!(detect("Impact across EMEA").covers(&Client::from_code("EG").unwrap()));
         assert!(!detect("Impact across EMEA").covers(&us()));

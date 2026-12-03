@@ -32,6 +32,8 @@ export interface OverTimeGap {
   t1: number;
   kind: string;
   label: string;
+  /** The name shown above the chart when it differs from `label`; empty for none (a neighbour names the run). */
+  name?: string;
   /** Part of the plan, not a fault: dotted instead of hatched, and named inside the plot. */
   soft?: boolean;
 }
@@ -191,6 +193,16 @@ export function fitSpans(spans: [number, number][], pad = 6): boolean[] {
     if (kept.some(([c, d]) => a < d + pad && b + pad > c)) return false;
     kept.push([a, b]);
     return true;
+  });
+}
+
+/** For each label, the first of its candidate spans that touches none already kept, or -1; labels are tried in the order given. */
+export function fitFirst(options: [number, number][][], pad = 6): number[] {
+  const kept: [number, number][] = [];
+  return options.map((spans) => {
+    const k = spans.findIndex(([a, b]) => !kept.some(([c, d]) => a < d + pad && b + pad > c));
+    if (k >= 0) kept.push(spans[k]);
+    return k;
   });
 }
 

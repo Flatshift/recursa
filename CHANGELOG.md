@@ -2,6 +2,19 @@
 
 Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- When the resolver you already use is the fastest, the verdict, the picks and the CLI table say so and that nothing needs changing. An ISP resolver one hop away is no longer left out as answered locally when port 53 is direct.
+- When a forwarder's fresh lookups beat every pick, the verdict says its upstream is already faster than any resolver tested; the picks remain the alternatives.
+- A forwarder added by hand (your router's address, say) is a baseline like the system one, never the pick.
+- A default gateway that resolves names itself is a candidate, not a forwarder: one lookup through it shows where its queries leave from.
+- Reliability: hours the computer mostly slept through are marked as asleep even when a brief wake checked one resolver. A brief gap is a small marker at the top of the chart.
+- A run asked for over IPv6 on a network without it uses IPv4 and says so.
+- Fixed: filter tests counted a SERVFAIL answer as "not filtered".
+- Fixed: a provider-wide incident could be shown as regional.
+- Fixed: a time server could be skipped for a week after a harmless kiss code.
+- Fixed: `recursa run` could hang when the run ended at once.
+
 ## 0.6.3 (2026-11-29)
 
 - The DNS leak test runs in the background when Recursa starts. The status bar shows the result, each run records it, and Measurement conditions lists the addresses it saw.

@@ -488,9 +488,11 @@ fn read_nts(stream: &mut impl Read) -> Result<NtsKe, (&'static str, String)> {
     if proto != Some(0) {
         return Err(("ke_handshake_failed", "the server didn't agree to NTPv4".into()));
     }
-    out.ok = out.aead.is_some() && out.cookies > 0;
+    out.ok = out.aead == Some(AEAD_SIV_256) && out.cookies > 0;
     if !out.ok {
-        let (kind, why) = if out.cookies == 0 && out.aead.is_some() {
+        let (kind, why) = if out.aead.is_some_and(|a| a != AEAD_SIV_256) {
+            ("ke_handshake_failed", "the server chose an algorithm we didn't offer")
+        } else if out.cookies == 0 && out.aead.is_some() {
             ("missing_cookies", "the handshake finished but the server sent no cookies")
         } else {
             ("ke_handshake_failed", "the handshake finished without an algorithm or cookies")
@@ -871,11 +873,20 @@ impl ServerResult {
         self.stratum = live.iter().filter_map(|a| a.stratum).min();
         self.refid = live.first().and_then(|a| a.refid.clone());
         if live.is_empty() {
-            self.error = self.error.take().or_else(|| self.addrs.iter().find_map(|a| a.error.clone())).or(Some("no answer".into()));
             let kind = self.error_kind.take().or_else(|| {
                 let kinds = self.addrs.iter().filter_map(|a| a.error_kind.as_deref());
-                kinds.clone().find(|k| *k == "kiss").or_else(|| kinds.clone().find(|k| *k != "timeout")).map(String::from)
+                // An address we couldn't reach at all (no IPv6 here) says less than one that was asked and stayed silent.
+                let pick = |f: &dyn Fn(&str) -> bool| kinds.clone().find(|k| f(k));
+                pick(&|k| k == "kiss")
+                    .or_else(|| pick(&|k| k != "timeout" && k != "network"))
+                    .or_else(|| pick(&|k| k == "timeout"))
+                    .or_else(|| pick(&|_| true))
+                    .map(String::from)
             });
+            // The words come from the address the kind came from.
+            let failed = || self.addrs.iter().filter(|a| a.error.is_some());
+            let said = failed().find(|a| a.error_kind == kind).or_else(|| failed().next()).and_then(|a| a.error.clone());
+            self.error = self.error.take().or(said).or(Some("no answer".into()));
             self.error_kind = Some(kind.unwrap_or_else(|| "timeout".into()));
         }
     }
@@ -929,7 +940,12 @@ fn measure_addr(addr: SocketAddr, plan: &Plan, cancel: &AtomicBool) -> AddrStats
     let sock = match connect(addr) {
         Ok(s) => s,
         Err(e) => {
-            return AddrStats { ip: addr.ip().to_string(), error: Some(crate::forwarder::clean(&e.to_string())), ..Default::default() };
+            return AddrStats {
+                ip: addr.ip().to_string(),
+                error: Some(crate::forwarder::clean(&e.to_string())),
+                error_kind: Some("network".into()),
+                ..Default::default()
+            };
         }
     };
     let mut results = Vec::new();
@@ -1344,7 +1360,11 @@ pub(crate) fn stamp(ledger: &mut Ledger, entries: &[Entry], now: i64) {
 pub(crate) fn remember_kisses(ledger: &mut Ledger, results: &[ServerResult], now: i64) {
     for r in results {
         let Some(k) = &r.kiss else { continue };
-        let back = if k == "RATE" { KISS_RATE_BACKOFF } else { KISS_DENY_BACKOFF };
+        let back = match k.as_str() {
+            "RATE" => KISS_RATE_BACKOFF,
+            "DENY" | "RSTR" => KISS_DENY_BACKOFF,
+            _ => continue,
+        };
         let a = ledger.entry(r.host.clone()).or_default();
         a.kiss = Some(k.clone());
         a.until = Some(now + back.as_millis() as i64);
@@ -1805,6 +1825,29 @@ mod tests {
     }
 
     #[test]
+    fn a_server_that_nobody_answered_takes_its_failure_from_the_address_that_was_asked() {
+        let addr = |ip: &str, kind: &str, text: &str| AddrStats {
+            ip: ip.into(),
+            error: Some(text.into()),
+            error_kind: Some(kind.into()),
+            ..Default::default()
+        };
+        let roll = |addrs: Vec<AddrStats>| {
+            let mut r = ServerResult { addrs, ..Default::default() };
+            r.roll_up();
+            (r.error_kind, r.error)
+        };
+        let (net, silent) = (addr("2001:db8::1", "network", "no route"), addr("192.0.2.1", "timeout", "no reply"));
+        // An address we couldn't reach says less than one that was asked and stayed silent, in either order.
+        assert_eq!(roll(vec![net.clone(), silent.clone()]), (Some("timeout".into()), Some("no reply".into())));
+        assert_eq!(roll(vec![silent.clone(), net.clone()]), (Some("timeout".into()), Some("no reply".into())));
+        assert_eq!(roll(vec![net.clone()]), (Some("network".into()), Some("no route".into())));
+        // A kiss still wins.
+        let kiss = addr("192.0.2.2", "kiss", "told to back off");
+        assert_eq!(roll(vec![net, silent, kiss]), (Some("kiss".into()), Some("told to back off".into())));
+    }
+
+    #[test]
     fn a_clock_outside_the_majoritys_intervals_is_a_falseticker() {
         // Three that overlap around 2 ms, one 300 ms out whose interval nowhere near reaches them.
         let keep = select(&[(2.0, 5.0), (2.4, 9.0), (1.8, 12.0), (300.0, 5.0)]).unwrap();
@@ -2026,6 +2069,13 @@ mod tests {
         c.extend(record(4, false, &15u16.to_be_bytes()));
         c.extend(record(0, true, &[]));
         assert!(!read_nts(&mut &c[..]).unwrap().ok);
+        // An algorithm other than the one offered, even with a cookie, is no handshake.
+        let mut w = record(1, true, &0u16.to_be_bytes());
+        w.extend(record(4, false, &17u16.to_be_bytes()));
+        w.extend(record(5, false, &[7u8; 100]));
+        w.extend(record(0, true, &[]));
+        let w = read_nts(&mut &w[..]).unwrap();
+        assert_eq!((w.ok, w.error_kind.as_deref()), (false, Some("ke_handshake_failed")));
         // An unknown record is skipped unless it is critical.
         let mut u = record(1, true, &0u16.to_be_bytes());
         u.extend(record(99, false, &[1, 2]));
@@ -2097,6 +2147,10 @@ mod tests {
         let denied = ServerResult { host: "a.example".into(), kiss: Some("DENY".into()), ..Default::default() };
         remember_kisses(&mut l, &[denied], now);
         assert_eq!(l["a.example"].until, Some(now + 7 * 86_400_000));
+        // A code that doesn't ask us to stop (a server still starting up) changes nothing.
+        let starting = ServerResult { host: "k.example".into(), kiss: Some("INIT".into()), ..Default::default() };
+        remember_kisses(&mut l, &[starting], now);
+        assert!(!l.contains_key("k.example"));
         // A name that was stopped and is asked again after the wait comes off the list.
         stamp(&mut l, &es, now + 8 * 86_400_000);
         assert_eq!(l["a.example"].until, None);

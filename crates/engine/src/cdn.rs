@@ -492,14 +492,13 @@ fn reference(ex: &mut dyn Exchanger, name: &str, timeout: Duration, tcp: bool) -
                 _ => break,
             }
         }
+        // Addresses from an earlier ask stand when a repeat fails, but not when one comes back without authority.
+        let unauthoritative = matches!(&reply, Ok(m) if m.rcode == dns::RCODE_NOERROR && !m.aa());
+        if !ips.is_empty() && !unauthoritative {
+            return Ok(Reference { name: name.to_string(), server: format!("{host} ({addr})"), ips, ..Default::default() });
+        }
         match reply {
-            Ok(m) if m.rcode == dns::RCODE_NOERROR && m.aa() => {
-                if ips.is_empty() {
-                    last = format!("{host} returned no address");
-                    continue;
-                }
-                return Ok(Reference { name: name.to_string(), server: format!("{host} ({addr})"), ips, ..Default::default() });
-            }
+            Ok(m) if m.rcode == dns::RCODE_NOERROR && m.aa() => last = format!("{host} returned no address"),
             Ok(m) if m.rcode == dns::RCODE_NOERROR => last = format!("{host} answered without authority (port 53 may be intercepted)"),
             Ok(m) => last = format!("{host}: {}", dns::rcode_name(m.rcode)),
             Err(e) => last = format!("{host}: {e}"),

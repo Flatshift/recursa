@@ -3,6 +3,8 @@
   // round trip on a shared log axis to the right. Ink throughout; only the resolver's answer wears the brand colour.
   import type { Trace, TraceHop } from '../lib/types';
   import { app } from '../lib/store.svelte';
+  import { isMac } from '../lib/keys';
+  import { mobile } from '../lib/api';
   import { holder, ms } from '../lib/format';
   import { logScale, logTicks, tickLabel } from '../lib/scale';
   import { reduceMotion, sinFrac } from '../lib/motion';
@@ -208,7 +210,7 @@
       {#each rows as r, j (j)}
         {#if r.kind === 'mac'}
           <circle class="ring" cx={SPINE_X} cy={cy(r)} r="3.5" />
-          <text class="label" x={TEXT_X} y={cy(r) + 3.5}>this Mac</text>
+          <text class="label" x={TEXT_X} y={cy(r) + 3.5}>this {mobile ? 'iPhone' : isMac ? 'Mac' : 'computer'}</text>
         {:else if r.kind === 'end'}
           <circle class="ring gap" cx={SPINE_X} cy={cy(r)} r="3.5" />
           <text class="label" x={TEXT_X} y={cy(r) + 3.5}>{trace ? `no reply after hop ${r.after}` : 'tracing…'}</text>

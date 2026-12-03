@@ -583,6 +583,8 @@ pub fn test_category(ex: &mut dyn Exchanger, domains: &[String], source: &str, t
                 timeouts = 0;
                 match block_signal(&m) {
                     Some(how) => FilterSample { domain: d.clone(), blocked: Some(true), how },
+                    // SERVFAIL and the like say the lookup failed, not what the resolver's policy is.
+                    None if m.rcode != dns::RCODE_NOERROR => FilterSample { domain: d.clone(), blocked: None, how: summary(&m) },
                     None => FilterSample { domain: d.clone(), blocked: Some(false), how: summary(&m) },
                 }
             }
@@ -781,6 +783,39 @@ mod tests {
         assert_eq!(stripped(&a(dns::RCODE_NXDOMAIN, None), private), Some(true));
         assert_eq!(stripped(&a(dns::RCODE_REFUSED, None), private), Some(true));
         assert_eq!(stripped(&a(dns::RCODE_SERVFAIL, None), private), None);
+    }
+
+    /// Answers every query with `rcode` and, when given, one A record.
+    struct Fixed(u8, Option<[u8; 4]>);
+
+    impl Exchanger for Fixed {
+        fn exchange(&mut self, query: &[u8], _timeout: Duration) -> Result<crate::net::Reply, XErr> {
+            let mut end = 12;
+            while query[end] != 0 {
+                end += 1 + query[end] as usize;
+            }
+            end += 5;
+            let mut r = query[..end].to_vec();
+            r[2] = 0x81;
+            r[3] = 0x80 | self.0;
+            r[6..12].copy_from_slice(&[0, self.1.is_some() as u8, 0, 0, 0, 0]);
+            if let Some(ip) = self.1 {
+                r.extend_from_slice(&[0xC0, 0x0C, 0, 1, 0, 1, 0, 0, 1, 0x2C, 0, 4]);
+                r.extend_from_slice(&ip);
+            }
+            Ok(crate::net::Reply { bytes: r, rtt_ns: 0, user_rtt_ns: 0, kernel_stamp: false, ttl: None })
+        }
+    }
+
+    #[test]
+    fn a_failed_lookup_is_not_a_filter_verdict() {
+        let run = |mut ex: Fixed| test_category(&mut ex, &["t.example".to_string()], "test", Duration::from_millis(50));
+        let servfail = run(Fixed(dns::RCODE_SERVFAIL as u8, None));
+        assert_eq!((servfail.tested, servfail.blocked, servfail.samples[0].blocked), (0, 0, None));
+        let nx = run(Fixed(dns::RCODE_NXDOMAIN as u8, None));
+        assert_eq!((nx.tested, nx.blocked, nx.samples[0].blocked), (1, 1, Some(true)));
+        let ok = run(Fixed(dns::RCODE_NOERROR as u8, Some([203, 0, 113, 9])));
+        assert_eq!((ok.tested, ok.blocked, ok.samples[0].blocked), (1, 0, Some(false)));
     }
 
     #[test]

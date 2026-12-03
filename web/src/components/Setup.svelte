@@ -157,7 +157,7 @@
     if (extended) return { targets: app.extPick.length, queries: extSamples * app.extPick.length, ms: runEstimateMs(app.extPick.length, app.extPick.length, { ...draft, samples: extSamples, pace: extPace }) };
     let targets = 0;
     for (const r of chosen) {
-      const fam = draft.family === 'both' ? 2 : 1;
+      const fam = !noV6 && draft.family === 'both' ? 2 : 1;
       let t = draft.transports.filter((x) => (x === 'udp' || x === 'tcp' ? r.udp : x === 'dot' ? !!r.dot : !!r.doh)).length;
       if (!r.udp && t === 0) t = 1;
       targets += t * fam;
@@ -166,7 +166,8 @@
     return { targets, queries, ms: runEstimateMs(targets, chosen.length, draft) };
   });
 
-  const v6ok = $derived(app.env?.vantage?.ipv6_reachable ?? false);
+  // Found to have no IPv6, as against not looked up yet: a run started now uses IPv4 whatever was saved.
+  const noV6 = $derived(app.env?.vantage?.ipv6_reachable === false);
   const noNames = $derived(draft.tests.includes('cached') && !draft.cached_names?.length);
   // One run at a time: while one is measuring, Start becomes the way back to it.
   const liveId = $derived(app.liveId);
@@ -565,10 +566,10 @@
           </label>
           <label>
             <span class="lbl">Addresses</span>
-            <select bind:value={draft.family}>
+            <select value={noV6 ? 'v4' : draft.family} onchange={(e) => (draft.family = e.currentTarget.value as typeof draft.family)}>
               <option value="v4">IPv4</option>
-              <option value="v6" disabled={!v6ok}>IPv6{v6ok ? '' : ' (no IPv6 here)'}</option>
-              <option value="both" disabled={!v6ok}>Both{v6ok ? '' : ' (no IPv6 here)'}</option>
+              <option value="v6" disabled={noV6}>IPv6{noV6 ? ' (no IPv6 here)' : ''}</option>
+              <option value="both" disabled={noV6}>Both{noV6 ? ' (no IPv6 here)' : ''}</option>
             </select>
           </label>
         </fieldset>

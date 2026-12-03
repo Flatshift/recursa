@@ -7,7 +7,7 @@
   import { Tween } from 'svelte/motion';
   import type { OverTimeGap, OverTimeMark, OverTimeOutage, OverTimeSeries, OverTimeSlow } from '../lib/overtime';
   import { BUBBLES, FEED, POUR, REVEAL, ZOOM, feedDip, feedDots, feedPath, pourAt, ramp, reduceMotion, wander } from '../lib/motion';
-  import { SLOW_FAMILY, bandPath, blendSeries, fitSpans, lastFilled, linePath, lossClass, lossHeight, overlayValues, slotAt, slotGrid, spreadLabels, timeTicks } from '../lib/overtime';
+  import { SLOW_FAMILY, bandPath, blendSeries, fitFirst, fitSpans, lastFilled, linePath, lossClass, lossHeight, overlayValues, slotAt, slotGrid, spreadLabels, timeTicks } from '../lib/overtime';
   import { logDomain, logScale, logTicks, tickLabel } from '../lib/scale';
   import { ms } from '../lib/format';
   import { readLocal, writeLocal } from '../lib/store.svelte';
@@ -272,33 +272,45 @@
     }),
   );
 
-  // Gaps and slow stretches named above the first panel; a name that would run into another stays off (its tooltip
-  // still says it), and gaps are placed first.
+  // Gaps and slow stretches named above the first panel, before their start or else after it; a name that would run
+  // into another either way stays off (its tooltip still says it), and gaps are placed first.
   const boxes = $derived.by(() => {
     const wOf = (s: string) => s.length * 6.2;
-    const place = <T extends { t0: number; t1: number; label: string }>(list: T[]) =>
+    const place = <T extends { t0: number; t1: number; label: string; name?: string }>(list: T[]) =>
       list
-        .map((g) => ({ g, x0: tx(g.t0), x1: tx(g.t1) }))
+        .map((g) => ({ g, x0: tx(g.t0), x1: tx(g.t1), text: g.name ?? g.label }))
         .filter((b) => b.x1 > b.x0)
         .map((b) => {
-          const w = wOf(b.g.label);
-          const end = b.x0 - 6 - w >= PAD_L;
-          return { ...b, anchor: end ? 'end' : 'start', tx: end ? b.x0 - 6 : b.x0 + 4, span: (end ? [b.x0 - 6 - w, b.x0 - 6] : [b.x0 + 4, b.x0 + 4 + w]) as [number, number] };
+          const w = wOf(b.text);
+          if (!b.text) return { ...b, at: [] };
+          const before = { anchor: 'end', tx: b.x0 - 6, span: [b.x0 - 6 - w, b.x0 - 6] as [number, number] };
+          const after = { anchor: 'start', tx: b.x0 + 4, span: [b.x0 + 4, b.x0 + 4 + w] as [number, number] };
+          return { ...b, at: [before, after].filter((a) => a.span[0] >= PAD_L && a.span[1] <= PAD_L + pw) };
         });
     const placed = place(gaps);
     const slow = place(slows);
     // A soft gap is part of the plan: named inside the plot, a word to a line when it is narrow, and not in the lane above.
     const hard = placed.filter((p) => !p.g.soft);
-    const fit = fitSpans([[PAD_L, PAD_L + 112], ...hard.map((p) => p.span), ...slow.map((p) => p.span)]).slice(1);
+    // A brief gap (its whole run of touching boxes with one cause is under 28 px) gets a marker at the top of the
+    // plot, not a hatch and a name: the readout says what it was.
+    const brief = new Set<(typeof hard)[number]>();
+    for (let i = 0; i < hard.length; ) {
+      let j = i + 1;
+      while (j < hard.length && hard[j].g.t0 === hard[j - 1].g.t1 && hard[j].g.kind === hard[i].g.kind) j++;
+      if (hard[j - 1].x1 - hard[i].x0 < 28) hard.slice(i, j).forEach((p) => brief.add(p));
+      i = j;
+    }
+    const fit = fitFirst([[[PAD_L, PAD_L + 112]], ...hard.map((p) => (brief.has(p) ? [] : p.at.map((a) => a.span))), ...slow.map((p) => p.at.map((a) => a.span))]).slice(1);
     const linesIn = (label: string, w: number) =>
       [[label], label.split(' ')].find((ls) => ls.every((l) => w >= wOf(l) + 8)) ?? [];
+    const named = <P extends { at: { anchor: string; tx: number }[] }>(p: P, k: number) => ({ ...p, ...p.at[Math.max(0, k)], named: k >= 0 });
     return {
       gaps: placed.map((p) => ({
-        ...p,
-        named: !p.g.soft && fit[hard.indexOf(p)],
+        ...named(p, p.g.soft ? -1 : fit[hard.indexOf(p)]),
         inside: p.g.soft ? linesIn(p.g.label, p.x1 - p.x0) : [],
+        brief: brief.has(p),
       })),
-      slows: slow.map((p, k) => ({ ...p, w: Math.max(3, p.x1 - p.x0), family: SLOW_FAMILY[p.g.kind], named: fit[hard.length + k] })),
+      slows: slow.map((p, k) => ({ ...named(p, fit[hard.length + k]), w: Math.max(3, p.x1 - p.x0), family: SLOW_FAMILY[p.g.kind] })),
     };
   });
   const gapBoxes = $derived(boxes.gaps);
@@ -647,6 +659,8 @@
             <rect class="gap liquid" x={b.x0} y={OV_TOP} width={Math.max(3, b.x1 - b.x0)} height={OV_H} />
             <line class="ref lead" x1={b.x1} x2={b.x1} y1={OV_TOP} y2={OV_BOTTOM} />
           {/if}
+        {:else if b.brief}
+          <rect class="cap brief" x={b.x0 + 0.5} y={OV_TOP + 0.5} width={Math.max(3, b.x1 - b.x0) - 1} height="6" fill="url(#{uid}-hatch)" opacity={chartIn} />
         {:else}
           <g opacity={chartIn}>
             <rect class="gap" x={b.x0} y={OV_TOP} width={Math.max(3, b.x1 - b.x0)} height={OV_H} fill="url(#{uid}-hatch)" />
@@ -654,7 +668,7 @@
             <line class="ref" x1={b.x1} x2={b.x1} y1={OV_TOP} y2={OV_BOTTOM} />
             {#if b.named}
               <line class="ref" x1={b.x0} x2={b.x0} y1={OV_TOP - 14} y2={OV_TOP} />
-              <text class="note" x={b.tx} y={OV_TOP - 6} text-anchor={b.anchor}>{b.g.label}</text>
+              <text class="note" x={b.tx} y={OV_TOP - 6} text-anchor={b.anchor}>{b.text}</text>
             {/if}
           </g>
         {/if}
@@ -780,6 +794,8 @@
               <rect class="gap" x={b.x0} y={p.top} width={Math.max(3, b.x1 - b.x0)} height={panelH} fill="url(#{uid}-bubbles)" />
               <line class="ref lead" x1={b.x1} x2={b.x1} y1={p.top} y2={p.bottom} />
             {/each}
+          {:else if b.brief}
+            <rect class="cap brief" x={b.x0 + 0.5} y={BT + 0.5} width={Math.max(3, b.x1 - b.x0) - 1} height="6" fill="url(#{uid}-hatch)" />
           {:else}
             <rect class="gap" x={b.x0} y={BT} width={Math.max(3, b.x1 - b.x0)} height={lastBottom - BT} fill="url(#{uid}-hatch)" />
             <line class="ref" x1={b.x0} x2={b.x0} y1={BT} y2={lastBottom} />
@@ -990,6 +1006,10 @@
   }
   .cap {
     pointer-events: none;
+  }
+  .cap.brief {
+    stroke: var(--ink-3);
+    stroke-width: 1;
   }
   .cap.solid {
     fill: var(--ink-2);

@@ -311,11 +311,11 @@ describe('tiedWith: fresh part', () => {
 });
 
 describe('verdict: cache and fresh-lookup picks', () => {
-  const run = () =>
-    fakeRun([
-      { id: 'a', provider: 'A', ms: { cached: same(30, 5), uncached: same(30, 40), tld: same(30, 40) } },
-      { id: 'b', provider: 'B', ms: { cached: same(30, 20), uncached: same(30, 15), tld: same(30, 15) } },
-    ]);
+  const entries = () => [
+    { id: 'a', provider: 'A', ms: { cached: same(30, 5), uncached: same(30, 40), tld: same(30, 40) } },
+    { id: 'b', provider: 'B', ms: { cached: same(30, 20), uncached: same(30, 15), tld: same(30, 15) } },
+  ];
+  const run = () => fakeRun(entries());
 
   it('names the cache leader and the fresh-lookup leader right after Fastest answers', () => {
     const r = run();
@@ -336,6 +336,66 @@ describe('verdict: cache and fresh-lookup picks', () => {
     Object.assign(r.resolvers[0], { group: 'system', forwarder: 'dnsmasq' });
     const v = verdict(r, buildRows(r));
     expect(v.picks.find((p) => p.goal === 'Fastest cache')!.name).toBe('A');
+  });
+
+  it('holds a forwarder you added by hand to the same rule', () => {
+    const r = fakeRun([{ id: 'f', provider: 'F', ms: { cached: same(30, 1), uncached: same(30, 20), tld: same(30, 20) } }, ...entries()]);
+    Object.assign(r.resolvers[0], { group: 'custom', forwarder: 'your default gateway' });
+    const rows = buildRows(r);
+    expect(rows.find((x) => x.target.resolver_id === 'f')!.baseline).toBe(true);
+    expect(verdict(r, rows).best!.target.resolver_id).toBe('b');
+  });
+});
+
+describe('verdict: the resolver you already use', () => {
+  const others = [
+    { id: 'a', provider: 'A', ms: { cached: same(30, 5), uncached: same(30, 40), tld: same(30, 40) } },
+    { id: 'b', provider: 'B', ms: { cached: same(30, 20), uncached: same(30, 15), tld: same(30, 15) } },
+  ];
+  const withOwn = (cached: number, fresh: number, forwarder?: string) => {
+    const r = fakeRun([{ id: 's', provider: 'S', ms: { cached: same(30, cached), uncached: same(30, fresh), tld: same(30, fresh) } }, ...others]);
+    Object.assign(r.resolvers[0], { group: 'system', forwarder });
+    return verdict(r, buildRows(r));
+  };
+
+  it('names the system resolver the winner and says nothing needs changing', () => {
+    const v = withOwn(2, 4);
+    expect(v.best!.target.resolver_id).toBe('s');
+    expect(v.sentence).toBe('S answers fastest from this network, and you already use it: nothing to change.');
+    for (const p of v.picks.slice(0, 3)) {
+      expect(p.name).toBe('S');
+      expect(p.note.startsWith('already yours, ')).toBe(true);
+      expect(p.evidence.startsWith('already your resolver, no change needed; ')).toBe(true);
+    }
+    expect(v.caveats).toEqual([]);
+  });
+
+  it('says there is nothing to gain when the system resolver is level with the fastest', () => {
+    const v = withOwn(20, 15);
+    expect(v.sentence).toBe('S and B are tied for fastest from this network.');
+    expect(v.detail).toContain('S is the resolver you already use, so there is nothing to gain by changing.');
+  });
+
+  it('leaves the wording alone when another resolver is faster', () => {
+    const v = withOwn(30, 50);
+    expect(v.sentence).toBe('B answers fastest from this network.');
+    expect(v.picks[0].note.startsWith('already yours')).toBe(false);
+  });
+
+  it('says a forwarder’s upstream is ahead when it beats every pick on fresh lookups, and still names the picks', () => {
+    const v = withOwn(1, 10, 'dnsmasq');
+    expect(v.best!.target.resolver_id).toBe('b');
+    expect(v.picks[0].name).toBe('B');
+    expect(v.sentence).toBe('S’s upstream answers fresh lookups faster than any resolver tested. B is the fastest alternative.');
+    expect(v.caveats).toHaveLength(1);
+    expect(v.caveats[0]).toContain(`scored ${ms(10)} through it and ${ms(15)} straight from B`);
+  });
+
+  it('keeps a forwarder a plain reference line when its fresh lookups are no faster', () => {
+    const v = withOwn(1, 16, 'dnsmasq');
+    expect(v.sentence).toBe('B answers fastest from this network.');
+    expect(v.caveats).toHaveLength(1);
+    expect(v.caveats[0]).toContain('S scores faster than B, but it is a forwarder on your network (dnsmasq)');
   });
 });
 
