@@ -1,4 +1,4 @@
-import type { Resolver, Transport, TestKind } from './types';
+import type { BorderPairHistory, Resolver, Transport, TestKind } from './types';
 import { checksOf } from './phases';
 
 export const TEST_HINT: Record<TestKind, string> = {
@@ -158,6 +158,20 @@ export function list(xs: string[]): string {
 
 export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n.toLocaleString()} ${n === 1 ? one : many}`;
+}
+
+/** A border link's verdict in a few words, for places too small for the Peering page's sentences. */
+export function borderHeadline(v: BorderPairHistory['verdict']): { text: string; warn: boolean } {
+  switch (v.kind) {
+    case 'collecting':
+      return { text: `Collecting, ${v.hours} of 24 h`, warn: false };
+    case 'steady':
+      return { text: 'Steady', warn: false };
+    case 'interconnect':
+      return { text: `Link adds ${ms(v.adds_ms)} at peak`, warn: true };
+    case 'own_link':
+      return { text: `Your own link adds ${ms(v.adds_ms)} at peak`, warn: true };
+  }
 }
 
 /** Strip RIPE holder prefixes like "CLOUDFLARENET - Cloudflare, Inc." → "Cloudflare, Inc." */

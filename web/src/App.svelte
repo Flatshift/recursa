@@ -16,6 +16,7 @@
   import Network from './routes/Network.svelte';
   import Method from './routes/Method.svelte';
   import Settings from './routes/Settings.svelte';
+  import Panel from './routes/Panel.svelte';
   import Icon from './components/Icon.svelte';
   import SetupDial from './components/SetupDial.svelte';
 
@@ -30,6 +31,7 @@
     network: 'Peering',
     method: 'Method',
     settings: 'Settings',
+    panel: 'Monitoring',
   };
   $effect(() => {
     document.title = `${titles[app.route.name]} · Recursa`;
@@ -116,7 +118,9 @@
 
 <svelte:window bind:innerWidth={width} onstorage={onStorage} oncontextmenu={onContext} />
 
-{#if standalone}
+{#if app.route.name === 'panel'}
+  <Panel />
+{:else if standalone}
   <Settings />
 {:else}
   <a class="skip" href="#main">Skip to content</a>

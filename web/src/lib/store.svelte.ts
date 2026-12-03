@@ -15,7 +15,8 @@ type Route =
   | { name: 'time'; view: 'main' | 'monitor' }
   | { name: 'network'; view: 'map' | 'monitor' }
   | { name: 'method' }
-  | { name: 'settings' };
+  | { name: 'settings' }
+  | { name: 'panel' };
 
 /** The views a run's results are split into, in order (⌥⌘1–6; Ctrl+Shift+1–6 elsewhere). */
 export const RUN_VIEWS = ['overview', 'latency', 'path', 'cdn', 'caps', 'numbers'] as const;
@@ -40,6 +41,7 @@ function parse(path: string): Route {
   if (path.startsWith('/network')) return { name: 'network', view: path.startsWith('/network/monitor') ? 'monitor' : 'map' };
   if (path.startsWith('/method')) return { name: 'method' };
   if (path.startsWith('/settings')) return { name: 'settings' };
+  if (path.startsWith('/panel')) return { name: 'panel' };
   return { name: 'bench' };
 }
 
@@ -266,6 +268,8 @@ class AppState {
       this.boot = await api.get<Bootstrap>('/api/bootstrap');
       setCaps(this.boot.caps);
       this.bootError = null;
+      // The menu-bar panel only reads the monitors; it has no setup and must not announce a run the main window does.
+      if (this.route.name === 'panel') return;
       const saved = readLocal<RunConfig | null>('recursa.draft', null);
       const ids = new Set(this.boot.resolvers.map((r) => r.id));
       // A custom entry folded into another row (the system resolver's, or a catalog entry's) is selected as that row.

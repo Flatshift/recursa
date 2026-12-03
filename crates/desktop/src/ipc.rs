@@ -6,13 +6,13 @@ use serde::Deserialize;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-#[cfg(desktop)]
-use tauri::Manager;
 use tauri::async_runtime::JoinHandle;
 use tauri::ipc::{Channel, InvokeResponseBody, Response};
 #[cfg(desktop)]
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::{AppHandle, State, WebviewWindow};
+#[cfg(desktop)]
+use tauri::{Emitter, Manager};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tokio::sync::broadcast::error::RecvError;
 
@@ -157,12 +157,71 @@ pub fn notify(handle: AppHandle, title: String, body: String) {
 #[tauri::command]
 pub async fn open_settings(handle: AppHandle, section: Option<String>) {
     let app = handle.clone();
-    let _ = handle.run_on_main_thread(move || crate::shell::show_settings(&app, section.as_deref()));
+    let _ = handle.run_on_main_thread(move || {
+        crate::shell::hide_panel(&app);
+        crate::shell::show_settings(&app, section.as_deref());
+    });
 }
 
 #[cfg(mobile)]
 #[tauri::command]
 pub fn open_settings(_handle: AppHandle, _section: Option<String>) {}
+
+/// Open the main window from the panel, on `route` (a path of lowercase letters, digits, `/` and `-`) when given.
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn open_main(handle: AppHandle, route: Option<String>) {
+    let route =
+        route.filter(|r| r.starts_with('/') && r.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'/' || b == b'-'));
+    let app = handle.clone();
+    let _ = handle.run_on_main_thread(move || {
+        crate::shell::hide_panel(&app);
+        if app.get_webview_window(MAIN).is_some() {
+            crate::shell::show_main(&app, None);
+            if let Some(r) = &route {
+                let _ = app.emit_to(MAIN, "recursa:menu", format!("go:{r}"));
+            }
+        } else {
+            crate::shell::show_main(&app, route.as_deref());
+        }
+    });
+}
+
+#[cfg(mobile)]
+#[tauri::command]
+pub fn open_main(_handle: AppHandle, _route: Option<String>) {}
+
+#[cfg(desktop)]
+#[tauri::command]
+pub fn quit(handle: AppHandle) {
+    handle.exit(0);
+}
+
+#[cfg(mobile)]
+#[tauri::command]
+pub fn quit(_handle: AppHandle) {}
+
+/// The panel's Escape: hide it.
+#[cfg(desktop)]
+#[tauri::command]
+pub fn hide_panel(handle: AppHandle) {
+    crate::shell::hide_panel(&handle);
+}
+
+#[cfg(mobile)]
+#[tauri::command]
+pub fn hide_panel(_handle: AppHandle) {}
+
+/// The panel's page reports the height its content needs, in CSS px.
+#[cfg(desktop)]
+#[tauri::command]
+pub fn fit_panel(handle: AppHandle, height: f64) {
+    crate::shell::fit_panel(&handle, height);
+}
+
+#[cfg(mobile)]
+#[tauri::command]
+pub fn fit_panel(_handle: AppHandle, _height: f64) {}
 
 #[cfg(desktop)]
 #[tauri::command]

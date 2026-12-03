@@ -232,6 +232,16 @@ export function openSettings(section?: string) {
   if (caps?.settings_window) invoke('open_settings', { section: section ?? null }).catch(() => {});
 }
 
+/** The menu-bar panel's calls into the app; none does anything in the browser. */
+export const panel = {
+  /** Open the main window, on `route` (a path like `/time`) when given. */
+  openMain: (route?: string) => desktop && invoke('open_main', { route: route ?? null }).catch(() => {}),
+  hide: () => desktop && invoke('hide_panel').catch(() => {}),
+  quit: () => desktop && invoke('quit').catch(() => {}),
+  /** Ask for a window height, in CSS px, that fits the content. */
+  fit: (height: number) => desktop && invoke('fit_panel', { height }).catch(() => {}),
+};
+
 export interface MenuItem {
   id: string;
   label: string;

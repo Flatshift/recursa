@@ -10,7 +10,7 @@ use std::ffi::c_void;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
-use objc2_app_kit::{NSLayoutAttribute, NSTitlebarAccessoryViewController, NSView, NSWindow, NSWindowButton, NSWindowStyleMask};
+use objc2_app_kit::{NSColor, NSLayoutAttribute, NSTitlebarAccessoryViewController, NSView, NSWindow, NSWindowButton, NSWindowStyleMask};
 use objc2_foundation::{NSKeyValueObservingOptions, NSObjectNSKeyValueObserverRegistration, NSRect, NSString, ns_string};
 use tauri::{WebviewWindow, WindowEvent};
 
@@ -113,11 +113,33 @@ pub fn sync(w: &WebviewWindow, force: bool) {
     });
 }
 
-fn ns_window(w: &WebviewWindow) -> Option<Retained<NSWindow>> {
+pub(crate) fn ns_window(w: &WebviewWindow) -> Option<Retained<NSWindow>> {
     let ptr = w.ns_window().ok()?.cast::<NSWindow>();
     // SAFETY: Tauri hands out the live NSWindow behind this webview window; retaining it
     // keeps it valid for as long as we hold it.
     unsafe { Retained::retain(ptr) }
+}
+
+/// Round a borderless window's corners without Tauri's private API: the window turns clear and not opaque, and its
+/// content layer is clipped to the radius, so the page's own background is what shows inside.
+pub fn round(w: &WebviewWindow, radius: f64) {
+    let tw = w.clone();
+    let _ = w.run_on_main_thread(move || {
+        let Some(ns) = ns_window(&tw) else { return };
+        ns.setOpaque(false);
+        ns.setBackgroundColor(Some(&NSColor::clearColor()));
+        if let Some(view) = ns.contentView() {
+            view.setWantsLayer(true);
+            // SAFETY: a layer-backed NSView answers `layer` with its CALayer, which takes these two CGFloat/BOOL setters.
+            let layer: Option<Retained<AnyObject>> = unsafe { msg_send![&*view, layer] };
+            if let Some(layer) = layer {
+                let _: () = unsafe { msg_send![&*layer, setCornerRadius: radius] };
+                let _: () = unsafe { msg_send![&*layer, setMasksToBounds: true] };
+            }
+        }
+        // The shadow was cut from the square window; draw it again from the clipped shape.
+        ns.invalidateShadow();
+    });
 }
 
 fn tracker(ns: &NSWindow) -> Option<Retained<Tracker>> {

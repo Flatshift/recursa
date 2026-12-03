@@ -96,8 +96,8 @@ pub fn run() {
             .plugin(
                 tauri_plugin_window_state::Builder::new()
                     .with_state_flags(StateFlags::all() & !StateFlags::VISIBLE)
-                    // Settings is a dialog with a designed size; a size remembered from an older build must not shrink it.
-                    .with_denylist(&[shell::SETTINGS])
+                    // Settings is a dialog with a designed size; a size remembered from an older build must not shrink it. The panel is placed anew each time.
+                    .with_denylist(&[shell::SETTINGS, shell::PANEL])
                     .build(),
             )
             .plugin(tauri_plugin_autostart::Builder::new().app_name("Recursa").args(["--hidden"]).build());
@@ -116,6 +116,10 @@ pub fn run() {
             ipc::confirm,
             ipc::notify,
             ipc::open_settings,
+            ipc::open_main,
+            ipc::quit,
+            ipc::hide_panel,
+            ipc::fit_panel,
             ipc::get_login,
             ipc::set_login,
             ipc::context_menu,

@@ -5,7 +5,9 @@
 
 use recursa_engine::app::AppState;
 use std::sync::Arc;
-use tauri::menu::{AboutMetadata, CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu, SubmenuBuilder};
+#[cfg(not(target_os = "macos"))]
+use tauri::menu::PredefinedMenuItem;
+use tauri::menu::{AboutMetadata, CheckMenuItem, Menu, MenuItem, Submenu, SubmenuBuilder};
 use tauri::tray::TrayIconBuilder;
 use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Emitter, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Wry};
@@ -13,9 +15,13 @@ use tauri_plugin_autostart::ManagerExt;
 
 use crate::MAIN;
 pub const SETTINGS: &str = "settings";
+/// The macOS menu-bar popover: monitoring at a glance, in place of a tray menu.
+pub const PANEL: &str = "panel";
 
 /// Menu items whose state mirrors the engine or the system.
 struct Toggles {
+    // Only the tray menu has a Monitoring item; on macOS the panel shows it.
+    #[cfg(not(target_os = "macos"))]
     monitor: CheckMenuItem<Wry>,
     login: Vec<CheckMenuItem<Wry>>,
 }
@@ -23,35 +29,47 @@ struct Toggles {
 /// Build the menus and the menu-bar item, then open the window unless launched hidden.
 pub fn install(app: &AppHandle, hidden: bool) -> tauri::Result<()> {
     let login_app = CheckMenuItem::with_id(app, "login", "Open at Login", true, false, None::<&str>)?;
-    let login_tray = CheckMenuItem::with_id(app, "login", "Open at Login", true, false, None::<&str>)?;
-    let monitor = CheckMenuItem::with_id(app, "monitor", "Monitoring", true, false, None::<&str>)?;
-
     app.set_menu(app_menu(app, &login_app)?)?;
-    let tray_menu = Menu::with_items(
-        app,
-        &[
-            &MenuItem::with_id(app, "open", "Open Recursa", true, None::<&str>)?,
-            &PredefinedMenuItem::separator(app)?,
-            &monitor,
-            &login_tray,
-            &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::quit(app, Some(if cfg!(target_os = "macos") { "Quit Recursa" } else { "Exit" }))?,
-        ],
-    )?;
-    // macOS: a template glyph in the menu bar, and the menu drops on any click. Elsewhere the taskbar may be dark or
-    // light, so the tray shows the colour icon; a left click opens the window and a right click the menu.
-    let tray = TrayIconBuilder::with_id("recursa").tooltip("Recursa").menu(&tray_menu).show_menu_on_left_click(cfg!(target_os = "macos"));
+    // macOS: a template glyph in the menu bar; a click of either button opens the monitoring panel. Elsewhere the taskbar
+    // may be dark or light, so the tray shows the colour icon; a left click opens the window and a right click the menu.
+    let tray = TrayIconBuilder::with_id("recursa").tooltip("Recursa");
     #[cfg(target_os = "macos")]
-    let tray = tray.icon(tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?).icon_as_template(true);
+    let tray = tray.icon(tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?).icon_as_template(true).on_tray_icon_event(
+        |tray, event| {
+            use tauri::tray::{MouseButtonState, TrayIconEvent};
+            if let TrayIconEvent::Click { button_state: MouseButtonState::Up, rect, .. } = event {
+                toggle_panel(tray.app_handle(), rect);
+            }
+        },
+    );
     #[cfg(not(target_os = "macos"))]
-    let tray = tray.icon(tauri::image::Image::from_bytes(include_bytes!("../icons/32x32.png"))?).on_tray_icon_event(|tray, event| {
-        use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
-        if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
-            show_main(tray.app_handle(), None);
-        }
-    });
+    let (tray, toggles) = {
+        let login_tray = CheckMenuItem::with_id(app, "login", "Open at Login", true, false, None::<&str>)?;
+        let monitor = CheckMenuItem::with_id(app, "monitor", "Monitoring", true, false, None::<&str>)?;
+        let tray_menu = Menu::with_items(
+            app,
+            &[
+                &MenuItem::with_id(app, "open", "Open Recursa", true, None::<&str>)?,
+                &PredefinedMenuItem::separator(app)?,
+                &monitor,
+                &login_tray,
+                &PredefinedMenuItem::separator(app)?,
+                &PredefinedMenuItem::quit(app, Some("Exit"))?,
+            ],
+        )?;
+        let tray = tray.menu(&tray_menu).show_menu_on_left_click(false);
+        let tray = tray.icon(tauri::image::Image::from_bytes(include_bytes!("../icons/32x32.png"))?).on_tray_icon_event(|tray, event| {
+            use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+                show_main(tray.app_handle(), None);
+            }
+        });
+        (tray, Toggles { monitor, login: vec![login_app, login_tray] })
+    };
+    #[cfg(target_os = "macos")]
+    let toggles = Toggles { login: vec![login_app] };
     tray.build(app)?;
-    app.manage(Toggles { monitor, login: vec![login_app, login_tray] });
+    app.manage(toggles);
     sync_menus(app);
     // Keep the menus and the UI in step with monitoring, whoever changed it.
     let state = app.state::<Arc<AppState>>();
@@ -166,6 +184,7 @@ fn app_menu(app: &AppHandle, login: &CheckMenuItem<Wry>) -> tauri::Result<Menu<W
 fn on_menu(app: &AppHandle, id: &str) {
     match id {
         "open" => show_main(app, None),
+        #[cfg(not(target_os = "macos"))]
         "monitor" => toggle_monitor(app),
         "login" => toggle_login(app),
         "settings" => show_settings(app, None),
@@ -282,6 +301,117 @@ fn build_main(app: &AppHandle, route: &str) -> tauri::Result<WebviewWindow> {
     Ok(w)
 }
 
+/// The panel's width in logical px; its height starts at `PANEL_HEIGHT` and the page then asks for what it needs.
+#[cfg(target_os = "macos")]
+const PANEL_WIDTH: f64 = 360.0;
+#[cfg(target_os = "macos")]
+const PANEL_HEIGHT: f64 = 460.0;
+/// The gap between the menu-bar icon and the panel, in logical px.
+#[cfg(target_os = "macos")]
+const PANEL_GAP: f64 = 6.0;
+
+/// When the panel last lost focus. A click on the icon while the panel is open blurs (hides) it first and then arrives
+/// as a click; that click must close the panel, not open it again.
+#[cfg(target_os = "macos")]
+static PANEL_BLURRED: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+
+/// A click on the menu-bar icon: show the panel under it, or hide it if it is up.
+#[cfg(target_os = "macos")]
+fn toggle_panel(app: &AppHandle, rect: tauri::Rect) {
+    let just_hidden = PANEL_BLURRED.lock().unwrap().is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(250));
+    if just_hidden {
+        return;
+    }
+    let w = match app.get_webview_window(PANEL) {
+        Some(w) => w,
+        None => match build_panel(app) {
+            Ok(w) => w,
+            Err(e) => return eprintln!("Couldn't open the panel: {e}"),
+        },
+    };
+    if w.is_visible().unwrap_or(false) {
+        let _ = w.hide();
+        return;
+    }
+    place_panel(app, &w, &rect);
+    let _ = w.show();
+    let _ = w.set_focus();
+}
+
+/// Built once, on the first click, and hidden and shown after that. It stays out of the Dock and the window state.
+#[cfg(target_os = "macos")]
+fn build_panel(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+    let w = WebviewWindowBuilder::new(app, PANEL, WebviewUrl::App(PANEL.into()))
+        .title("Recursa")
+        .inner_size(PANEL_WIDTH, PANEL_HEIGHT)
+        .visible(false)
+        .decorations(false)
+        .resizable(false)
+        .minimizable(false)
+        .maximizable(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .visible_on_all_workspaces(true)
+        .shadow(true)
+        .on_navigation(keep_inside(app))
+        .on_new_window(new_window_to_browser)
+        .build()?;
+    crate::chrome::round(&w, 14.0);
+    let p = w.clone();
+    w.on_window_event(move |event| {
+        if let tauri::WindowEvent::Focused(false) = event
+            && p.is_visible().unwrap_or(false)
+        {
+            *PANEL_BLURRED.lock().unwrap() = Some(std::time::Instant::now());
+            let _ = p.hide();
+        }
+    });
+    Ok(w)
+}
+
+/// Centre the panel under the icon, inside the work area of the monitor the icon is on.
+#[cfg(target_os = "macos")]
+fn place_panel(app: &AppHandle, w: &WebviewWindow, rect: &tauri::Rect) {
+    let pos = rect.position.to_physical::<f64>(1.0);
+    let size = rect.size.to_physical::<f64>(1.0);
+    // The icon's rect is in physical pixels at its screen's scale, but `monitor_from_point` takes points, so on a
+    // Retina screen it finds nothing. Match each monitor's physical bounds instead.
+    let (cx, cy) = (pos.x + size.width / 2.0, pos.y + size.height / 2.0);
+    let Some(monitor) = app.available_monitors().unwrap_or_default().into_iter().find(|m| {
+        let (p, s) = (m.position(), m.size());
+        let (x, y) = (f64::from(p.x), f64::from(p.y));
+        (x..x + f64::from(s.width)).contains(&cx) && (y..y + f64::from(s.height)).contains(&cy)
+    }) else {
+        return;
+    };
+    let scale = monitor.scale_factor();
+    let win = w.outer_size().map_or((PANEL_WIDTH * scale, PANEL_HEIGHT * scale), |s| (f64::from(s.width), f64::from(s.height)));
+    let area = monitor.work_area();
+    let (left, top) = (f64::from(area.position.x), f64::from(area.position.y));
+    let x = (pos.x + size.width / 2.0 - win.0 / 2.0).clamp(left, (left + f64::from(area.size.width) - win.0).max(left));
+    let y = (pos.y + size.height + PANEL_GAP * scale).clamp(top, (top + f64::from(area.size.height) - win.1).max(top));
+    // In points: a physical position would be read at the scale of whichever screen the hidden panel was last on.
+    let _ = w.set_position(tauri::LogicalPosition::new((x / scale).round(), (y / scale).round()));
+}
+
+/// Hide the panel (a no-op where there is none).
+pub fn hide_panel(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window(PANEL) {
+        let _ = w.hide();
+    }
+}
+
+/// The panel's page asks for the height its content needs, so no tile scrolls unless the screen is short.
+pub fn fit_panel(app: &AppHandle, height: f64) {
+    #[cfg(target_os = "macos")]
+    if let Some(w) = app.get_webview_window(PANEL).filter(|_| height.is_finite()) {
+        let max = w.current_monitor().ok().flatten().map_or(900.0, |m| m.work_area().size.height as f64 / m.scale_factor() - 24.0);
+        let _ = w.set_size(tauri::LogicalSize::new(PANEL_WIDTH, height.clamp(120.0, max.max(120.0))));
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, height);
+}
+
 /// A window's navigation rule: the app's own pages stay in it, anything else opens in the default browser.
 fn keep_inside(app: &AppHandle) -> impl Fn(&Url) -> bool + Send + 'static {
     let dev = dev_url(app);
@@ -324,6 +454,10 @@ fn open_external(url: &Url) {
 /// A window is gone. The main window's event streams go with it, and the app leaves the
 /// Dock once no window is left (Settings can outlive the main window).
 pub fn on_window_destroyed(app: &AppHandle, label: &str) {
+    // The panel never shows in the Dock, so it neither keeps the app there nor takes it away.
+    if label == PANEL {
+        return;
+    }
     if label == MAIN {
         app.state::<crate::ipc::Streams>().clear();
     }
@@ -371,6 +505,7 @@ pub fn sync_dock_icon(app: &AppHandle) {
     let _ = app;
 }
 
+#[cfg(not(target_os = "macos"))]
 fn toggle_monitor(app: &AppHandle) {
     let state = app.state::<Arc<AppState>>();
     let mut cfg = state.monitor.borrow().clone();
@@ -401,9 +536,12 @@ pub fn set_login(app: &AppHandle, on: bool) -> Result<bool, String> {
 /// Make the check items match the monitoring config and the login item.
 fn sync_menus(app: &AppHandle) {
     let Some(t) = app.try_state::<Toggles>() else { return };
-    let cfg = app.state::<Arc<AppState>>().monitor.borrow().clone();
-    let _ = t.monitor.set_checked(cfg.enabled);
-    let _ = t.monitor.set_text(if cfg.enabled { format!("Monitoring Every {} min", cfg.interval_min) } else { "Monitoring".into() });
+    #[cfg(not(target_os = "macos"))]
+    {
+        let cfg = app.state::<Arc<AppState>>().monitor.borrow().clone();
+        let _ = t.monitor.set_checked(cfg.enabled);
+        let _ = t.monitor.set_text(if cfg.enabled { format!("Monitoring Every {} min", cfg.interval_min) } else { "Monitoring".into() });
+    }
     let login = login_enabled(app);
     for item in &t.login {
         let _ = item.set_checked(login);
