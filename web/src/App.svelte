@@ -109,7 +109,9 @@
   // Where the window has no menu bar (Windows) nothing carries the menu's accelerators, so the page does. Like a native
   // one it fires whatever has focus, and WebView2's own meaning of the key (find bar, F11, save) is kept from it.
   function onShortcut(e: KeyboardEvent) {
-    const id = shell && !standalone && app.boot?.caps.app_menu === false ? menuShortcut(e) : undefined;
+    // AltGr arrives as Ctrl+Alt: it types a character, never a shortcut. The panel has no use for the main window's keys.
+    const on = shell && !standalone && app.route.name !== 'panel' && app.boot?.caps.app_menu === false;
+    const id = on && !e.getModifierState('AltGraph') ? menuShortcut(e) : undefined;
     if (!id) return;
     e.preventDefault();
     if (e.repeat) return;

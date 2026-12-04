@@ -33,11 +33,11 @@ export function shortcut(spec: string, mac = isMac): string {
 }
 
 /** Where the window has no menu bar (Windows) the page carries the menu's shortcuts: Windows' own accelerators from
- *  `app_menu()` in crates/desktop/src/shell.rs, as command ids, in the spec terms above. Keep the two in step. */
+ *  `app_menu()` in crates/desktop/src/shell.rs, as command ids, in the spec terms above. Keep the two in step.
+ *  Ctrl+Enter is not here: the Benchmark page takes it itself (Setup.svelte). */
 export const MENU_SHORTCUTS: Record<string, string> = {
   'cmd+,': 'settings',
   'cmd+N': 'go:/',
-  'cmd+Enter': 'run:start',
   'cmd+.': 'run:stop',
   'shift+cmd+E': 'export:csv',
   'cmd+S': 'run:save',
@@ -62,11 +62,19 @@ export const MENU_SHORTCUTS: Record<string, string> = {
 /** Commands the app itself carries out (`on_menu` in shell.rs); every other id goes to `app.command`. */
 export const NATIVE_COMMANDS = ['settings', 'fullscreen'];
 
-type Press = Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'metaKey'>;
+type Press = Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'metaKey'>;
 
 const CODES: Record<string, string> = { ',': 'Comma', '.': 'Period' };
-/** `KeyboardEvent.code`, which is what the native accelerators match: the physical key, whatever the layout. */
-const codeOf = (key: string) => CODES[key] ?? (/^[A-Z]$/.test(key) ? `Key${key}` : /^\d$/.test(key) ? `Digit${key}` : key);
+
+/** Whether a press is the spec's key, as the native accelerators read it. A letter or a mark is the key that types it
+ *  on this layout (Ctrl+S is the S key on Dvorak too), or the physical key where the layout types no Latin character
+ *  there. A digit or a named key is the physical key: the digit row types marks on some layouts. */
+function isKey(e: Press, key: string): boolean {
+  if (/^\d$/.test(key)) return e.code === `Digit${key}`;
+  if (key.length > 1) return e.code === key;
+  if (/^[\x21-\x7e]$/.test(e.key)) return e.key.toLowerCase() === key.toLowerCase();
+  return e.code === (CODES[key] ?? `Key${key}`);
+}
 
 /** The menu command a key press stands for off a Mac, if any. */
 export function menuShortcut(e: Press): string | undefined {
@@ -75,7 +83,7 @@ export function menuShortcut(e: Press): string | undefined {
     const key = mods.pop() ?? '';
     // As shortcutParts spells them off a Mac: cmd is Ctrl, alt and shift are Shift, ctrl is Alt. The Windows key is never part of one.
     const shift = mods.includes('alt') || mods.includes('shift');
-    if (e.code === codeOf(key) && e.ctrlKey === mods.includes('cmd') && e.altKey === mods.includes('ctrl') && e.shiftKey === shift && !e.metaKey)
+    if (isKey(e, key) && e.ctrlKey === mods.includes('cmd') && e.altKey === mods.includes('ctrl') && e.shiftKey === shift && !e.metaKey)
       return id;
   }
   return undefined;

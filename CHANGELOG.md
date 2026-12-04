@@ -2,6 +2,12 @@
 
 Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.6.6 (2026-12-04)
+
+- Windows 11 22H2 and later: the main window, Settings and the monitoring panel sit on Acrylic, with the same translucent sidebar, toolbar and status bar as on macOS.
+- Windows: a click on the tray icon opens a monitoring panel (resolvers, time, border link); a right click still opens the menu.
+- Windows: the menu bar is gone. Its keyboard shortcuts still work, and its commands are in the sidebar, the toolbar, Settings and the tray menu.
+
 ## 0.6.5 (2026-12-03)
 
 - macOS 26 and later: the monitoring panel, the sidebar, the toolbar, the status bar and Settings are Liquid Glass, and follow the system's transparency and tint settings. Menus, tooltips and popovers are frosted.

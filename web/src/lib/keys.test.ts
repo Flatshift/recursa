@@ -23,24 +23,36 @@ describe('shortcut', () => {
 });
 
 describe('menuShortcut', () => {
-  const press = (code: string, mods: Partial<Record<'ctrlKey' | 'shiftKey' | 'altKey' | 'metaKey', boolean>> = {}) =>
-    menuShortcut({ code, ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, ...mods });
+  type Mods = Partial<Record<'ctrlKey' | 'shiftKey' | 'altKey' | 'metaKey', boolean>>;
+  // A press on a US keyboard: `key` is what it types, taken from the code unless given.
+  const press = (code: string, mods: Mods = {}, key = code.replace(/^(Key|Digit)/, '').replace('Comma', ',').replace('Period', '.')) =>
+    menuShortcut({ key, code, ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, ...mods });
   it('maps the Windows accelerators of the app menu to their commands', () => {
-    expect(press('KeyN', { ctrlKey: true })).toBe('go:/');
+    expect(press('KeyN', { ctrlKey: true }, 'n')).toBe('go:/');
     expect(press('Comma', { ctrlKey: true })).toBe('settings');
     expect(press('Period', { ctrlKey: true })).toBe('run:stop');
-    expect(press('Enter', { ctrlKey: true })).toBe('run:start');
     expect(press('KeyE', { ctrlKey: true, shiftKey: true })).toBe('export:csv');
     expect(press('Digit6', { ctrlKey: true })).toBe('go:/network');
-    expect(press('Digit3', { ctrlKey: true, shiftKey: true })).toBe('view:path');
+    expect(press('Digit3', { ctrlKey: true, shiftKey: true }, '#')).toBe('view:path');
     expect(press('KeyI', { ctrlKey: true, shiftKey: true })).toBe('toggle:inspector');
-    expect(press('KeyS', { ctrlKey: true, altKey: true })).toBe('toggle:sidebar');
-    expect(press('KeyS', { ctrlKey: true })).toBe('run:save');
-    expect(press('KeyF', { ctrlKey: true })).toBe('find');
+    expect(press('KeyS', { ctrlKey: true, altKey: true }, 's')).toBe('toggle:sidebar');
+    expect(press('KeyS', { ctrlKey: true }, 's')).toBe('run:save');
+    expect(press('KeyF', { ctrlKey: true }, 'f')).toBe('find');
     expect(press('F11')).toBe('fullscreen');
   });
-  it('leaves other keys alone, Ctrl+Backspace included', () => {
+  it('reads a letter or a mark as the layout types it, and a digit by its key', () => {
+    // Dvorak: the key at QWERTY's semicolon types S, and the one at QWERTY's S types O.
+    expect(press('Semicolon', { ctrlKey: true }, 's')).toBe('run:save');
+    expect(press('KeyS', { ctrlKey: true }, 'o')).toBeUndefined();
+    // AZERTY: the comma is at QWERTY's M, and the digit row types marks.
+    expect(press('KeyM', { ctrlKey: true }, ',')).toBe('settings');
+    expect(press('Digit2', { ctrlKey: true }, 'é')).toBe('go:/resolvers');
+    // A layout with no Latin letters: the physical key.
+    expect(press('KeyF', { ctrlKey: true }, 'а')).toBe('find');
+  });
+  it('leaves other keys alone, Ctrl+Backspace and Ctrl+Enter included', () => {
     expect(press('Backspace', { ctrlKey: true })).toBeUndefined();
+    expect(press('Enter', { ctrlKey: true })).toBeUndefined();
     expect(press('KeyN')).toBeUndefined();
     expect(press('KeyN', { ctrlKey: true, shiftKey: true })).toBeUndefined();
     expect(press('KeyN', { ctrlKey: true, metaKey: true })).toBeUndefined();
