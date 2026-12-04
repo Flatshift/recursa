@@ -215,6 +215,11 @@ export function onDesktop(event: 'recursa:menu' | 'recursa:monitor', f: (payload
   if (desktop) listen<string>(event, (e) => f(e.payload));
 }
 
+/** Desktop only: a menu command the app carries out itself (`settings`, `fullscreen`), for the shortcuts of a window with no menu bar. */
+export function nativeCommand(id: string) {
+  if (desktop) invoke('menu_command', { id }).catch(() => {});
+}
+
 /** Desktop only: a system notification (the browser tab has its own title instead). */
 export function notifyDone(title: string, body: string) {
   if (desktop) invoke('notify', { title, body }).catch(() => {});

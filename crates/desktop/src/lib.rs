@@ -124,7 +124,8 @@ pub fn run() {
             ipc::set_login,
             ipc::set_theme,
             ipc::context_menu,
-            ipc::copy_text
+            ipc::copy_text,
+            ipc::menu_command
         ])
         .setup(move |app| {
             tauri::async_runtime::spawn(async move { state.start_background() });

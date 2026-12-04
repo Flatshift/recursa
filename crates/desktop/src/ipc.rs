@@ -191,6 +191,21 @@ pub async fn open_main(handle: AppHandle, route: Option<String>) {
 #[tauri::command]
 pub fn open_main(_handle: AppHandle, _route: Option<String>) {}
 
+/// A shortcut the page handles where the window has no menu bar (Windows) for a command the app carries out itself:
+/// only `settings` and `fullscreen`, run as the menu item would.
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn menu_command(handle: AppHandle, id: String) {
+    if matches!(id.as_str(), "settings" | "fullscreen") {
+        let app = handle.clone();
+        let _ = handle.run_on_main_thread(move || crate::shell::on_menu(&app, &id));
+    }
+}
+
+#[cfg(mobile)]
+#[tauri::command]
+pub fn menu_command(_handle: AppHandle, _id: String) {}
+
 #[cfg(desktop)]
 #[tauri::command]
 pub fn quit(handle: AppHandle) {

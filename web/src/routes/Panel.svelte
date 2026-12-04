@@ -1,6 +1,6 @@
 <script lang="ts">
-  // The menu-bar panel (macOS): the three background monitors at a glance, in a small borderless window that drops
-  // from the menu-bar icon. Every tile opens the full page in the main window.
+  // The menu-bar panel (macOS) and tray panel (Windows): the three background monitors at a glance, in a small
+  // borderless window beside the icon. Every tile opens the full page in the main window.
   import { untrack } from 'svelte';
   import { app } from '../lib/store.svelte';
   import { desktop, loginItem, openSettings, panel } from '../lib/api';

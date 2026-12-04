@@ -31,3 +31,52 @@ export function shortcutParts(spec: string, mac = isMac): string[] {
 export function shortcut(spec: string, mac = isMac): string {
   return shortcutParts(spec, mac).join(mac ? '' : '+');
 }
+
+/** Where the window has no menu bar (Windows) the page carries the menu's shortcuts: Windows' own accelerators from
+ *  `app_menu()` in crates/desktop/src/shell.rs, as command ids, in the spec terms above. Keep the two in step. */
+export const MENU_SHORTCUTS: Record<string, string> = {
+  'cmd+,': 'settings',
+  'cmd+N': 'go:/',
+  'cmd+Enter': 'run:start',
+  'cmd+.': 'run:stop',
+  'shift+cmd+E': 'export:csv',
+  'cmd+S': 'run:save',
+  'cmd+F': 'find',
+  'cmd+1': 'go:/',
+  'cmd+2': 'go:/resolvers',
+  'cmd+3': 'go:/reliability',
+  'cmd+4': 'go:/method',
+  'cmd+5': 'go:/time',
+  'cmd+6': 'go:/network',
+  'alt+cmd+1': 'view:overview',
+  'alt+cmd+2': 'view:latency',
+  'alt+cmd+3': 'view:path',
+  'alt+cmd+4': 'view:cdn',
+  'alt+cmd+5': 'view:caps',
+  'alt+cmd+6': 'view:numbers',
+  'ctrl+cmd+S': 'toggle:sidebar',
+  'alt+cmd+I': 'toggle:inspector',
+  F11: 'fullscreen',
+};
+
+/** Commands the app itself carries out (`on_menu` in shell.rs); every other id goes to `app.command`. */
+export const NATIVE_COMMANDS = ['settings', 'fullscreen'];
+
+type Press = Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'metaKey'>;
+
+const CODES: Record<string, string> = { ',': 'Comma', '.': 'Period' };
+/** `KeyboardEvent.code`, which is what the native accelerators match: the physical key, whatever the layout. */
+const codeOf = (key: string) => CODES[key] ?? (/^[A-Z]$/.test(key) ? `Key${key}` : /^\d$/.test(key) ? `Digit${key}` : key);
+
+/** The menu command a key press stands for off a Mac, if any. */
+export function menuShortcut(e: Press): string | undefined {
+  for (const [spec, id] of Object.entries(MENU_SHORTCUTS)) {
+    const mods = spec.split('+');
+    const key = mods.pop() ?? '';
+    // As shortcutParts spells them off a Mac: cmd is Ctrl, alt and shift are Shift, ctrl is Alt. The Windows key is never part of one.
+    const shift = mods.includes('alt') || mods.includes('shift');
+    if (e.code === codeOf(key) && e.ctrlKey === mods.includes('cmd') && e.altKey === mods.includes('ctrl') && e.shiftKey === shift && !e.metaKey)
+      return id;
+  }
+  return undefined;
+}

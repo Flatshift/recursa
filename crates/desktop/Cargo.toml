@@ -42,6 +42,8 @@ objc2 = "0.6.5"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+# The OS build number, to tell whether the system can put Acrylic behind a window.
+windows-version = "0.1.7"
 
 [features]
 # Serve the embedded UI (web/dist) instead of the Vite dev server. `tauri build` turns it on.

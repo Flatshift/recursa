@@ -41,7 +41,9 @@ const FEATURES: [Feature; 6] = [
 impl Caps {
     pub const MAC: Caps =
         Caps { export: true, settings_window: true, native_menus: true, app_menu: true, login_item: true, trace_route: true };
-    pub const WINDOWS: Caps = Caps::MAC;
+    /// No menu bar: it would sit opaque over the translucent toolbar, so the page carries its shortcuts.
+    pub const WINDOWS: Caps =
+        Caps { export: true, settings_window: true, native_menus: true, app_menu: false, login_item: true, trace_route: true };
     pub const IOS: Caps =
         Caps { export: false, settings_window: false, native_menus: false, app_menu: false, login_item: false, trace_route: false };
     pub const BROWSER: Caps =

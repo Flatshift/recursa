@@ -478,9 +478,9 @@
     height: 100%;
     background: var(--bg);
   }
-  /* Over Liquid Glass (macOS 26 and later) the window has no title bar of its own: the section list is on the glass,
-     up to the top edge under the traffic lights, the settings beside it keep the solid ground, and a strip along the
-     top moves the window. */
+  /* Over glass (Liquid Glass on macOS 26 and later, Acrylic on Windows 11) the section list is on the glass and the
+     settings beside it keep the solid ground. On macOS the window has no title bar of its own: the list runs up to the
+     top edge under the traffic lights, and a strip along the top moves the window. */
   .grip {
     display: none;
   }
@@ -489,20 +489,22 @@
       position: relative;
       background: linear-gradient(to right, transparent 172px, var(--bg) 172px);
     }
-    :global(html.glass) .grip {
+    :global(html.mac.glass) .grip {
       display: block;
       position: absolute;
       inset: 0 0 auto;
       height: 30px;
     }
-    :global(html.glass) .nav {
+    :global(html.mac.glass) .nav {
       padding-top: 46px;
+    }
+    :global(html.glass) .nav {
       background: transparent;
       --side-sel: var(--glass-tint);
       --r-md: 9px;
     }
     /* With no title bar above it, the pane starts below the strip, so nothing scrolls under it and loses its clicks. */
-    :global(html.glass) .window .pane {
+    :global(html.mac.glass) .window .pane {
       margin-top: 30px;
       padding-top: 4px;
     }

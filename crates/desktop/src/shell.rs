@@ -7,7 +7,9 @@ use recursa_engine::app::AppState;
 use std::sync::Arc;
 #[cfg(not(target_os = "macos"))]
 use tauri::menu::PredefinedMenuItem;
-use tauri::menu::{AboutMetadata, CheckMenuItem, Menu, MenuItem, Submenu, SubmenuBuilder};
+#[cfg(not(windows))]
+use tauri::menu::{AboutMetadata, Submenu, SubmenuBuilder};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Emitter, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Wry};
@@ -15,7 +17,7 @@ use tauri_plugin_autostart::ManagerExt;
 
 use crate::MAIN;
 pub const SETTINGS: &str = "settings";
-/// The macOS menu-bar popover: monitoring at a glance, in place of a tray menu.
+/// The menu-bar popover on macOS and the tray popover on Windows: monitoring at a glance (on macOS in place of a menu).
 pub const PANEL: &str = "panel";
 
 /// Menu items whose state mirrors the engine or the system.
@@ -29,9 +31,12 @@ struct Toggles {
 /// Build the menus and the menu-bar item, then open the window unless launched hidden.
 pub fn install(app: &AppHandle, hidden: bool) -> tauri::Result<()> {
     let login_app = CheckMenuItem::with_id(app, "login", "Open at Login", true, false, None::<&str>)?;
+    // Windows has no menu bar: it would be an opaque band over the translucent toolbar. The page carries the shortcuts.
+    #[cfg(not(windows))]
     app.set_menu(app_menu(app, &login_app)?)?;
     // macOS: a template glyph in the menu bar; a click of either button opens the monitoring panel. Elsewhere the taskbar
-    // may be dark or light, so the tray shows the colour icon; a left click opens the window and a right click the menu.
+    // may be dark or light, so the tray shows the colour icon and a right click opens the menu; a left click opens the
+    // monitoring panel on Windows and the window on Linux.
     let tray = TrayIconBuilder::with_id("recursa").tooltip("Recursa");
     #[cfg(target_os = "macos")]
     let tray = tray.icon(tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?).icon_as_template(true).on_tray_icon_event(
@@ -60,8 +65,14 @@ pub fn install(app: &AppHandle, hidden: bool) -> tauri::Result<()> {
         let tray = tray.menu(&tray_menu).show_menu_on_left_click(false);
         let tray = tray.icon(tauri::image::Image::from_bytes(include_bytes!("../icons/32x32.png"))?).on_tray_icon_event(|tray, event| {
             use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
-            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
-                show_main(tray.app_handle(), None);
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, rect, .. } = event {
+                #[cfg(windows)]
+                toggle_panel(tray.app_handle(), rect);
+                #[cfg(not(windows))]
+                {
+                    let _ = rect;
+                    show_main(tray.app_handle(), None);
+                }
             }
         });
         (tray, Toggles { monitor, login: vec![login_app, login_tray] })
@@ -103,6 +114,9 @@ pub fn install(app: &AppHandle, hidden: bool) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Not built on Windows, where the page carries these accelerators itself: change a non-Mac one here and in
+/// `MENU_SHORTCUTS` (web/src/lib/keys.ts).
+#[cfg(not(windows))]
 fn app_menu(app: &AppHandle, login: &CheckMenuItem<Wry>) -> tauri::Result<Menu<Wry>> {
     let about = AboutMetadata {
         name: Some("Recursa".into()),
@@ -181,7 +195,7 @@ fn app_menu(app: &AppHandle, login: &CheckMenuItem<Wry>) -> tauri::Result<Menu<W
     Menu::with_items(app, &[&recursa, &file, &edit, &view, &window])
 }
 
-fn on_menu(app: &AppHandle, id: &str) {
+pub fn on_menu(app: &AppHandle, id: &str) {
     match id {
         "open" => show_main(app, None),
         #[cfg(not(target_os = "macos"))]
@@ -193,6 +207,7 @@ fn on_menu(app: &AppHandle, id: &str) {
             if let Some(w) = app.get_webview_window(MAIN) {
                 let full = !w.is_fullscreen().unwrap_or(false);
                 // The menu bar would stay drawn over a full-screen window; F11 still works while it is hidden.
+                #[cfg(not(windows))]
                 let _ = if full { w.hide_menu() } else { w.show_menu() };
                 let _ = w.set_fullscreen(full);
             }
@@ -249,12 +264,15 @@ pub fn show_settings(app: &AppHandle, section: Option<&str>) {
     } else {
         b
     };
+    // On Windows 11 from build 22523 the same page sits on the system's Acrylic; its native title bar stays.
+    #[cfg(windows)]
+    let b = if has_glass() { b.transparent(true).initialization_script(GLASS_SCRIPT).effects(acrylic()) } else { b };
     match b.build() {
         Ok(w) => {
             #[cfg(target_os = "macos")]
             crate::chrome::glass(&w, 0.0);
-            // Off macOS the app menu lands on every new window; a dialog has no use for it.
-            #[cfg(not(target_os = "macos"))]
+            // Off macOS the app menu lands on every new window; a dialog has no use for it. Windows has none.
+            #[cfg(not(any(target_os = "macos", windows)))]
             let _ = w.remove_menu();
             let _ = w.set_focus();
         }
@@ -304,6 +322,8 @@ fn build_main(app: &AppHandle, route: &str) -> tauri::Result<WebviewWindow> {
     // On macOS 26 and later the page is clear behind the sidebar and a sheet of Liquid Glass shows there.
     #[cfg(target_os = "macos")]
     let b = if crate::chrome::has_glass() { b.transparent(true).initialization_script(GLASS_SCRIPT) } else { b };
+    #[cfg(windows)]
+    let b = if has_glass() { b.transparent(true).initialization_script(GLASS_SCRIPT).effects(acrylic()) } else { b };
     #[cfg(target_os = "macos")]
     let b =
         b.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true).traffic_light_position(tauri::LogicalPosition::new(18.0, 29.0));
@@ -315,26 +335,42 @@ fn build_main(app: &AppHandle, route: &str) -> tauri::Result<WebviewWindow> {
     Ok(w)
 }
 
-/// Marks the page as sitting on Liquid Glass before it first paints (a document-start script runs once `<html>` exists).
-#[cfg(target_os = "macos")]
+/// Marks the page as sitting on glass (Liquid Glass, or Acrylic on Windows) before it first paints (a document-start
+/// script runs once `<html>` exists).
+#[cfg(any(target_os = "macos", windows))]
 const GLASS_SCRIPT: &str = "document.documentElement.classList.add('glass');";
 
+/// Whether the system can put Acrylic behind a window: Windows 11 from build 22523. Older builds stay solid.
+#[cfg(windows)]
+fn has_glass() -> bool {
+    windows_version::OsVersion::current().build >= 22523
+}
+
+#[cfg(windows)]
+fn acrylic() -> tauri::utils::config::WindowEffectsConfig {
+    tauri::window::EffectsBuilder::new().effect(tauri::window::Effect::Acrylic).build()
+}
+
 /// The panel's width in logical px; its height starts at `PANEL_HEIGHT` and the page then asks for what it needs.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 const PANEL_WIDTH: f64 = 360.0;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 const PANEL_HEIGHT: f64 = 460.0;
-/// The gap between the menu-bar icon and the panel, in logical px.
-#[cfg(target_os = "macos")]
+/// The gap between the menu-bar or tray icon and the panel, in logical px.
+#[cfg(any(target_os = "macos", windows))]
 const PANEL_GAP: f64 = 6.0;
 
 /// When the panel last lost focus. A click on the icon while the panel is open blurs (hides) it first and then arrives
 /// as a click; that click must close the panel, not open it again.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 static PANEL_BLURRED: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
 
-/// A click on the menu-bar icon: show the panel under it, or hide it if it is up.
-#[cfg(target_os = "macos")]
+/// The tray icon the panel was last opened from, so the panel can stay anchored to it when its height changes.
+#[cfg(windows)]
+static PANEL_ICON: std::sync::Mutex<Option<tauri::Rect>> = std::sync::Mutex::new(None);
+
+/// A click on the menu-bar or tray icon: show the panel beside it, or hide it if it is up.
+#[cfg(any(target_os = "macos", windows))]
 fn toggle_panel(app: &AppHandle, rect: tauri::Rect) {
     let just_hidden = PANEL_BLURRED.lock().unwrap().is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(250));
     if just_hidden {
@@ -351,17 +387,24 @@ fn toggle_panel(app: &AppHandle, rect: tauri::Rect) {
         let _ = w.hide();
         return;
     }
+    #[cfg(windows)]
+    {
+        *PANEL_ICON.lock().unwrap() = Some(rect);
+    }
     place_panel(app, &w, &rect);
     let _ = w.show();
     let _ = w.set_focus();
 }
 
 /// Built once, on the first click, and hidden and shown after that. It stays out of the Dock and the window state.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 fn build_panel(app: &AppHandle) -> tauri::Result<WebviewWindow> {
-    // On macOS 26 and later the page is clear and a sheet of Liquid Glass shows behind it.
+    // On macOS 26 and later, and Windows 11 from build 22523, the page is clear and glass shows behind it.
+    #[cfg(target_os = "macos")]
     let glass = crate::chrome::has_glass();
-    let w = WebviewWindowBuilder::new(app, PANEL, WebviewUrl::App(PANEL.into()))
+    #[cfg(windows)]
+    let glass = has_glass();
+    let b = WebviewWindowBuilder::new(app, PANEL, WebviewUrl::App(PANEL.into()))
         .title("Recursa")
         .transparent(glass)
         .initialization_script(if glass { GLASS_SCRIPT } else { "" })
@@ -373,13 +416,20 @@ fn build_panel(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .maximizable(false)
         .always_on_top(true)
         .skip_taskbar(true)
-        .visible_on_all_workspaces(true)
+        // On Windows 11 the shadow also gives the borderless window its rounded corners.
         .shadow(true)
         .on_navigation(keep_inside(app))
-        .on_new_window(new_window_to_browser)
-        .build()?;
-    crate::chrome::round(&w, 14.0);
-    crate::chrome::glass(&w, 14.0);
+        .on_new_window(new_window_to_browser);
+    #[cfg(target_os = "macos")]
+    let b = b.visible_on_all_workspaces(true);
+    #[cfg(windows)]
+    let b = if glass { b.effects(acrylic()) } else { b };
+    let w = b.build()?;
+    #[cfg(target_os = "macos")]
+    {
+        crate::chrome::round(&w, 14.0);
+        crate::chrome::glass(&w, 14.0);
+    }
     let p = w.clone();
     w.on_window_event(move |event| {
         if let tauri::WindowEvent::Focused(false) = event
@@ -392,8 +442,9 @@ fn build_panel(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     Ok(w)
 }
 
-/// Centre the panel under the icon, inside the work area of the monitor the icon is on.
-#[cfg(target_os = "macos")]
+/// Put the panel beside the icon, inside the work area of the monitor the icon is on. Below the menu bar on macOS; on
+/// Windows on the side of the icon away from the taskbar's edge, centred on it along the bar.
+#[cfg(any(target_os = "macos", windows))]
 fn place_panel(app: &AppHandle, w: &WebviewWindow, rect: &tauri::Rect) {
     let pos = rect.position.to_physical::<f64>(1.0);
     let size = rect.size.to_physical::<f64>(1.0);
@@ -408,12 +459,53 @@ fn place_panel(app: &AppHandle, w: &WebviewWindow, rect: &tauri::Rect) {
         return;
     };
     let scale = monitor.scale_factor();
-    let win = w.outer_size().map_or((PANEL_WIDTH * scale, PANEL_HEIGHT * scale), |s| (f64::from(s.width), f64::from(s.height)));
+    // The panel's size in this monitor's pixels: the hidden window may last have been on a screen of another scale.
+    let win = match (w.outer_size(), w.scale_factor()) {
+        (Ok(s), Ok(f)) => (f64::from(s.width) / f * scale, f64::from(s.height) / f * scale),
+        _ => (PANEL_WIDTH * scale, PANEL_HEIGHT * scale),
+    };
     let area = monitor.work_area();
     let (left, top) = (f64::from(area.position.x), f64::from(area.position.y));
-    let x = (pos.x + size.width / 2.0 - win.0 / 2.0).clamp(left, (left + f64::from(area.size.width) - win.0).max(left));
-    let y = (pos.y + size.height + PANEL_GAP * scale).clamp(top, (top + f64::from(area.size.height) - win.1).max(top));
-    // In points: a physical position would be read at the scale of whichever screen the hidden panel was last on.
+    let (area_w, area_h) = (f64::from(area.size.width), f64::from(area.size.height));
+    // Which way the panel opens from the icon, as a step in x and y. The taskbar is the edge where the work area falls
+    // shortest of the monitor; with none (hidden, or the icon in the overflow flyout) assume the bottom.
+    #[cfg(windows)]
+    let (dx, dy) = {
+        let (mp, ms) = (monitor.position(), monitor.size());
+        let (l, t) = (left - f64::from(mp.x), top - f64::from(mp.y));
+        let r = f64::from(mp.x) + f64::from(ms.width) - (left + area_w);
+        let b = f64::from(mp.y) + f64::from(ms.height) - (top + area_h);
+        let most = l.max(t).max(r).max(b);
+        if b >= most {
+            (0.0, -1.0)
+        } else if t >= most {
+            (0.0, 1.0)
+        } else if l >= most {
+            (1.0, 0.0)
+        } else {
+            (-1.0, 0.0)
+        }
+    };
+    #[cfg(not(windows))]
+    let (dx, dy) = (0.0, 1.0);
+    let gap = PANEL_GAP * scale;
+    let x = match dx {
+        0.0 => pos.x + size.width / 2.0 - win.0 / 2.0,
+        d if d > 0.0 => pos.x + size.width + gap,
+        _ => pos.x - gap - win.0,
+    };
+    let y = match dy {
+        0.0 => pos.y + size.height / 2.0 - win.1 / 2.0,
+        d if d > 0.0 => pos.y + size.height + gap,
+        _ => pos.y - gap - win.1,
+    };
+    let x = x.clamp(left, (left + area_w - win.0).max(left));
+    let y = y.clamp(top, (top + area_h - win.1).max(top));
+    // Windows reads a physical position as virtual-screen pixels, whatever screen the hidden panel was last on. On macOS
+    // it would be read at that screen's scale, so give points.
+    #[cfg(windows)]
+    let _ = w.set_position(tauri::PhysicalPosition::new(x.round() as i32, y.round() as i32));
+    #[cfg(not(windows))]
     let _ = w.set_position(tauri::LogicalPosition::new((x / scale).round(), (y / scale).round()));
 }
 
@@ -426,12 +518,19 @@ pub fn hide_panel(app: &AppHandle) {
 
 /// The panel's page asks for the height its content needs, so no tile scrolls unless the screen is short.
 pub fn fit_panel(app: &AppHandle, height: f64) {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     if let Some(w) = app.get_webview_window(PANEL).filter(|_| height.is_finite()) {
         let max = w.current_monitor().ok().flatten().map_or(900.0, |m| m.work_area().size.height as f64 / m.scale_factor() - 24.0);
         let _ = w.set_size(tauri::LogicalSize::new(PANEL_WIDTH, height.clamp(120.0, max.max(120.0))));
+        // A new height grows the window down and to the right: set it against the icon again (a bottom taskbar keeps the bottom edge).
+        #[cfg(windows)]
+        if w.is_visible().unwrap_or(false)
+            && let Some(rect) = *PANEL_ICON.lock().unwrap()
+        {
+            place_panel(app, &w, &rect);
+        }
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", windows)))]
     let _ = (app, height);
 }
 

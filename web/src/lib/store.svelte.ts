@@ -148,7 +148,7 @@ class AppState {
     }
   }
 
-  /** App commands, from the native menus or keyboard shortcuts in the browser. */
+  /** App commands, from the native menus or, where there is no menu bar (Windows), the page's own shortcuts (App.svelte). */
   command(cmd: string) {
     if (cmd.startsWith('go:')) this.navigate(cmd.slice(3));
     else if (cmd === 'export:csv' || cmd === 'export:json') this.exportRun(cmd.slice(7) as 'csv' | 'json');

@@ -1,8 +1,8 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { app } from './lib/store.svelte';
-  import { desktop, mobile, shell } from './lib/api';
-  import { isMac, shortcut } from './lib/keys';
+  import { desktop, mobile, nativeCommand, shell } from './lib/api';
+  import { isMac, menuShortcut, NATIVE_COMMANDS, shortcut } from './lib/keys';
   import Sidebar from './components/Sidebar.svelte';
   import Toolbar from './components/Toolbar.svelte';
   import InstrumentStrip from './components/InstrumentStrip.svelte';
@@ -106,6 +106,17 @@
     if (e.key === 'recursa.reset' && e.newValue) location.reload();
   }
 
+  // Where the window has no menu bar (Windows) nothing carries the menu's accelerators, so the page does. Like a native
+  // one it fires whatever has focus, and WebView2's own meaning of the key (find bar, F11, save) is kept from it.
+  function onShortcut(e: KeyboardEvent) {
+    const id = shell && !standalone && app.boot?.caps.app_menu === false ? menuShortcut(e) : undefined;
+    if (!id) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    if (NATIVE_COMMANDS.includes(id)) nativeCommand(id);
+    else app.command(id);
+  }
+
   // The app has no "Reload / Inspect Element" menu: keep the WebKit default only where it
   // edits or copies text.
   function onContext(e: MouseEvent) {
@@ -116,7 +127,7 @@
   }
 </script>
 
-<svelte:window bind:innerWidth={width} onstorage={onStorage} oncontextmenu={onContext} />
+<svelte:window bind:innerWidth={width} onstorage={onStorage} oncontextmenu={onContext} onkeydown={onShortcut} />
 
 {#if app.route.name === 'panel'}
   <Panel />
