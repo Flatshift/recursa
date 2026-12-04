@@ -94,7 +94,8 @@
   // place and handed to CSS; a run being the selection leaves no place picked, and the pill goes.
   let placesEl = $state<HTMLElement>();
   $effect(() => {
-    void app.route.name;
+    // The Settings row turns from a link into a button once the app knows it has a Settings window.
+    void [app.route.name, app.boot];
     if (!placesEl || mobile) return;
     const on = placesEl.querySelector<HTMLElement>('.item.on');
     if (on) {

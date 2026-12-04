@@ -220,6 +220,11 @@ export function notifyDone(title: string, body: string) {
   if (desktop) invoke('notify', { title, body }).catch(() => {});
 }
 
+/** Desktop only: the window's own appearance follows the theme, so native glass matches the page. */
+export function windowTheme(theme: 'system' | 'light' | 'dark') {
+  if (desktop) invoke('set_theme', { theme: theme === 'system' ? null : theme }).catch(() => {});
+}
+
 let caps: Caps | null = null;
 /** The bootstrap's `caps`, for the calls below that only some builds have. */
 export function setCaps(c: Caps) {

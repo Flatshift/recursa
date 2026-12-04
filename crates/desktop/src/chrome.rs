@@ -145,7 +145,7 @@ pub fn glass(w: &WebviewWindow, radius: f64) {
     });
 }
 
-/// Round a borderless window's corners without Tauri's private API: the window turns clear and not opaque, and its
+/// Round a borderless window's corners: the window turns clear and not opaque, and its
 /// content layer is clipped to the radius, so the page's own background is what shows inside.
 pub fn round(w: &WebviewWindow, radius: f64) {
     let tw = w.clone();

@@ -715,6 +715,14 @@ html.mobile .segbtn input:checked + span {
       var(--shadow-pop);
   }
 }
+/* Over Liquid Glass a page meets the bars softly: what scrolls toward the toolbar or the status bar fades out just
+   before the edge, showing the ground behind it. */
+html.glass .view-body > .content.scroll {
+  mask-image: linear-gradient(transparent, #000 12px);
+}
+html.glass.strip-on .view-body > .content.scroll {
+  mask-image: linear-gradient(transparent, #000 12px, #000 calc(100% - 12px), transparent);
+}
 /* Over Liquid Glass the toolbar is clear, so the rest of a page paints the ground the body no longer does. */
 :where(html.glass .view-root > :not(.toolbar)) {
   background-color: var(--bg);
@@ -772,10 +780,10 @@ html.mobile .segbtn input:checked + span {
 .segmented.thumb {
   position: relative;
 }
-.segmented > .pill {
+.segmented > .seg-pill {
   display: none;
 }
-.segmented.thumb > .pill {
+.segmented.thumb > .seg-pill {
   display: block;
   position: absolute;
   inset: var(--seg-pad, 2px) auto var(--seg-pad, 2px) 0;
@@ -789,8 +797,8 @@ html.mobile .segbtn input:checked + span {
     width 360ms var(--spring),
     scale 160ms var(--ease-out);
 }
-.segmented.thumb:active > .pill,
-.segmented.thumb.moving > .pill {
+.segmented.thumb:active > .seg-pill,
+.segmented.thumb.moving > .seg-pill {
   scale: 1.04 1.1;
 }
 .segmented.thumb button {
@@ -799,7 +807,7 @@ html.mobile .segbtn input:checked + span {
   box-shadow: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .segmented.thumb > .pill {
+  .segmented.thumb > .seg-pill {
     transition: none;
   }
 }

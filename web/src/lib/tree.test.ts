@@ -96,11 +96,49 @@ describe('layout', () => {
     // Two carriers side by side: the first one's lower child and the second one's upper child are on neighbouring rows,
     // and each label would stack toward the other.
     const gs = [g(0, 'home', 1), g(1, 'isp', 2), g(2, 'carrier', 3), g(3, 'carrier', 3), g(4, 'content', 4), g(5, 'content', 4), g(6, 'content', 4), g(7, 'content', 4)];
-    const tall = (from: number, to: number): NetLink => ({ ...l(from, to, 1, true), silent_hops: 2 });
     const es = [l(0, 1), l(1, 2), l(1, 3), tall(2, 4), tall(2, 5), tall(3, 6), tall(3, 7)];
     const u = layout(gs, es);
     const label = (to: number) => u.edges.find((e) => es[e.index].to === to)!;
     expect(label(5).above || !label(6).above).toBe(true);
+  });
+  // A label is about 92 wide; its lines are 14 apart, stacked up from 7 above its row or down from 16 below it.
+  const rect = (u: ReturnType<typeof layout>, es: NetLink[], i: number) => {
+    const e = u.edges[i];
+    const n = (es[e.index].handoff ? 1 : 0) + (es[e.index].silent_hops > 0 ? 1 : 0) + (es[e.index].rtt_step_ms != null ? 1 : 0);
+    const [t, b] = e.above ? [e.ly - 18 - (n - 1) * 14, e.ly - 4] : [e.ly + 5, e.ly + 19 + (n - 1) * 14];
+    return { x0: e.lx - 46, x1: e.lx + 46, t, b };
+  };
+  const clashes = (u: ReturnType<typeof layout>, es: NetLink[]) => {
+    const rs = u.edges.map((_, i) => rect(u, es, i));
+    const hit = (a: (typeof rs)[number], x0: number, x1: number, t: number, b: number) => a.x0 < x1 && x0 < a.x1 && a.t < b && t < a.b;
+    let n = 0;
+    rs.forEach((a, i) => {
+      if (a.t < 0 || a.x0 < 0 || a.x1 > u.width || a.b > u.height) n++;
+      rs.slice(i + 1).forEach((c) => hit(a, c.x0, c.x1, c.t, c.b) && n++);
+      u.nodes.forEach((m) => hit(a, m.x, m.x + m.w, m.y, m.y + m.h) && n++);
+    });
+    return n;
+  };
+  const tall = (from: number, to: number): NetLink => ({ ...l(from, to, 1, true), silent_hops: 2 });
+  it('moves everything down for a tall label above the first row', () => {
+    const es = [l(0, 1), tall(1, 2), l(1, 3)];
+    const u = layout([g(0, 'home', 1), g(1, 'isp', 2), g(2, 'content', 3), g(3, 'content', 3)], es);
+    expect(u.nodes.find((n) => n.id === 2)!.y).toBeGreaterThan(TREE.pad);
+    expect(clashes(u, es)).toBe(0);
+  });
+  it('finds every label a clear place when several links meet at one box', () => {
+    // Three carriers and the ISP itself all reach one destination, beside two that have a link each.
+    const gs = [g(0, 'home', 1), g(1, 'isp', 2), g(2, 'carrier', 3), g(3, 'carrier', 3), g(4, 'carrier', 3), g(5, 'content', 4), g(6, 'content', 4), g(7, 'content', 4)];
+    const es = [l(0, 1), tall(1, 2), tall(1, 3), tall(1, 4), tall(2, 5), tall(3, 6), tall(4, 7), l(2, 6), l(4, 6), tall(1, 6)];
+    const u = layout(gs, es);
+    expect(clashes(u, es)).toBe(0);
+  });
+  it('keeps a label off the boxes its link passes', () => {
+    // A link that skips a column: its halfway point is over the column it skips.
+    const gs = [g(0, 'home', 1), g(1, 'isp', 2), g(2, 'carrier', 3), g(3, 'content', 4), g(4, 'content', 4)];
+    const es = [l(0, 1), tall(1, 2), tall(2, 3), tall(2, 4), tall(1, 3), tall(1, 4)];
+    const u = layout(gs, es);
+    expect(clashes(u, es)).toBe(0);
   });
   it('survives a cycle', () => {
     expect(layout(groups.slice(0, 3), [l(0, 1), l(1, 2), l(2, 1)]).nodes).toHaveLength(3);

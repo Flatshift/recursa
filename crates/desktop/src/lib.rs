@@ -122,6 +122,7 @@ pub fn run() {
             ipc::fit_panel,
             ipc::get_login,
             ipc::set_login,
+            ipc::set_theme,
             ipc::context_menu,
             ipc::copy_text
         ])

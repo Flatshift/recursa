@@ -501,9 +501,10 @@
       --side-sel: var(--glass-tint);
       --r-md: 9px;
     }
-    /* With no title bar above it, the pane starts a little lower. */
+    /* With no title bar above it, the pane starts below the strip, so nothing scrolls under it and loses its clicks. */
     :global(html.glass) .window .pane {
-      padding-top: 34px;
+      margin-top: 30px;
+      padding-top: 4px;
     }
   }
   .panes {

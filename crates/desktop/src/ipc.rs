@@ -223,6 +223,22 @@ pub fn fit_panel(handle: AppHandle, height: f64) {
 #[tauri::command]
 pub fn fit_panel(_handle: AppHandle, _height: f64) {}
 
+/// The window takes the theme picked in Settings (`None` follows the system), so its native glass
+/// matches what the page draws on it.
+#[cfg(desktop)]
+#[tauri::command]
+pub fn set_theme(window: tauri::WebviewWindow, theme: Option<String>) {
+    let _ = window.set_theme(match theme.as_deref() {
+        Some("light") => Some(tauri::Theme::Light),
+        Some("dark") => Some(tauri::Theme::Dark),
+        _ => None,
+    });
+}
+
+#[cfg(mobile)]
+#[tauri::command]
+pub fn set_theme(_theme: Option<String>) {}
+
 #[cfg(desktop)]
 #[tauri::command]
 pub fn get_login(handle: AppHandle) -> bool {

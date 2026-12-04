@@ -162,6 +162,17 @@ export function layout(groups: NetGroup[], edges: NetLink[], o: TreeOpts = TREE,
   const gap = o.colW - o.nodeW;
   const labelled = laid.filter((p) => lines(p) > 0);
   const home = new Map(labelled.map((p) => [p, { lx: p.lx, ly: p.ly }]));
+  // What a label stays off besides other labels: every box (with the cloud name under the last one in its column),
+  // and an exchange's diamond and the name under it.
+  const blocks = nodes.flatMap((n): [number, number, number, number][] => {
+    const [cx, cy] = [n.x + n.w / 2, n.y + n.h / 2];
+    if (!diamond.has(n.id)) return [[n.x, n.y, n.x + n.w, n.y + n.h + (tails.has(n.id) ? o.tail + 4 : 0)]];
+    return [
+      [cx - DIAMOND, cy - DIAMOND, cx + DIAMOND, cy + DIAMOND],
+      [n.x, cy + 16, n.x + n.w, cy + 32],
+    ];
+  });
+  const width = o.pad + Math.max(o.pad + o.nodeW, ...nodes.map((n) => n.x + n.w));
   const touching = (p: TreeEdge, s: Spot) => {
     const [t, b] = span(p, s);
     const others = labelled.filter((q) => {
@@ -169,9 +180,9 @@ export function layout(groups: NetGroup[], edges: NetLink[], o: TreeOpts = TREE,
       const [qt, qb] = span(q, q);
       return t < qb && qt < b;
     }).length;
-    // A box under the label (about 92 wide) counts the same as another label.
-    const boxes = nodes.filter((n) => !diamond.has(n.id) && s.lx + 46 > n.x && s.lx - 46 < n.x + n.w && t < n.y + n.h && n.y < b).length;
-    return others + boxes;
+    // Anything else under the label (about 92 wide), or an edge of the map cutting it off, counts the same.
+    const under = blocks.filter(([x0, y0, x1, y1]) => s.lx + 46 > x0 && s.lx - 46 < x1 && t < y1 && y0 < b).length;
+    return others + under + (s.lx - 46 < 0 || s.lx + 46 > width ? 1 : 0);
   };
   for (let round = 0; round < 4; round++) {
     let moved = false;
@@ -225,7 +236,7 @@ export function layout(groups: NetGroup[], edges: NetLink[], o: TreeOpts = TREE,
   return {
     nodes,
     edges: laid,
-    width: o.pad + Math.max(o.pad + o.nodeW, ...nodes.map((n) => n.x + n.w)),
+    width,
     height: Math.max(lift + o.pad * 2 + Math.max(0, ...y.values()) + o.nodeH, ...below),
   };
 }

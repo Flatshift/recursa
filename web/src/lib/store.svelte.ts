@@ -1,4 +1,4 @@
-import { api, confirmAction, desktop, mac, mobile, notifyDone, onDesktop, saveExport, setCaps, streamRun, type RunStream } from './api';
+import { api, confirmAction, desktop, mac, mobile, notifyDone, onDesktop, saveExport, setCaps, streamRun, windowTheme, type RunStream } from './api';
 import { flushSync } from 'svelte';
 import { MIN_PICK } from './extended';
 import { resolverCount } from './format';
@@ -370,6 +370,7 @@ class AppState {
     const el = document.documentElement;
     if (this.theme === 'system') el.removeAttribute('data-theme');
     else el.setAttribute('data-theme', this.theme);
+    windowTheme(this.theme);
   }
 
   navigate(path: string, replace = false) {

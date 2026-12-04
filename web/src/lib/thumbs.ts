@@ -34,9 +34,9 @@ export function thumbs(root: HTMLElement): () => void {
       const shown = !!b && b.width > 0;
       if (shown) {
         // The bubble is an element of its own, not a pseudo-element: WebKit does not always animate those.
-        if (!seg.querySelector(':scope > .pill')) {
+        if (!seg.querySelector(':scope > .seg-pill')) {
           const pill = document.createElement('span');
-          pill.className = 'pill';
+          pill.className = 'seg-pill';
           pill.setAttribute('aria-hidden', 'true');
           seg.prepend(pill);
         }
@@ -52,12 +52,13 @@ export function thumbs(root: HTMLElement): () => void {
         if (glass && seg.closest('.toolbar')) lens(seg);
       }
       seg.classList.toggle('thumb', shown);
+      sizes.observe(seg);
     }
   };
   // Only changes in or around a segmented control are a reason to measure, and the bubble and the lens are ours:
   // changes inside them, or their own arrival, are not.
-  const el = (n: Node) => (n instanceof Element ? n : null);
-  const ours = (n: Node) => !!el(n)?.closest('.lens, .pill');
+  const el = (n: Node) => (n instanceof Element ? n : n.parentElement);
+  const ours = (n: Node) => !!el(n)?.closest('.lens, .seg-pill');
   const near = (n: Node) => !!el(n) && (!!el(n)!.closest('.segmented') || !!el(n)!.querySelector('.segmented'));
   const picks = new MutationObserver((recs) => {
     const hit = recs.some((r) => {
@@ -71,11 +72,14 @@ export function thumbs(root: HTMLElement): () => void {
     subtree: true,
     childList: true,
     attributes: true,
+    characterData: true,
     attributeFilter: ['class', 'aria-selected', 'aria-pressed', 'aria-checked'],
   });
-  const sizes = new ResizeObserver(place);
+  // A control also changes size with no change to its markup: fonts arriving, a container query, a pane resized.
+  const sizes = new ResizeObserver(() => place());
   sizes.observe(root);
   place();
+  void document.fonts?.ready.then(place);
   return () => {
     picks.disconnect();
     sizes.disconnect();

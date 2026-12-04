@@ -83,7 +83,7 @@
       --lens-edge: oklch(1 0 0 / 0.16);
     }
   }
-  :global(html.glass) .toolbar :global(.segmented.thumb > .pill) {
+  :global(html.glass) .toolbar :global(.segmented.thumb > .seg-pill) {
     display: none;
   }
   :global(html.glass) .toolbar :global(.segmented.thumb),
