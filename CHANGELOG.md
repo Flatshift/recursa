@@ -2,14 +2,11 @@
 
 Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.6.5 (2026-12-03)
 
 - macOS 26 and later: the monitoring panel, the sidebar, the toolbar, the status bar and Settings are Liquid Glass, and follow the system's transparency and tint settings. Menus, tooltips and popovers are frosted.
 - The selection slides between choices in every segmented control and between places in the sidebar.
 - Peering map: link labels no longer sit on each other, on a box, or run off the top.
-
-## 0.6.5 (2026-12-03)
-
 - macOS: the menu-bar icon opens a monitoring panel (resolvers, time, border link) in place of the menu.
 - When the resolver you already use is the fastest, the verdict, the picks and the CLI table say so and that nothing needs changing. An ISP resolver one hop away is no longer left out as answered locally when port 53 is direct.
 - When a forwarder's fresh lookups beat every pick, the verdict says its upstream is already faster than any resolver tested; the picks remain the alternatives.
