@@ -38,7 +38,7 @@ trippy-privilege.workspace = true
 [target.'cfg(windows)'.dependencies]
 # Adapters, their DNS servers and gateways (IP Helper), ICMP echoes for the link check and traces, measurement-thread priority,
 # the performance counter, the unbiased interrupt time, suspend/resume notifications and SIO_TIMESTAMPING receive stamps.
-windows-sys = { version = "0.61", features = [
+windows-sys = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_NetworkManagement_IpHelper",
     "Win32_NetworkManagement_Ndis",
