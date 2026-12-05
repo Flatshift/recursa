@@ -732,7 +732,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 -------------------------------------------------------------------------------
-MIT: 19 packages
+MIT: 21 packages
 -------------------------------------------------------------------------------
 
   uds_windows 1.2.1
@@ -748,6 +748,8 @@ MIT: 19 packages
   windows-implement 0.60.2
       Copyright (c) Microsoft Corporation.
   windows-interface 0.59.3
+      Copyright (c) Microsoft Corporation.
+  windows-link 0.101.0
       Copyright (c) Microsoft Corporation.
   windows-link 0.2.1
       Copyright (c) Microsoft Corporation.
@@ -768,6 +770,8 @@ MIT: 19 packages
   windows-threading 0.2.1
       Copyright (c) Microsoft Corporation.
   windows-version 0.1.7
+      Copyright (c) Microsoft Corporation.
+  windows-version 0.101.0
       Copyright (c) Microsoft Corporation.
   windows_aarch64_msvc 0.52.6
       Copyright (c) Microsoft Corporation.
