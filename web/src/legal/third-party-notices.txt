@@ -271,7 +271,7 @@ MIT: 378 packages
       Copyright (c) 2015-2020 The rust-hex Developers
   html5ever 0.40.1
       Copyright (c) 2014 The html5ever Project Developers
-  http 1.5.0
+  http 1.6.0
       Copyright (c) 2017 http-rs authors
   http-body 1.1.0
       Copyright (c) 2019-2026 Sean McArthur & Hyper Contributors
@@ -466,7 +466,7 @@ MIT: 378 packages
   rust-embed-utils 8.14.0
       Copyright (c) 2018 pyros2097
   rustc-hash 2.1.3
-  rustls 0.23.46
+  rustls 0.23.48
       Copyright (c) 2016 Joseph Birr-Pixton <jpixton@gmail.com>
   rustls-pki-types 1.15.1
       Copyright (c) 2023 Dirkjan Ochtman <dirkjan@ochtman.nl>
