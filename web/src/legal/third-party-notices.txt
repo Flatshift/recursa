@@ -536,7 +536,7 @@ MIT: 378 packages
       Copyright (c) 2015 Danny Guo
       Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>
       Copyright (c) 2018 Akash Kurdekar
-  svelte 5.59.2 (npm)
+  svelte 5.60.0 (npm)
       Copyright (c) 2016-2026 [Svelte Contributors](https://github.com/sveltejs/svelte/graphs/contributors)
   swift-rs 1.0.9
       Copyright (c) 2023 The swift-rs Developers
