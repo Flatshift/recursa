@@ -2,6 +2,16 @@
 
 Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.6.7 (2026-12-05)
+
+- Windows 11: Acrylic now shows behind the main window, Settings and the monitoring panel. In 0.6.6 the page stayed opaque over it.
+- Windows 11: the windows are Acrylic to their edges. The title bar and border no longer take the accent colour, even when Windows is set to show it on title bars and borders.
+- Windows: a double click on the tray icon opens the window.
+- The selection stays on the picked tab when the Inspector's views are scrolled sideways.
+- Pressing ⌘F (Ctrl+F) once no longer moves the focus to the filter each time Benchmark or Resolvers opens.
+- In a browser, tooltips no longer name shortcuts that only the app has.
+- Windows: when Recursa can't reach its engine, the page says to quit from the tray icon, not from the menu bar it no longer has.
+
 ## 0.6.6 (2026-12-04)
 
 - Windows 11 22H2 and later: the main window, Settings and the monitoring panel sit on Acrylic, with the same translucent sidebar, toolbar and status bar as on macOS.
