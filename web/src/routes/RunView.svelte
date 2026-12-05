@@ -29,7 +29,7 @@
   import Shortlist, { type Pick } from '../components/Shortlist.svelte';
   import Info from '../components/Info.svelte';
   import Icon from '../components/Icon.svelte';
-  import { menuHint, mobile, SEPARATOR } from '../lib/api';
+  import { menuHint, mobile, SEPARATOR, shell } from '../lib/api';
   import { showConditions } from '../components/InstrumentStrip.svelte';
 
   const run = $derived(app.run);
@@ -272,8 +272,9 @@
   function onKey(e: KeyboardEvent) {
     const tag = (e.target as HTMLElement)?.tagName;
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || menu.open) return;
-    // ⌥⌘1–6 (Ctrl+Shift+1–6 on Windows) switch views; the desktop menu sends the same commands.
-    if (((e.altKey && e.metaKey) || (e.ctrlKey && e.shiftKey)) && /^Digit[1-6]$/.test(e.code)) {
+    // ⌥⌘1–6 (Ctrl+Shift+1–6 elsewhere) switch views in a browser. In the app the menu (Mac) or the page's own
+    // shortcuts (Windows, App.svelte) send the same commands, so the key is left to them.
+    if (!shell && ((e.altKey && e.metaKey) || (e.ctrlKey && e.shiftKey)) && /^Digit[1-6]$/.test(e.code)) {
       e.preventDefault();
       app.setRunView(RUN_VIEWS[Number(e.code.slice(5)) - 1]);
       return;

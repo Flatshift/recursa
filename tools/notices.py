@@ -83,7 +83,7 @@ def npm_packages():
     out = []
     for name in NPM:
         d = ROOT / "web/node_modules" / name
-        pj = json.loads((d / "package.json").read_text(encoding="utf-8"))
+        pj = json.loads((d / "package.json").read_text(encoding="utf-8-sig"))
         out.append((name, pj["version"], pj.get("license") or "", d))
     return out
 

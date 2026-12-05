@@ -2,6 +2,17 @@
 
 Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.6.8 (2026-12-05)
+
+- Windows 11: the main window and Settings open straight onto Acrylic, without a flash of the accent-coloured title bar.
+- Windows: Ctrl+F opens the find bar on pages that have no filter.
+- Windows: About shows the build time in UTC.
+- macOS: the Dock icon follows the system's light or dark appearance, not the theme picked in Settings.
+- iPhone: when Recursa can't reach its engine, the page says to close it from the app switcher.
+- In a narrow browser window, Benchmark puts the test plan under the resolver list.
+- `recursa trace` labels its columns and names each network without its registry handle.
+- Tauri 2.13, which drops three unmaintained or unsound crates from the build.
+
 ## 0.6.7 (2026-12-05)
 
 - Windows 11: Acrylic now shows behind the main window, Settings and the monitoring panel. In 0.6.6 the page stayed opaque over it.

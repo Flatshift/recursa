@@ -32,9 +32,10 @@ export function thumbs(root: HTMLElement): () => void {
     }
     inner.replaceChildren(...tabs.map((t) => t.cloneNode(true)));
   };
-  const place = () => {
+  const place = (segs: Iterable<HTMLElement> = root.querySelectorAll<HTMLElement>('.segmented')) => {
     const glass = document.documentElement.classList.contains('glass');
-    for (const seg of root.querySelectorAll<HTMLElement>('.segmented')) {
+    for (const seg of segs) {
+      if (!seg.isConnected) continue;
       const on = seg.querySelector<HTMLElement>(PICKED);
       const [a, b] = [seg.getBoundingClientRect(), on?.getBoundingClientRect()];
       // A control that isn't laid out yet keeps the plain fill until it is.
@@ -62,18 +63,31 @@ export function thumbs(root: HTMLElement): () => void {
       sizes.observe(seg);
     }
   };
-  // Only changes in or around a segmented control are a reason to measure, and the bubble and the lens are ours:
-  // changes inside them, or their own arrival, are not.
+  // Only the controls a change is in, or that a change brought in, are measured again. The bubble and the lens are
+  // ours: changes inside them, or their own arrival, are not a reason.
   const el = (n: Node) => (n instanceof Element ? n : n.parentElement);
   const ours = (n: Node) => !!el(n)?.closest('.lens, .seg-pill');
-  const near = (n: Node) => !!el(n) && (!!el(n)!.closest('.segmented') || !!el(n)!.querySelector('.segmented'));
+  // Measured at once, not at the next frame: a page swap runs inside a view transition, which holds frames back until
+  // the new page has been captured, and the capture must already show the bubble.
   const picks = new MutationObserver((recs) => {
-    const hit = recs.some((r) => {
-      const moved = [...r.addedNodes, ...r.removedNodes];
-      if (ours(r.target) || moved.some(ours)) return false;
-      return !!el(r.target)?.closest('.segmented') || (r.type === 'childList' && moved.some(near));
-    });
-    if (hit) place();
+    const due = new Set<HTMLElement>();
+    for (const r of recs) {
+      if (ours(r.target) || [...r.addedNodes].some(ours) || [...r.removedNodes].some(ours)) continue;
+      const seg = el(r.target)?.closest<HTMLElement>('.segmented');
+      if (seg) due.add(seg);
+      for (const n of r.addedNodes) {
+        if (!(n instanceof Element)) continue;
+        if (n.matches('.segmented')) due.add(n as HTMLElement);
+        for (const s of n.querySelectorAll<HTMLElement>('.segmented')) due.add(s);
+      }
+      // A control that leaves stops being watched for size; it is watched again if it comes back.
+      for (const n of r.removedNodes) {
+        if (!(n instanceof Element) || n.isConnected) continue;
+        if (n.matches('.segmented')) sizes.unobserve(n);
+        for (const s of n.querySelectorAll('.segmented')) sizes.unobserve(s);
+      }
+    }
+    if (due.size) place(due);
   });
   picks.observe(root, {
     subtree: true,
@@ -82,11 +96,15 @@ export function thumbs(root: HTMLElement): () => void {
     characterData: true,
     attributeFilter: ['class', 'aria-selected', 'aria-pressed', 'aria-checked'],
   });
-  // A control also changes size with no change to its markup: fonts arriving, a container query, a pane resized.
-  const sizes = new ResizeObserver(() => place());
+  // A control also changes size with no change to its markup: fonts arriving, a container query, a pane resized. The
+  // root resizing can move every control; otherwise only the ones that resized.
+  const sizes = new ResizeObserver((entries) => {
+    const segs = entries.map((e) => e.target as HTMLElement);
+    place(segs.includes(root) ? undefined : segs);
+  });
   sizes.observe(root);
   place();
-  void document.fonts?.ready.then(place);
+  void document.fonts?.ready.then(() => place());
   return () => {
     picks.disconnect();
     sizes.disconnect();

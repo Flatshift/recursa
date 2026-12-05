@@ -38,15 +38,14 @@ pub fn install(app: &AppHandle, hidden: bool) -> tauri::Result<()> {
     // may be dark or light, so the tray shows the colour icon and a right click opens the menu; a left click opens the
     // monitoring panel on Windows and the window on Linux.
     let tray = TrayIconBuilder::with_id("recursa").tooltip("Recursa");
+    // The glyph is set once the item exists (below).
     #[cfg(target_os = "macos")]
-    let tray = tray.icon(tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?).icon_as_template(true).on_tray_icon_event(
-        |tray, event| {
-            use tauri::tray::{MouseButtonState, TrayIconEvent};
-            if let TrayIconEvent::Click { button_state: MouseButtonState::Up, rect, .. } = event {
-                toggle_panel(tray.app_handle(), rect);
-            }
-        },
-    );
+    let tray = tray.on_tray_icon_event(|tray, event| {
+        use tauri::tray::{MouseButtonState, TrayIconEvent};
+        if let TrayIconEvent::Click { button_state: MouseButtonState::Up, rect, .. } = event {
+            toggle_panel(tray.app_handle(), rect);
+        }
+    });
     #[cfg(not(target_os = "macos"))]
     let (tray, toggles) = {
         let login_tray = CheckMenuItem::with_id(app, "login", "Open at Login", true, false, None::<&str>)?;
@@ -79,9 +78,11 @@ pub fn install(app: &AppHandle, hidden: bool) -> tauri::Result<()> {
                 // it goes, and the second click's release, which arrives after this, must not bring it back.
                 #[cfg(windows)]
                 TrayIconEvent::DoubleClick { button: MouseButton::Left, .. } => {
-                    *PANEL_BLURRED.lock().unwrap() = Some(std::time::Instant::now());
                     hide_panel(tray.app_handle());
                     show_main(tray.app_handle(), None);
+                    // Stamped once the window is up: building a closed window takes longer than the guard, and the
+                    // second release is only handled after this returns.
+                    *PANEL_BLURRED.lock().unwrap() = Some(std::time::Instant::now());
                 }
                 _ => {}
             }
@@ -90,7 +91,16 @@ pub fn install(app: &AppHandle, hidden: bool) -> tauri::Result<()> {
     };
     #[cfg(target_os = "macos")]
     let toggles = Toggles { login: vec![login_app] };
-    tray.build(app)?;
+    let _tray = tray.build(app)?;
+    // A template glyph drawn at 18 pt: the image is 36 px for Retina, and an icon given without its density is drawn a
+    // point per pixel (capped at the menu bar's 22 pt).
+    #[cfg(target_os = "macos")]
+    {
+        let glyph = tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?;
+        let icon = tray_icon::Icon::from_rgba_with_scale(glyph.rgba().to_vec(), glyph.width(), glyph.height(), 2.0)
+            .map_err(|e| tauri::Error::Anyhow(e.into()))?;
+        _tray.with_inner_tray_icon(move |t| t.set_icon_templated(Some(icon)))?.map_err(|e| tauri::Error::Anyhow(e.into()))?;
+    }
     app.manage(toggles);
     sync_menus(app);
     // Keep the menus and the UI in step with monitoring, whoever changed it.
@@ -116,6 +126,8 @@ pub fn install(app: &AppHandle, hidden: bool) -> tauri::Result<()> {
         }
     });
     app.on_menu_event(|app, event| on_menu(app, event.id().as_ref()));
+    #[cfg(target_os = "macos")]
+    watch_system_appearance(app);
 
     if hidden {
         set_dock(app, false);
@@ -276,9 +288,9 @@ pub fn show_settings(app: &AppHandle, section: Option<&str>) {
         b
     };
     // On Windows 11 from build 22523 the same page sits on the system's Acrylic; its native title bar stays, cleared so
-    // the Acrylic runs up through it.
+    // the Acrylic runs up through it. Hidden until then, or the accent colour shows while the WebView is built.
     #[cfg(windows)]
-    let b = if has_glass() { b.transparent(true).initialization_script(GLASS_SCRIPT).effects(acrylic()) } else { b };
+    let b = if has_glass() { b.transparent(true).initialization_script(GLASS_SCRIPT).effects(acrylic()).visible(false) } else { b };
     match b.build() {
         Ok(w) => {
             #[cfg(target_os = "macos")]
@@ -286,6 +298,7 @@ pub fn show_settings(app: &AppHandle, section: Option<&str>) {
             #[cfg(windows)]
             if has_glass() {
                 clear_accent(&w, true);
+                let _ = w.show();
             }
             // Off macOS the app menu lands on every new window; a dialog has no use for it. Windows has none.
             #[cfg(not(any(target_os = "macos", windows)))]
@@ -338,8 +351,10 @@ fn build_main(app: &AppHandle, route: &str) -> tauri::Result<WebviewWindow> {
     // On macOS 26 and later the page is clear behind the sidebar and a sheet of Liquid Glass shows there.
     #[cfg(target_os = "macos")]
     let b = if crate::chrome::has_glass() { b.transparent(true).initialization_script(GLASS_SCRIPT) } else { b };
+    // Windows 11 from build 22523: Acrylic, and the window stays hidden until the accent colour is off its frame, or the
+    // accent-coloured title bar shows while the WebView is built. A maximized state restored meanwhile applies on show.
     #[cfg(windows)]
-    let b = if has_glass() { b.transparent(true).initialization_script(GLASS_SCRIPT).effects(acrylic()) } else { b };
+    let b = if has_glass() { b.transparent(true).initialization_script(GLASS_SCRIPT).effects(acrylic()).visible(false) } else { b };
     #[cfg(target_os = "macos")]
     let b =
         b.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true).traffic_light_position(tauri::LogicalPosition::new(18.0, 29.0));
@@ -351,6 +366,7 @@ fn build_main(app: &AppHandle, route: &str) -> tauri::Result<WebviewWindow> {
     #[cfg(windows)]
     if has_glass() {
         clear_accent(&w, true);
+        let _ = w.show();
     }
     Ok(w)
 }
@@ -413,8 +429,9 @@ const PANEL_HEIGHT: f64 = 460.0;
 #[cfg(any(target_os = "macos", windows))]
 const PANEL_GAP: f64 = 6.0;
 
-/// When the panel last lost focus. A click on the icon while the panel is open blurs (hides) it first and then arrives
-/// as a click; that click must close the panel, not open it again.
+/// When the panel last lost focus, or (Windows) a double click on the icon opened the window. A click on the icon while
+/// the panel is open blurs (hides) it first and then arrives as a click; that click must close the panel, not open it
+/// again. Likewise the release that ends a double click must not bring the panel back over the window it opened.
 #[cfg(any(target_os = "macos", windows))]
 static PANEL_BLURRED: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
 
@@ -652,12 +669,18 @@ fn set_dock(app: &AppHandle, visible: bool) {
         use tauri::ActivationPolicy::{Accessory, Regular};
         let _ = app.set_activation_policy(if visible { Regular } else { Accessory });
         if visible {
+            // A Dock tile that comes back starts from the bundle's icon: set it again.
+            DOCK_TILE.store(0, std::sync::atomic::Ordering::Relaxed);
             sync_dock_icon(app);
         }
     }
     #[cfg(not(target_os = "macos"))]
     let _ = (app, visible);
 }
+
+/// The Dock tile `sync_dock_icon` last set: 0 none (the bundle's), 1 Paper, 2 Slate.
+#[cfg(target_os = "macos")]
+static DOCK_TILE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
 /// The Dock icon follows the system appearance: the Paper tile in light mode, the Slate tile
 /// (the bundle's icon) in dark. Finder keeps showing the bundle's icon.
@@ -666,22 +689,58 @@ pub fn sync_dock_icon(app: &AppHandle) {
     let _ = app.run_on_main_thread(|| {
         use objc2::AnyThread;
         use objc2_app_kit::{NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSApplication, NSImage};
-        use objc2_foundation::{NSArray, NSData};
+        use objc2_foundation::{NSArray, NSData, NSUserDefaults, ns_string};
+        use std::sync::atomic::Ordering;
         let Some(mtm) = objc2::MainThreadMarker::new() else { return };
         let ns = NSApplication::sharedApplication(mtm);
-        let (light, dark) = unsafe { (NSAppearanceNameAqua, NSAppearanceNameDarkAqua) };
-        let best = ns.effectiveAppearance().bestMatchFromAppearancesWithNames(&NSArray::from_slice(&[light, dark]));
-        let png: &[u8] = if best.is_some_and(|name| &*name == dark) {
-            include_bytes!("../icons/icon.png")
+        // With no theme picked in Settings the app's appearance is the system's. A picked theme sets the whole app's
+        // appearance, so then the system's setting is read ("Dark", or none in light mode); the Dock stays in it.
+        let dark = if ns.appearance().is_none() {
+            let (light, dark) = unsafe { (NSAppearanceNameAqua, NSAppearanceNameDarkAqua) };
+            let best = ns.effectiveAppearance().bestMatchFromAppearancesWithNames(&NSArray::from_slice(&[light, dark]));
+            best.is_some_and(|name| &*name == dark)
         } else {
-            include_bytes!("../icons/icon-light.png")
+            NSUserDefaults::standardUserDefaults()
+                .stringForKey(ns_string!("AppleInterfaceStyle"))
+                .is_some_and(|s| s.isEqualToString(ns_string!("Dark")))
         };
+        let tile = if dark { 2 } else { 1 };
+        if DOCK_TILE.swap(tile, Ordering::Relaxed) == tile {
+            return;
+        }
+        let png: &[u8] = if dark { include_bytes!("../icons/icon.png") } else { include_bytes!("../icons/icon-light.png") };
         if let Some(image) = NSImage::initWithData(NSImage::alloc(), &NSData::with_bytes(png)) {
             unsafe { ns.setApplicationIconImage(Some(&image)) };
         }
     });
     #[cfg(not(target_os = "macos"))]
     let _ = app;
+}
+
+/// With a theme picked in Settings the app keeps its appearance when the system's changes, so no window reports a
+/// theme change: the system's own notice brings the Dock icon along. It is read again a moment later in case the
+/// setting is written after the notice goes out. Kept for the life of the app.
+#[cfg(target_os = "macos")]
+fn watch_system_appearance(app: &AppHandle) {
+    use objc2_foundation::{NSDistributedNotificationCenter, NSNotification, ns_string};
+    let app = app.clone();
+    let block = block2::RcBlock::new(move |_: std::ptr::NonNull<NSNotification>| {
+        sync_dock_icon(&app);
+        let app = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            sync_dock_icon(&app);
+        });
+    });
+    let token = unsafe {
+        NSDistributedNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(
+            Some(ns_string!("AppleInterfaceThemeChangedNotification")),
+            None,
+            None,
+            &block,
+        )
+    };
+    std::mem::forget(token);
 }
 
 #[cfg(not(target_os = "macos"))]

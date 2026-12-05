@@ -1,8 +1,8 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { app } from './lib/store.svelte';
-  import { desktop, mobile, nativeCommand, shell } from './lib/api';
-  import { isMac, menuShortcut, NATIVE_COMMANDS, shortcut } from './lib/keys';
+  import { desktop, mac, mobile, nativeCommand, shell } from './lib/api';
+  import { menuShortcut, NATIVE_COMMANDS, shortcut } from './lib/keys';
   import Sidebar from './components/Sidebar.svelte';
   import Toolbar from './components/Toolbar.svelte';
   import InstrumentStrip from './components/InstrumentStrip.svelte';
@@ -106,13 +106,16 @@
     if (e.key === 'recursa.reset' && e.newValue) location.reload();
   }
 
+  // The pages with a filter for Find (⌘F) to focus. Elsewhere the key is left to the WebView, whose find bar searches the page.
+  const FILTERED = ['bench', 'resolvers'];
+
   // Where the window has no menu bar (Windows) nothing carries the menu's accelerators, so the page does. Like a native
   // one it fires whatever has focus, and WebView2's own meaning of the key (find bar, F11, save) is kept from it.
   function onShortcut(e: KeyboardEvent) {
     // AltGr arrives as Ctrl+Alt: it types a character, never a shortcut. The panel has no use for the main window's keys.
     const on = shell && !standalone && app.route.name !== 'panel' && app.boot?.caps.app_menu === false;
     const id = on && !e.getModifierState('AltGraph') ? menuShortcut(e) : undefined;
-    if (!id) return;
+    if (!id || (id === 'find' && !FILTERED.includes(app.route.name))) return;
     e.preventDefault();
     if (e.repeat) return;
     if (NATIVE_COMMANDS.includes(id)) nativeCommand(id);
@@ -176,8 +179,10 @@
             <div class="content boot">
               <h2>Recursa can't reach its engine</h2>
               <p class="ink-2">{app.bootError}</p>
-              {#if desktop}
-                <p class="ink-2">Quit Recursa ({isMac ? shortcut('cmd+Q') : 'right-click its tray icon and choose Exit'}) and open it again.</p>
+              {#if mobile}
+                <p class="ink-2">Close Recursa from the app switcher and open it again.</p>
+              {:else if desktop}
+                <p class="ink-2">Quit Recursa ({mac ? shortcut('cmd+Q') : 'right-click its tray icon and choose Exit'}) and open it again.</p>
               {:else}
                 <p class="ink-2">Start it from a terminal with <code>recursa</code>, then reload this page.</p>
               {/if}

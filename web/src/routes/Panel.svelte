@@ -16,9 +16,12 @@
   const border = borderMonitor({ query: () => `hours=${HOURS}` });
   const all = [res, time, border];
 
-  // Monitoring was changed elsewhere (Settings, the main window): take the saved config as the new baseline.
+  // Monitoring was changed elsewhere (Settings, the main window): take the saved config as the new baseline. Only a
+  // change made since the panel was built counts; the first load already takes the saved config.
+  let seen = app.monitorRev;
   $effect(() => {
-    if (!app.monitorRev) return;
+    if (app.monitorRev === seen) return;
+    seen = app.monitorRev;
     untrack(() => all.forEach((m) => m.reset()));
   });
 

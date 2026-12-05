@@ -21,9 +21,12 @@
     saved: (c) => (c.enabled ? `Checking ${c.servers.length} time servers every ${c.interval_min} min while Recursa runs.` : 'Time monitoring paused.'),
     clearPrompt: 'Delete all time monitoring history? This can’t be undone.',
   });
-  // The monitor was changed in Settings: take its config as the new baseline.
+  // The monitor was changed in Settings: take its config as the new baseline. Only a change made while this is shown
+  // counts; the first load already takes the saved config.
+  let seen = app.monitorRev;
   $effect(() => {
-    if (!app.monitorRev) return;
+    if (app.monitorRev === seen) return;
+    seen = app.monitorRev;
     untrack(() => mon.reset());
   });
 

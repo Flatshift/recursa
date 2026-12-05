@@ -54,7 +54,15 @@ pub fn run() {
     // Launch at login starts in the menu bar only.
     #[cfg(desktop)]
     let hidden = args.iter().any(|a| a == "--hidden");
-    let context = tauri::generate_context!();
+    #[cfg_attr(not(all(desktop, debug_assertions)), allow(unused_mut))]
+    let mut context = tauri::generate_context!();
+    // A debug build is a test copy: its own identity, so it runs beside an installed Recursa instead of handing over to
+    // it, and keeps its own WebView data (theme, sidebar, draft) and saved window state.
+    #[cfg(all(desktop, debug_assertions))]
+    {
+        let config = context.config_mut();
+        config.identifier = format!("{}.dev", config.identifier);
+    }
     // Same as the CLI's --db: use another database (the default is the shared one).
     // Calibration runs in the background (start_background), so the window needn't wait.
     let opened = db_arg(&args)
@@ -100,7 +108,13 @@ pub fn run() {
                     .with_denylist(&[shell::SETTINGS, shell::PANEL])
                     .build(),
             )
-            .plugin(tauri_plugin_autostart::Builder::new().app_name("Recursa").args(["--hidden"]).build());
+            // A debug build registers its own login item: under the same name it would point the installed app's at itself.
+            .plugin(
+                tauri_plugin_autostart::Builder::new()
+                    .app_name(if cfg!(debug_assertions) { "Recursa Dev" } else { "Recursa" })
+                    .args(["--hidden"])
+                    .build(),
+            );
     }
     let builder = builder
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -142,7 +156,8 @@ pub fn run() {
     #[cfg(desktop)]
     let builder = builder.on_window_event(|window, event| match event {
         WindowEvent::Destroyed => shell::on_window_destroyed(window.app_handle(), window.label()),
-        WindowEvent::ThemeChanged(_) => shell::sync_dock_icon(window.app_handle()),
+        // Coming forward also checks it, in case the system's notice of an appearance change was missed.
+        WindowEvent::ThemeChanged(_) | WindowEvent::Focused(true) => shell::sync_dock_icon(window.app_handle()),
         _ => {}
     });
     // A failed build leaves no context for mobile::fatal's page, and that page would need the same

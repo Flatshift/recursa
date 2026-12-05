@@ -1024,6 +1024,23 @@
       display: none;
     }
   }
+  /* A narrow browser window (the app's is never this narrow): the plan goes under the resolvers, as on iPhone. */
+  @media (max-width: 600px) {
+    .view-body {
+      flex-direction: column;
+      overflow: auto;
+    }
+    .pick,
+    .plan {
+      flex: none;
+      width: auto;
+      overflow: visible;
+    }
+    .plan {
+      border-left: 0;
+      border-top: 1px solid var(--rule);
+    }
+  }
 
   /* iPhone: one column. Resolvers, then the plan, with Start pinned at the foot of the scroll. */
   :global(html.mobile) .view-body {

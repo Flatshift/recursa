@@ -23,7 +23,8 @@ fn main() {
         // "UTC" spelled out: some systems abbreviate their name for it differently ("CUT" on Windows).
         Some(e) => run("date", &["-u", "-r", &e, "+%Y-%m-%d %H:%M UTC"])
             .or_else(|| run("date", &["-u", "-d", &format!("@{e}"), "+%Y-%m-%d %H:%M UTC"])),
-        None => run("date", &["+%Y-%m-%d %H:%M %Z"]),
+        // The local zone's name, except that Git for Windows' `date` (a Windows CI runner's) calls UTC "CUT" too.
+        None => run("date", &["+%Y-%m-%d %H:%M %Z"]).map(|s| s.replace(" CUT", " UTC")),
     }
     .unwrap_or_default();
     let build = match commit {

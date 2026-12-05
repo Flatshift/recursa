@@ -6,9 +6,9 @@ can be applied. Remove an entry here and in `tools/pending.py` once its fix is i
 
 ## Unmaintained or unsound crates under Tauri
 
-- **What:** RustSec warnings, not vulnerabilities: `paste` (RUSTSEC-2024-0436), `proc-macro-error`
-  (RUSTSEC-2024-0370), `rustls-pemfile` (RUSTSEC-2025-0134), `zvariant`, `zvariant_derive` and `zbus_names`
-  (RUSTSEC-2026-0370, -0371, -0372) are unmaintained; `glib` 0.18 is unsound (RUSTSEC-2024-0429).
+- **What:** RustSec warnings, not vulnerabilities: `paste` (RUSTSEC-2024-0436), `zvariant`, `zvariant_derive` and
+  `zbus_names` (RUSTSEC-2026-0370, -0371, -0372) are unmaintained. Tauri 2.13 removed `proc-macro-error`,
+  `rustls-pemfile` and the unsound `glib` 0.18.
 - **Where they come from:** Tauri and its Linux and build-time dependencies. Recursa calls none of them directly.
 - **Fixed when:** a Tauri update drops them from `Cargo.lock`.
 

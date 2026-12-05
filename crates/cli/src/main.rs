@@ -188,24 +188,17 @@ async fn trace(cli: &Cli, target: &str) {
         if t.reached { "reached" } else { "not reached, stopped" },
         t.elapsed_ms / 1000.0
     );
+    println!("{:>2}  {:<39}  {:>7} {:>7} {:>7}  {:>9}  network", "#", "address", "best ms", "avg ms", "last ms", "recv/sent");
     for h in &t.hops {
         let addr = h.addrs.first().map_or("*".to_string(), |a| a.to_string());
-        let who = match (h.private, h.asn) {
-            (true, _) => "your network".to_string(),
-            (_, Some(asn)) => format!("AS{asn} {}", h.holder.as_deref().unwrap_or("")),
+        let who = match (h.private, h.asn, h.holder.as_deref()) {
+            (true, ..) => "your network".to_string(),
+            (_, Some(asn), Some(name)) => format!("AS{asn} {}", holder(name)),
+            (_, Some(asn), None) => format!("AS{asn}"),
             _ => String::new(),
         };
-        println!(
-            "{:>2}  {:<39}  {:>7} {:>7} {:>7}  {}/{}  {}",
-            h.ttl,
-            addr,
-            ms(h.best_ms),
-            ms(h.avg_ms),
-            ms(h.last_ms),
-            h.recv,
-            h.sent,
-            who
-        );
+        let got = format!("{}/{}", h.recv, h.sent);
+        println!("{:>2}  {:<39}  {:>7} {:>7} {:>7}  {:>9}  {}", h.ttl, addr, ms(h.best_ms), ms(h.avg_ms), ms(h.last_ms), got, who);
     }
 }
 

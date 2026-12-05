@@ -3,7 +3,7 @@
   import { app, RESOLVER_VIEWS } from '../lib/store.svelte';
   import { selectKey } from '../lib/select';
   import { menu } from '../lib/menu.svelte';
-  import { SEPARATOR, api, menuHint, mobile } from '../lib/api';
+  import { SEPARATOR, api, menuHint, mobile, shell } from '../lib/api';
   import type { Resolver, RunState } from '../lib/types';
   import { capCell } from '../lib/cells';
   import { PUBLISHED_ONLY } from '../lib/caps';
@@ -94,8 +94,9 @@
   const picks = $derived<[string, Pick[]][]>(groups.map(([g, rs]) => [g, rs.map((r) => ({ id: r.id, name: name(r), sub: r.ipv4[0] ?? r.ipv6[0] ?? r.name }))]));
   function onKey(e: KeyboardEvent) {
     if ((e.target as HTMLElement)?.tagName === 'INPUT' || menu.open) return;
-    // ⌥⌘1–6 (Ctrl+Shift+1–6 on Windows) pick the Inspector's view; the desktop menu sends the same commands.
-    if (app.inspect && ((e.altKey && e.metaKey) || (e.ctrlKey && e.shiftKey)) && /^Digit[1-6]$/.test(e.code)) {
+    // ⌥⌘1–6 (Ctrl+Shift+1–6 elsewhere) pick the Inspector's view in a browser. In the app the menu (Mac) or the page's
+    // own shortcuts (Windows, App.svelte) send the same commands, so the key is left to them.
+    if (!shell && app.inspect && ((e.altKey && e.metaKey) || (e.ctrlKey && e.shiftKey)) && /^Digit[1-6]$/.test(e.code)) {
       e.preventDefault();
       app.resolverView = RESOLVER_VIEWS[Number(e.code.slice(5)) - 1];
     } else if (e.key === 'Escape' && app.inspect) app.inspect = null;

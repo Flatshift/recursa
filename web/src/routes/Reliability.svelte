@@ -38,9 +38,12 @@
     if (app.boot?.caps.settings_window) openSettings('monitoring');
     else app.navigate('/settings#monitoring');
   }
-  // Monitoring was switched from the menu bar: take its config as the new baseline.
+  // Monitoring was switched from the menu bar: take its config as the new baseline. Only a change made while this page
+  // is open counts; the first load already takes the saved config.
+  let seen = app.monitorRev;
   $effect(() => {
-    if (!app.monitorRev) return;
+    if (app.monitorRev === seen) return;
+    seen = app.monitorRev;
     untrack(() => mon.reset());
   });
   $effect(() => {

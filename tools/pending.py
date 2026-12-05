@@ -26,14 +26,15 @@ def ver(s):
 def locked():
     """Every package in Cargo.lock: name -> list of versions."""
     out = {}
-    for name, v in re.findall(r'^name = "([^"]+)"\nversion = "([^"]+)"', (ROOT / "Cargo.lock").read_text(), re.M):
+    for name, v in re.findall(r'^name = "([^"]+)"\nversion = "([^"]+)"', (ROOT / "Cargo.lock").read_text(encoding="utf-8"), re.M):
         out.setdefault(name, []).append(v)
     return out
 
 
 def dry_run():
     """What `cargo update` would change, without changing it."""
-    r = subprocess.run(["cargo", "update", "--dry-run"], cwd=ROOT, capture_output=True, text=True)
+    # Cargo writes UTF-8 whatever the locale; text mode alone would decode in the system code page (cp1252 on Windows).
+    r = subprocess.run(["cargo", "update", "--dry-run"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
     return r.stderr
 
 
@@ -108,7 +109,7 @@ def tauri_crates(lock, plan):
 
 
 def typescript(lock, plan):
-    pkg = json.loads((ROOT / "web/package.json").read_text())
+    pkg = json.loads((ROOT / "web/package.json").read_text(encoding="utf-8"))
     have = pkg.get("devDependencies", {}).get("typescript", "")
     if ver(have) >= (7,):
         return "resolved", f"the interface is on typescript {have}"
@@ -148,7 +149,7 @@ def main():
         rows.append(f"| {title} | {state} | {detail} |")
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
-        with open(summary, "a") as f:
+        with open(summary, "a", encoding="utf-8") as f:
             f.write("### Pending fixes (docs/PENDING.md)\n\n| Item | State | Detail |\n|---|---|---|\n")
             f.write("\n".join(rows) + "\n")
     return 0

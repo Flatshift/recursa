@@ -11,15 +11,15 @@ name = "recursa_desktop_lib"
 crate-type = ["staticlib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2.7.4", features = [] }
+tauri-build = { version = "2.8.0", features = [] }
 
 [dependencies]
 recursa-engine.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
-tauri = { version = "2.12.5", features = ["tray-icon", "image-png", "macos-private-api"] }
-tauri-plugin-dialog = "2.8.3"
+tauri = { version = "2.13.0", features = ["tray-icon", "image-png", "macos-private-api"] }
+tauri-plugin-dialog = "2.9.0"
 tauri-plugin-notification = "2.7.0"
 tauri-plugin-clipboard-manager = "2.5.0"
 
@@ -28,13 +28,17 @@ tauri-plugin-clipboard-manager = "2.5.0"
 open.workspace = true
 tauri-plugin-autostart = "2.7.0"
 tauri-plugin-single-instance = "2.5.4"
-tauri-plugin-window-state = "2.5.0"
+tauri-plugin-window-state = "2.5.1"
 
 # Only for the alert shown when the app can't start (no window exists to attach a dialog to).
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6.5"
 objc2-app-kit = "0.3.2"
 objc2-foundation = "0.3.2"
+# The handler for the system's appearance notice (the Dock icon).
+block2 = "0.6.2"
+# Tauri's own: the menu-bar glyph's icon with its pixel density, which Tauri's image type doesn't carry.
+tray-icon = { version = "0.27.0", default-features = false }
 
 # UIKit calls wry and Tauri don't make: the WKWebView's scroll view (safe-area insets) and the idle timer.
 [target.'cfg(target_os = "ios")'.dependencies]
