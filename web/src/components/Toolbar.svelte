@@ -3,8 +3,7 @@
   // left, the page's view switcher in the middle, its actions on the right.
   import type { Snippet } from 'svelte';
   import { app } from '../lib/store.svelte';
-  import { shortcut } from '../lib/keys';
-  import { mobile } from '../lib/api';
+  import { menuHint, mobile } from '../lib/api';
   import Icon from './Icon.svelte';
 
   let {
@@ -32,7 +31,7 @@
       class="tb-icon"
       aria-label={app.sidebar ? 'Hide sidebar' : 'Show sidebar'}
       aria-pressed={app.sidebar}
-      title={mobile ? undefined : `${app.sidebar ? 'Hide' : 'Show'} sidebar (${shortcut('ctrl+cmd+S')})`}
+      title={mobile ? undefined : `${app.sidebar ? 'Hide' : 'Show'} sidebar${menuHint('ctrl+cmd+S')}`}
       onclick={() => app.setSidebar(!app.sidebar, !mobile)}><Icon name={mobile ? 'menu' : 'sidebar'} size={mobile ? 20 : 16} /></button
     >
   {/if}

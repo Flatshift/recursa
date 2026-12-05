@@ -29,7 +29,7 @@
   import Shortlist, { type Pick } from '../components/Shortlist.svelte';
   import Info from '../components/Info.svelte';
   import Icon from '../components/Icon.svelte';
-  import { mobile, SEPARATOR } from '../lib/api';
+  import { menuHint, mobile, SEPARATOR } from '../lib/api';
   import { showConditions } from '../components/InstrumentStrip.svelte';
 
   const run = $derived(app.run);
@@ -404,7 +404,7 @@
             class="tb-icon"
             aria-label={app.inspect ? 'Hide inspector' : 'Show inspector'}
             aria-pressed={!!app.inspect}
-            title="{app.inspect ? 'Hide' : 'Show'} inspector ({shortcut('alt+cmd+I')})"
+            title="{app.inspect ? 'Hide' : 'Show'} inspector{menuHint('alt+cmd+I')}"
             onclick={() => app.toggleInspector()}><Icon name="inspector" size={16} /></button
           >
           <button class="btn primary" onclick={() => app.navigate('/')}>New run</button>

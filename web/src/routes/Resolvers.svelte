@@ -3,8 +3,7 @@
   import { app, RESOLVER_VIEWS } from '../lib/store.svelte';
   import { selectKey } from '../lib/select';
   import { menu } from '../lib/menu.svelte';
-  import { SEPARATOR, api, mobile } from '../lib/api';
-  import { shortcut } from '../lib/keys';
+  import { SEPARATOR, api, menuHint, mobile } from '../lib/api';
   import type { Resolver, RunState } from '../lib/types';
   import { capCell } from '../lib/cells';
   import { PUBLISHED_ONLY } from '../lib/caps';
@@ -79,8 +78,13 @@
   }
 
   let filterEl: HTMLInputElement | undefined = $state();
+  // Only a new request focuses the filter: the count stays above zero for the rest of the session, and a later visit
+  // to this page must not take the focus for a ⌘F pressed long before.
+  let found = app.findRev;
   $effect(() => {
-    if (app.findRev) filterEl?.focus();
+    if (app.findRev === found) return;
+    found = app.findRev;
+    filterEl?.focus();
   });
   // Inspecting a resolver splits the view: the shortlist on the left, its detail on the right. Phones use a sheet.
   const split = $derived(!!open && !mobile);
@@ -197,7 +201,7 @@
         class="tb-icon"
         aria-label={app.inspect ? 'Hide inspector' : 'Show inspector'}
         aria-pressed={!!app.inspect}
-        title="{app.inspect ? 'Hide' : 'Show'} inspector ({shortcut('alt+cmd+I')})"
+        title="{app.inspect ? 'Hide' : 'Show'} inspector{menuHint('alt+cmd+I')}"
         onclick={() => app.toggleInspector()}><Icon name="inspector" size={16} /></button
       >
     {/snippet}

@@ -65,14 +65,25 @@ pub fn install(app: &AppHandle, hidden: bool) -> tauri::Result<()> {
         let tray = tray.menu(&tray_menu).show_menu_on_left_click(false);
         let tray = tray.icon(tauri::image::Image::from_bytes(include_bytes!("../icons/32x32.png"))?).on_tray_icon_event(|tray, event| {
             use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
-            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, rect, .. } = event {
+            match event {
+                TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, rect, .. } => {
+                    #[cfg(windows)]
+                    toggle_panel(tray.app_handle(), rect);
+                    #[cfg(not(windows))]
+                    {
+                        let _ = rect;
+                        show_main(tray.app_handle(), None);
+                    }
+                }
+                // A double click opens the window, as a tray icon does on Windows. The first click put the panel up:
+                // it goes, and the second click's release, which arrives after this, must not bring it back.
                 #[cfg(windows)]
-                toggle_panel(tray.app_handle(), rect);
-                #[cfg(not(windows))]
-                {
-                    let _ = rect;
+                TrayIconEvent::DoubleClick { button: MouseButton::Left, .. } => {
+                    *PANEL_BLURRED.lock().unwrap() = Some(std::time::Instant::now());
+                    hide_panel(tray.app_handle());
                     show_main(tray.app_handle(), None);
                 }
+                _ => {}
             }
         });
         (tray, Toggles { monitor, login: vec![login_app, login_tray] })
@@ -264,13 +275,18 @@ pub fn show_settings(app: &AppHandle, section: Option<&str>) {
     } else {
         b
     };
-    // On Windows 11 from build 22523 the same page sits on the system's Acrylic; its native title bar stays.
+    // On Windows 11 from build 22523 the same page sits on the system's Acrylic; its native title bar stays, cleared so
+    // the Acrylic runs up through it.
     #[cfg(windows)]
     let b = if has_glass() { b.transparent(true).initialization_script(GLASS_SCRIPT).effects(acrylic()) } else { b };
     match b.build() {
         Ok(w) => {
             #[cfg(target_os = "macos")]
             crate::chrome::glass(&w, 0.0);
+            #[cfg(windows)]
+            if has_glass() {
+                clear_accent(&w, true);
+            }
             // Off macOS the app menu lands on every new window; a dialog has no use for it. Windows has none.
             #[cfg(not(any(target_os = "macos", windows)))]
             let _ = w.remove_menu();
@@ -332,13 +348,26 @@ fn build_main(app: &AppHandle, route: &str) -> tauri::Result<WebviewWindow> {
     crate::chrome::install(&w);
     #[cfg(target_os = "macos")]
     crate::chrome::glass(&w, 0.0);
+    #[cfg(windows)]
+    if has_glass() {
+        clear_accent(&w, true);
+    }
     Ok(w)
 }
 
-/// Marks the page as sitting on glass (Liquid Glass, or Acrylic on Windows) before it first paints (a document-start
-/// script runs once `<html>` exists).
+/// Marks the page as sitting on glass (Liquid Glass, or Acrylic on Windows) before it first paints. A document-start
+/// script runs once `<html>` exists in WKWebView, but before it in WebView2, where `document.documentElement` is still
+/// null: there the class goes on as soon as the element arrives.
 #[cfg(any(target_os = "macos", windows))]
-const GLASS_SCRIPT: &str = "document.documentElement.classList.add('glass');";
+const GLASS_SCRIPT: &str = "(function () {
+  var mark = function () { document.documentElement.classList.add('glass'); };
+  if (document.documentElement) return mark();
+  new MutationObserver(function (_, seen) {
+    if (!document.documentElement) return;
+    seen.disconnect();
+    mark();
+  }).observe(document, { childList: true });
+})();";
 
 /// Whether the system can put Acrylic behind a window: Windows 11 from build 22523. Older builds stay solid.
 #[cfg(windows)]
@@ -349,6 +378,30 @@ fn has_glass() -> bool {
 #[cfg(windows)]
 fn acrylic() -> tauri::utils::config::WindowEffectsConfig {
     tauri::window::EffectsBuilder::new().effect(tauri::window::Effect::Acrylic).build()
+}
+
+/// Keep the accent colour off a window on Acrylic, so the glass runs to its edges as the page's own bars already do:
+/// the title bar and the border are drawn with no colour of their own, even where Windows is set to paint them in the
+/// accent colour. The caption's text and buttons, Snap Layouts, the rounded corners and the shadow stay as the system
+/// draws them. A window with no title bar (the panel) passes `caption: false` and only loses the border.
+///
+/// Microsoft documents "no colour" for the border only; Windows 11 honours it on the title bar too, though the docs name
+/// only the default there. A build that refuses either leaves that part as the system draws it, and logs the failure.
+#[cfg(windows)]
+fn clear_accent(w: &WebviewWindow, caption: bool) {
+    use windows_sys::Win32::Graphics::Dwm::{DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR, DWMWA_COLOR_NONE, DwmSetWindowAttribute};
+    let Ok(hwnd) = w.hwnd() else { return };
+    let none: u32 = DWMWA_COLOR_NONE;
+    for (attribute, part) in [(DWMWA_CAPTION_COLOR, "title bar"), (DWMWA_BORDER_COLOR, "border")] {
+        if attribute == DWMWA_CAPTION_COLOR && !caption {
+            continue;
+        }
+        // SAFETY: a live window's handle, and a pointer to a COLORREF of the size passed.
+        let hr = unsafe { DwmSetWindowAttribute(hwnd.0 as _, attribute as _, (&raw const none).cast(), size_of::<u32>() as u32) };
+        if hr < 0 {
+            eprintln!("Couldn't clear the accent colour from the {part}: HRESULT {hr:#010x}");
+        }
+    }
 }
 
 /// The panel's width in logical px; its height starts at `PANEL_HEIGHT` and the page then asks for what it needs.
@@ -429,6 +482,10 @@ fn build_panel(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     {
         crate::chrome::round(&w, 14.0);
         crate::chrome::glass(&w, 14.0);
+    }
+    #[cfg(windows)]
+    if glass {
+        clear_accent(&w, false);
     }
     let p = w.clone();
     w.on_window_event(move |event| {

@@ -1,7 +1,7 @@
 <script lang="ts">
   // Source list: the app's places, then its runs, newest first.
   import { app } from '../lib/store.svelte';
-  import { mac, mobile, openSettings, SEPARATOR } from '../lib/api';
+  import { mac, mobile, openSettings, SEPARATOR, shell } from '../lib/api';
   import { shortcut } from '../lib/keys';
   import { menu } from '../lib/menu.svelte';
   import { ms, shortWhen } from '../lib/format';
@@ -138,7 +138,7 @@
             class:on
             aria-current={on ? 'page' : undefined}
             onclick={(e) => go(e, p.href)}
-            title={mobile ? undefined : `${p.label} (${shortcut(`cmd+${p.key}`)})`}
+            title={shell ? `${p.label} (${shortcut(`cmd+${p.key}`)})` : undefined}
           >
             <span class="ic"><Icon name={p.icon} size={mobile ? 20 : 16} /></span>
             <span>{p.label}</span>

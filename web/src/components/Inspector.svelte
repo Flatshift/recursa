@@ -10,7 +10,7 @@
   import Icon from './Icon.svelte';
   import ResolverDetail, { RESOLVER_VIEW_LABEL, VIEW_CHECK } from './ResolverDetail.svelte';
   import { app, RESOLVER_VIEWS, type ResolverView } from '../lib/store.svelte';
-  import { mobile } from '../lib/api';
+  import { menuHint, mobile } from '../lib/api';
   import { RUN_ALL_TITLE, allKinds, blocker, isRunning, runAll, runningAll } from '../lib/checks.svelte';
 
   let {
@@ -105,7 +105,7 @@
           {#if mobile}
             <button class="done" onclick={onclose}>Done</button>
           {:else}
-            <button class="tb-icon close" aria-label="Close inspector" title="Close inspector ({shortcut('alt+cmd+I')})" onclick={onclose}><Icon name="close" size={14} /></button>
+            <button class="tb-icon close" aria-label="Close inspector" title="Close inspector{menuHint('alt+cmd+I')}" onclick={onclose}><Icon name="close" size={14} /></button>
           {/if}
         </div>
       </header>

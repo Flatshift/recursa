@@ -4,6 +4,13 @@
 // in register with the real ones, which CSS enlarges while the bubble is lifted, so what passes under it is magnified.
 const PICKED = ":scope > button:is(.on, [aria-selected='true'], [aria-pressed='true'], [aria-checked='true'])";
 
+/** Where the bubble goes to cover the picked choice: the choice's left edge in the control's own content, which is
+ *  what an absolutely placed child is measured from. The two rects are in the viewport, so a control that scrolls
+ *  sideways (the Inspector's tabs in a narrow pane) adds back what it has scrolled, and a border is left out. */
+export function thumbX(seg: { left: number }, on: { left: number }, clientLeft = 0, scrollLeft = 0): number {
+  return on.left - seg.left - clientLeft + scrollLeft;
+}
+
 export function thumbs(root: HTMLElement): () => void {
   const timers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
   const copied = new WeakMap<HTMLElement, string>();
@@ -40,7 +47,7 @@ export function thumbs(root: HTMLElement): () => void {
           pill.setAttribute('aria-hidden', 'true');
           seg.prepend(pill);
         }
-        const x = `${b.left - a.left}px`;
+        const x = `${thumbX(a, b, seg.clientLeft, seg.scrollLeft)}px`;
         // On its way to another choice the bubble is lifted, as it is while pressed.
         if (seg.classList.contains('thumb') && seg.style.getPropertyValue('--thumb-x') !== x) {
           seg.classList.add('moving');

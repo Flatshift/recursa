@@ -4,6 +4,7 @@
 
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { shortcut } from './keys';
 import type { Caps } from './types';
 
 /** Running inside the desktop app rather than a browser tab. */
@@ -18,6 +19,13 @@ export const shell = desktop && !mobile;
 
 /** The macOS app, whose window has traffic lights over its top-left corner. */
 export const mac = shell && /Mac/.test(navigator.userAgent);
+
+/** A menu shortcut's label for a tooltip, as " (Ctrl+1)", where something carries the menu's shortcuts: the Mac app's
+ *  menu bar, or the page itself in the Windows app (App.svelte). A browser tab gets none, so no label: Ctrl+1 and
+ *  Ctrl+Shift+I there are the browser's own. Not for the keys a page takes itself (the views, ⌘↵). */
+export function menuHint(spec: string): string {
+  return shell ? ` (${shortcut(spec)})` : '';
+}
 
 // A launch link's fragment, which never reaches the server, carries a one-time code (`#code=`) that the server trades
 // for a session token. The token is kept in this origin's storage, which is this port's alone, so that other tabs of

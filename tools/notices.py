@@ -58,7 +58,8 @@ def cargo_packages():
     cmd = ["cargo", "metadata", "--format-version", "1", "--locked", "--manifest-path", str(ROOT / "Cargo.toml")]
     for t in TARGETS:
         cmd += ["--filter-platform", t]
-    meta = json.loads(subprocess.run(cmd, check=True, capture_output=True, text=True).stdout)
+    # Cargo writes UTF-8 whatever the locale; text mode alone would decode in the system code page (cp1252 on Windows).
+    meta = json.loads(subprocess.run(cmd, check=True, capture_output=True, text=True, encoding="utf-8").stdout)
     pkgs = {p["id"]: p for p in meta["packages"]}
     nodes = {n["id"]: n for n in meta["resolve"]["nodes"]}
     todo = [i for i in meta["workspace_members"] if pkgs[i]["name"] in SHIPPED]
@@ -82,7 +83,7 @@ def npm_packages():
     out = []
     for name in NPM:
         d = ROOT / "web/node_modules" / name
-        pj = json.loads((d / "package.json").read_text())
+        pj = json.loads((d / "package.json").read_text(encoding="utf-8"))
         out.append((name, pj["version"], pj.get("license") or "", d))
     return out
 

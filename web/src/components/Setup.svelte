@@ -216,8 +216,13 @@
     await app.refreshBoot();
   }
 
+  // Only a new request focuses the filter: the count stays above zero for the rest of the session, and a later visit
+  // to this page must not take the focus for a ⌘F pressed long before.
+  let found = app.findRev;
   $effect(() => {
-    if (app.findRev) filterEl?.focus();
+    if (app.findRev === found) return;
+    found = app.findRev;
+    filterEl?.focus();
   });
 
   function onKey(e: KeyboardEvent) {
