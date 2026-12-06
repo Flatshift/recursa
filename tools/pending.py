@@ -139,6 +139,18 @@ def patched(lock, plan):
     return "pending", "no release after " + ", ".join(f"{n} {v}" for n, v in PATCHED.items())
 
 
+def nsis_template(lock, plan):
+    # The copy names the Tauri CLI release it came from on its first line.
+    head = (ROOT / "crates/desktop/windows/installer.nsi").read_text(encoding="utf-8").splitlines()[0]
+    m = re.search(r"Tauri CLI (\d+\.\d+\.\d+)", head)
+    copied = m.group(1) if m else "?"
+    pkg = json.loads((ROOT / "web/package.json").read_text(encoding="utf-8"))
+    cli = pkg.get("devDependencies", {}).get("@tauri-apps/cli", "")
+    if ver(cli) != ver(copied):
+        return "available", f"the template is from Tauri CLI {copied}, the build uses {cli}: copy it again from that tag"
+    return "pending", f"the template matches Tauri CLI {cli}; no setting to skip the reinstall page yet"
+
+
 def data(s):
     """A workflow command's message, escaped as GitHub Actions asks."""
     return s.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
@@ -153,6 +165,7 @@ CHECKS = [
     ("Unmaintained crates under Tauri", tauri_crates),
     ("TypeScript 7", typescript),
     ("Patched tao and window-state", patched),
+    ("Our copy of Tauri's Windows installer template", nsis_template),
 ]
 
 

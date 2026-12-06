@@ -20,6 +20,16 @@ can be applied. Remove an entry here and in `tools/pending.py` once its fix is i
 - **Where:** `[patch.crates-io]` in `Cargo.toml`.
 - **Fixed when:** releases of both carry the fixes. Then delete the folders and the `[patch.crates-io]` lines.
 
+## Our copy of Tauri's Windows installer template
+
+- **What:** Tauri's NSIS installer asks whether to uninstall an older version before installing a new one, with
+  "uninstall" chosen. `crates/desktop/windows/installer.nsi` is Tauri's template with that page skipped on upgrades, as
+  Tauri's own updater does, so an upgrade installs in place.
+- **Where:** `bundle.windows.nsis.template` in `crates/desktop/tauri.windows.conf.json`.
+- **Fixed when:** Tauri offers a setting for this. Until then, each Tauri CLI update needs the template copied again
+  from its tag, with the changes marked "Recursa:" carried over; the check warns when `web/package.json` moves past
+  the version the copy names.
+
 ## TypeScript 7
 
 - **What:** the interface stays on TypeScript 6.
