@@ -4,7 +4,14 @@ import { cubicInOut, quintOut } from 'svelte/easing';
 import type { TransitionConfig } from 'svelte/transition';
 import type { Sample } from './types';
 
-export const reduceMotion = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Live binding: callers read the current setting, which follows the OS preference as it changes. Values derived at
+ *  load below are getters for the same reason. */
+export let reduceMotion = false;
+if (typeof matchMedia !== 'undefined') {
+  const mq = matchMedia('(prefers-reduced-motion: reduce)');
+  reduceMotion = mq.matches;
+  mq.addEventListener?.('change', (e) => (reduceMotion = e.matches));
+}
 
 /** Memo for the keys of a ranked list: the same array until the order really changes. An `animate:flip` each block
  *  over it reconciles (and re-measures every row) only on a re-rank, not on every frame of the live glide, which would
@@ -23,13 +30,22 @@ export const RERANK = { duration: (d: number) => (reduceMotion ? 0 : Math.min(11
 export const RERANK_GAP = 1800;
 
 /** The latency axis easing to new bounds while a run is live (the `Tween` options; log10 space). */
-export const ZOOM = { duration: reduceMotion ? 0 : 600, easing: quintOut };
+export const ZOOM = {
+  get duration() {
+    return reduceMotion ? 0 : 600;
+  },
+  easing: quintOut,
+};
 
 /** A live chart's newest stretch drawn in over about one update's time, at an even pace (the `Tween` options; slots). */
-export const REVEAL = { duration: reduceMotion ? 0 : 3000 };
+export const REVEAL = {
+  get duration() {
+    return reduceMotion ? 0 : 3000;
+  },
+};
 
 /** A gridline or axis label entering or leaving as the axis zooms. */
-export const TICK_FADE = reduceMotion ? 0 : 200;
+export const tickFadeMs = () => (reduceMotion ? 0 : 200);
 
 /** A row entering the ranked list, once its target has measured answers (`rise`). */
 const ENTER = { duration: 400, y: 8, easing: quintOut };

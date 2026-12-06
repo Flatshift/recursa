@@ -28,6 +28,9 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 - Monitoring settings show the saved value after a failed save; removing a resolver says when it fails; a malformed saved draft no longer blocks start-up.
 - Windows: start at login works when Recursa is installed in a path with spaces.
 - macOS and Windows: the sidebar no longer draws a line through the glass title and status bars.
+- Keyboard: tooltips show on focus, menus return focus when they close, and arrow keys, Home and End move through the run list. Tooltips also show on tap.
+- Reliability: a live outage's length matches the chart, and the outages table and live group headings fit on a phone.
+- Animations follow a change to the system's reduce-motion setting without a restart.
 
 ## 0.7.0 (2026-12-06)
 

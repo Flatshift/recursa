@@ -13,7 +13,11 @@
   let warmUntil = 0;
   let px = 0;
   let py = 0;
+  // The anchor's own aria-describedby, put back when the tip goes.
+  let described: string | null = null;
+  let linked = false;
 
+  const TIP_ID = 'recursa-tip';
   const shown = () => !!tip?.matches(':popover-open');
 
   function hide() {
@@ -31,6 +35,11 @@
     clearTimeout(settle);
     settle = undefined;
     if (anchor && !anchor.hasAttribute('title')) anchor.setAttribute('title', stash);
+    if (anchor && linked) {
+      if (described == null) anchor.removeAttribute('aria-describedby');
+      else anchor.setAttribute('aria-describedby', described);
+    }
+    linked = false;
     anchor = null;
     stash = '';
     muted = false;
@@ -49,6 +58,11 @@
     tip.style.left = '0px';
     tip.style.top = '0px';
     tip.showPopover();
+    if (!linked) {
+      linked = true;
+      described = anchor.getAttribute('aria-describedby');
+      anchor.setAttribute('aria-describedby', described ? `${described} ${TIP_ID}` : TIP_ID);
+    }
     const w = tip.offsetWidth;
     const h = tip.offsetHeight;
     // Cells, chips and buttons get the tip right under (or over) their box, so it reads as theirs
@@ -84,6 +98,8 @@
   }
 
   function out(e: PointerEvent) {
+    // A touch's pointer leaves as the finger lifts; the tapped tip stays until its timeout or another tap.
+    if (e.pointerType === 'touch') return;
     if (anchor && !(e.relatedTarget instanceof Node && anchor.contains(e.relatedTarget))) release();
   }
 
@@ -93,6 +109,33 @@
     py = e.clientY;
     // After a scroll or a re-render the pointer sits on something it never entered.
     if (!anchor) over(e);
+  }
+
+  // Keyboard focus shows the tip too, for focus-visible elements only (a mouse click on a button doesn't).
+  function focused(e: FocusEvent) {
+    const target = e.target as Element;
+    if (!target.matches?.(':focus-visible')) return;
+    // The anchor's own title is off it while armed, so test containment, not the title.
+    if (anchor?.contains(target)) return;
+    const t = target.closest('[title]') as HTMLElement | null;
+    const r = (t ?? target).getBoundingClientRect();
+    arm(t, r.left, r.bottom);
+  }
+
+  function blurred(e: FocusEvent) {
+    if (anchor && anchor.contains(e.target as Node) && !(e.relatedTarget instanceof Node && anchor.contains(e.relatedTarget))) release();
+  }
+
+  // A tap toggles the tip of the element under the finger at once; another tap or four seconds hides it.
+  function tap(e: PointerEvent) {
+    if (e.pointerType !== 'touch') return;
+    if (anchor?.contains(e.target as Node)) return release();
+    const t = (e.target as Element).closest?.('[title]') as HTMLElement | null;
+    arm(t, e.clientX, e.clientY);
+    if (!anchor) return;
+    clearTimeout(timer);
+    show();
+    timer = setTimeout(release, 4000);
   }
 
   // A click or a key dismisses the tip until the pointer leaves the element, as natively.
@@ -124,6 +167,9 @@
     document.addEventListener('pointerout', out, opts);
     document.addEventListener('pointermove', move, opts);
     document.addEventListener('pointerdown', dismiss, opts);
+    document.addEventListener('pointerdown', tap, opts);
+    document.addEventListener('focusin', focused, opts);
+    document.addEventListener('focusout', blurred, opts);
     document.addEventListener('keydown', dismiss, opts);
     document.addEventListener('wheel', scrolled, opts);
     document.addEventListener('scroll', scrolled, opts);
@@ -134,7 +180,10 @@
       document.removeEventListener('pointerover', over, opts);
       document.removeEventListener('pointerout', out, opts);
       document.removeEventListener('pointermove', move, opts);
+      document.removeEventListener('pointerdown', tap, opts);
       document.removeEventListener('pointerdown', dismiss, opts);
+      document.removeEventListener('focusin', focused, opts);
+      document.removeEventListener('focusout', blurred, opts);
       document.removeEventListener('keydown', dismiss, opts);
       document.removeEventListener('wheel', scrolled, opts);
       document.removeEventListener('scroll', scrolled, opts);
@@ -143,7 +192,7 @@
   });
 </script>
 
-<div bind:this={tip} class="tt" popover="manual" role="tooltip"></div>
+<div bind:this={tip} id="recursa-tip" class="tt" popover="manual" role="tooltip"></div>
 
 <style>
   .tt {

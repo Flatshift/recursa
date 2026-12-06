@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cellClass, gapCause, ownSuccess, seenAs, stopped } from './attribution';
+import { cellClass, gapCause, ownSuccess, outageEnd, seenAs, stopped } from './attribution';
 import type { MonitorCell, MonitorGap } from './types';
 
 const HOUR = 3_600_000;
@@ -80,5 +80,20 @@ describe('stopped', () => {
   it('leaves recovered outages alone and keeps a recorded cut', () => {
     expect(stopped({ recovered: now - 3_600_000, cut: false, end: 0 }, 5, now)).toBe(false);
     expect(stopped({ ...open, cut: true, end: now }, 5, now)).toBe(true);
+  });
+});
+
+describe('outageEnd', () => {
+  const MIN = 60_000;
+  it('is the recovery time once recovered', () => {
+    expect(outageEnd({ recovered: 900, cut: false, end: 500 }, 5, 10 * MIN)).toBe(900);
+  });
+  it('is one interval past the last failed check once checks stopped', () => {
+    expect(outageEnd({ recovered: null, cut: false, end: 10 * MIN }, 5, 100 * MIN)).toBe(15 * MIN);
+    expect(outageEnd({ recovered: null, cut: true, end: 10 * MIN }, 5, 12 * MIN)).toBe(15 * MIN);
+  });
+  it('is now while the outage is live', () => {
+    expect(outageEnd({ recovered: null, cut: false, end: 10 * MIN }, 5, 12 * MIN)).toBe(12 * MIN);
+    expect(outageEnd({ recovered: null, cut: false, end: 10 * MIN }, 5, 19 * MIN)).toBe(19 * MIN);
   });
 });

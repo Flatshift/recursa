@@ -450,6 +450,11 @@
     .foot > .t {
       display: none;
     }
+    .gt {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
     .who {
       grid-auto-flow: column;
       justify-content: start;

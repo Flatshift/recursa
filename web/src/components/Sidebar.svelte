@@ -80,6 +80,14 @@
   // Delete or Backspace on a focused run, as in a file list.
   function runKey(e: KeyboardEvent, r: RunRow) {
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    const to = { ArrowDown: 1, ArrowUp: -1, Home: 0, End: 0 }[e.key];
+    if (to != null) {
+      const items = [...(e.currentTarget as HTMLElement).closest('ol')!.querySelectorAll<HTMLElement>('a.run')];
+      const i = items.indexOf(e.currentTarget as HTMLElement);
+      items[e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : Math.min(items.length - 1, Math.max(0, i + to))]?.focus();
+      e.preventDefault();
+      return;
+    }
     if ((e.key === 'Delete' || e.key === 'Backspace') && done(r)) {
       e.preventDefault();
       app.deleteRun(r.id);
