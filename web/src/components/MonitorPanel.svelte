@@ -75,13 +75,31 @@
     </label>
     <label class="inline">
       Every
-      <select value={mon.cfg.interval_min} disabled={locked} onchange={(e) => mon.save({ ...mon.cfg!, interval_min: Number((e.currentTarget as HTMLSelectElement).value) })}>
+      <select
+        value={mon.cfg.interval_min}
+        disabled={mon.saving || locked}
+        onchange={async (e) => {
+          const el = e.currentTarget as HTMLSelectElement;
+          await mon.save({ ...mon.cfg!, interval_min: Number(el.value) });
+          // A failed save leaves the stored value; show it again.
+          el.value = String(mon.cfg!.interval_min);
+        }}
+      >
         {#each intervals as m}<option value={m}>{m < 60 ? `${m} min` : `${m / 60} h`}</option>{/each}
       </select>
     </label>
     <label class="inline">
       Keep
-      <select value={mon.cfg.retention_days} disabled={locked} onchange={(e) => mon.save({ ...mon.cfg!, retention_days: Number((e.currentTarget as HTMLSelectElement).value) })}>
+      <select
+        value={mon.cfg.retention_days}
+        disabled={mon.saving || locked}
+        onchange={async (e) => {
+          const el = e.currentTarget as HTMLSelectElement;
+          await mon.save({ ...mon.cfg!, retention_days: Number(el.value) });
+          // A failed save leaves the stored value; show it again.
+          el.value = String(mon.cfg!.retention_days);
+        }}
+      >
         {#each RETENTION_DAYS as d}<option value={d}>{d} days</option>{/each}
       </select>
     </label>

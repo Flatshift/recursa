@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cellClass, gapCause, ownSuccess, seenAs } from './attribution';
+import { cellClass, gapCause, ownSuccess, seenAs, stopped } from './attribution';
 import type { MonitorCell, MonitorGap } from './types';
 
 const HOUR = 3_600_000;
@@ -65,5 +65,20 @@ describe('seenAs', () => {
     expect(seenAs({ cycles: 4, shared: 0, unclear: 4 })).toBe('Unclear');
     expect(seenAs({ cycles: 4, shared: 1, unclear: 1 })).toBe('Mixed (2 of 4 cycles this resolver only)');
     expect(seenAs({ cycles: 4, shared: 2, unclear: 2 })).toBe('Several operators at once, or unclear');
+  });
+});
+
+describe('stopped', () => {
+  const now = 10 * 3_600_000;
+  const open = { recovered: null, cut: false };
+  it('keeps an outage ongoing while its failed checks are recent', () => {
+    expect(stopped({ ...open, end: now - 9 * 60_000 }, 5, now)).toBe(false);
+  });
+  it('takes an open outage with no check in two intervals as checks stopped', () => {
+    expect(stopped({ ...open, end: now - 11 * 60_000 }, 5, now)).toBe(true);
+  });
+  it('leaves recovered outages alone and keeps a recorded cut', () => {
+    expect(stopped({ recovered: now - 3_600_000, cut: false, end: 0 }, 5, now)).toBe(false);
+    expect(stopped({ ...open, cut: true, end: now }, 5, now)).toBe(true);
   });
 });

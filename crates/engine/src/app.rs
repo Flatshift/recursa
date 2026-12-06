@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::net::IpAddr;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
@@ -486,19 +487,28 @@ impl AppState {
             let _held = held;
             let plan = crate::ntp::Plan { samples, ..Default::default() };
             let app2 = app.clone();
-            let (results, consensus) = crate::ntp::run(&entries, &plan, req.nts, &cancel, &move |r| {
-                if let Some(run) = app2.ntp.lock().unwrap().as_mut() {
-                    run.results.push(r.clone());
-                    run.done += 1;
-                }
-            });
-            app.ntp_finished(&results);
+            let outcome = catch_unwind(AssertUnwindSafe(|| {
+                let (results, consensus) = crate::ntp::run(&entries, &plan, req.nts, &cancel, &move |r| {
+                    if let Some(run) = app2.ntp.lock().unwrap().as_mut() {
+                        run.results.push(r.clone());
+                        run.done += 1;
+                    }
+                });
+                app.ntp_finished(&results);
+                (results, consensus)
+            }));
             let state = {
                 let mut g = app.ntp.lock().unwrap();
                 if let Some(run) = g.as_mut() {
-                    run.results = results;
-                    run.consensus = consensus;
-                    run.status = if cancel.load(Ordering::Relaxed) { "cancelled" } else { "done" }.into();
+                    match outcome {
+                        Ok((results, consensus)) => {
+                            run.results = results;
+                            run.consensus = consensus;
+                            run.status = if cancel.load(Ordering::Relaxed) { "cancelled" } else { "done" }.into();
+                        }
+                        // Keep what was measured, but never leave the run "running".
+                        Err(_) => run.status = "failed".into(),
+                    }
                     run.finished_at = Some(bench::now_ms());
                 }
                 g.as_ref().and_then(|r| serde_json::to_value(r).ok())
@@ -599,7 +609,9 @@ impl AppState {
             run_active: self.run_active.clone(),
             on_finish: Box::new(move |s| {
                 let body = serde_json::to_string(s).unwrap_or_default();
-                app.store.save_run(&s.id, s.started_at, s.finished_at, &s.status, &bench::summary(s), &body);
+                if let Err(e) = app.store.save_run(&s.id, s.started_at, s.finished_at, &s.status, &bench::summary(s), &body) {
+                    eprintln!("Couldn't save run {}: {e}", s.id);
+                }
                 *app.active_run.lock().unwrap() = None;
                 app.cleanup_runs();
                 drop(measure);
@@ -1629,9 +1641,9 @@ pub(crate) mod tests {
         let now = bench::now_ms();
         let day = 86_400_000;
         for (i, id) in ["r1", "r2", "r3"].iter().enumerate() {
-            a.store.save_run(id, now - (3 - i as i64) * 100 * day, None, "done", &json!({}), "{}");
+            a.store.save_run(id, now - (3 - i as i64) * 100 * day, None, "done", &json!({}), "{}").unwrap();
         }
-        a.store.save_run("r4", now, None, "done", &json!({}), "{}");
+        a.store.save_run("r4", now, None, "done", &json!({}), "{}").unwrap();
         // Defaults: 50 runs, 90 days.
         let cfg = get(a.call("GET", "/api/housekeeping", Value::Null).await.unwrap());
         assert_eq!(cfg, json!({ "keep_runs": 50, "keep_days": 90 }));
@@ -1648,7 +1660,7 @@ pub(crate) mod tests {
         // Days off, keep one run: still nothing but unsaved runs beyond the newest go.
         let saved = get(a.call("PUT", "/api/housekeeping", json!({ "keep_runs": 1, "keep_days": null })).await.unwrap());
         assert_eq!(saved, json!({ "keep_runs": 1, "keep_days": null }));
-        a.store.save_run("r5", now + 1, None, "done", &json!({}), "{}");
+        a.store.save_run("r5", now + 1, None, "done", &json!({}), "{}").unwrap();
         assert_eq!(a.cleanup_runs(), 1);
         assert_eq!(ids(get(a.call("GET", "/api/runs", Value::Null).await.unwrap())), ["r5", "r1"]);
         // Out-of-range values are clamped, and a bad body is refused.
@@ -1719,7 +1731,7 @@ pub(crate) mod tests {
             "targets": [{ "resolver_id": "custom-1", "provider": "=HYPERLINK(\"x\")", "variant": "@home, v2", "transport": "udp", "family": "v4", "ip": "192.0.2.1" }],
             "samples": [{ "t": 0, "us": 1500, "k": "cached", "i": 0, "o": "ok", "at": 10, "x": false }],
         });
-        a.store.save_run("r1", bench::now_ms(), None, "done", &json!({}), &body.to_string());
+        a.store.save_run("r1", bench::now_ms(), None, "done", &json!({}), &body.to_string()).unwrap();
         let csv = a.export("r1", true).unwrap().body;
         assert_eq!(csv.lines().nth(1), Some("custom-1,\"'=HYPERLINK(\"\"x\"\")\",\"'@home, v2\",udp,v4,192.0.2.1,cached,0,ok,1.500,10,0"));
         for ext in ["", "-wal", "-shm"] {

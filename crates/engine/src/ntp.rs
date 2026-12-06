@@ -1128,11 +1128,17 @@ fn independence_groups(items: &[(&str, Option<&str>)]) -> Vec<usize> {
 /// doesn't shrink it.
 pub(crate) fn consensus(results: &mut [ServerResult]) -> Option<Consensus> {
     let votes = |r: &ServerResult| {
+        // Only addresses that answered count toward the answer rate; a dead address of a dual-stack server doesn't cost it the vote.
+        let (ok, sent) = if r.addrs.is_empty() {
+            (r.ok, r.sent)
+        } else {
+            r.addrs.iter().filter(|a| a.ok > 0).fold((0, 0), |(o, n), a| (o + a.ok, n + a.sent))
+        };
         !r.custom
             && r.offset_ms.is_some()
             && r.stratum.is_some_and(|s| (1..=3).contains(&s))
-            && r.sent > 0
-            && r.ok * 2 >= r.sent
+            && sent > 0
+            && ok * 2 >= sent
             && r.bound_ms.is_some_and(|b| b <= 50.0)
     };
     let idx: Vec<usize> = (0..results.len()).filter(|&i| votes(&results[i])).collect();
@@ -1140,7 +1146,11 @@ pub(crate) fn consensus(results: &mut [ServerResult]) -> Option<Consensus> {
     for r in results.iter_mut() {
         r.selection = None;
     }
-    if let Some(keep) = select(&spans) {
+    let selected = select(&spans);
+    // Voters whose intervals share no majority overlap can't say what the time is: no verdict, though each server
+    // still gets its deviation below.
+    let split = !spans.is_empty() && selected.is_none();
+    if let Some(keep) = selected {
         for (&i, k) in idx.iter().zip(keep) {
             results[i].selection = Some(if k { Selection::Truechimer } else { Selection::Falseticker });
         }
@@ -1182,11 +1192,11 @@ pub(crate) fn consensus(results: &mut [ServerResult]) -> Option<Consensus> {
         } else {
             Some(o - median)
         };
-        r.agrees = r.deviation_ms.zip(r.reach_ms()).filter(|_| voted >= MIN_VOTERS).map(|(d, reach)| d.abs() <= reach + bound);
+        r.agrees = r.deviation_ms.zip(r.reach_ms()).filter(|_| voted >= MIN_VOTERS && !split).map(|(d, reach)| d.abs() <= reach + bound);
     }
     // Each server still gets its deviation above, but one or two voters can't outvote a bad clock, so there is no
     // verdict on this computer's clock.
-    (voted >= MIN_VOTERS).then_some(Consensus {
+    (voted >= MIN_VOTERS && !split).then_some(Consensus {
         median_ms: median,
         spread_ms: spread,
         voters: n_voters,
@@ -1753,6 +1763,28 @@ mod tests {
     }
 
     #[test]
+    fn voters_with_no_majority_overlap_give_no_verdict() {
+        let srv = |id: &str, op: &str, offset: f64| ServerResult {
+            id: id.into(),
+            operator: op.into(),
+            offset_ms: Some(offset),
+            stratum: Some(1),
+            sent: 8,
+            ok: 8,
+            bound_ms: Some(5.0),
+            ..Default::default()
+        };
+        // 0, 20 and 40 ms, each ±5: no two overlap, so no median of them is the time.
+        let mut v = vec![srv("a", "A", 0.0), srv("b", "B", 20.0), srv("c", "C", 40.0)];
+        assert!(consensus(&mut v).is_none());
+        assert!(v.iter().all(|r| r.selection.is_none() && r.agrees.is_none()));
+        // Bring them within reach of one another and the verdict returns.
+        v[0].offset_ms = Some(16.0);
+        v[2].offset_ms = Some(24.0);
+        assert!(consensus(&mut v).is_some());
+    }
+
+    #[test]
     fn the_consensus_is_the_median_of_servers_fit_to_vote() {
         let srv = |id: &str, offset: f64, stratum: u8, ok: u32, bound: f64| ServerResult {
             id: id.into(),
@@ -1792,6 +1824,27 @@ mod tests {
         // Their deviation is still reported, even though they didn't vote.
         assert_eq!(v[3].deviation_ms, Some(898.0));
         assert!(consensus(&mut []).is_none());
+    }
+
+    #[test]
+    fn a_dead_address_does_not_cost_a_dual_stack_server_its_vote() {
+        let addr = |ip: &str, sent, ok| AddrStats { ip: ip.into(), sent, ok, ..Default::default() };
+        let srv = |id: &str, offset: f64, addrs: Vec<AddrStats>| ServerResult {
+            id: id.into(),
+            offset_ms: Some(offset),
+            stratum: Some(2),
+            sent: addrs.iter().map(|a| a.sent).sum(),
+            ok: addrs.iter().map(|a| a.ok).sum(),
+            bound_ms: Some(5.0),
+            addrs,
+            ..Default::default()
+        };
+        // One healthy address and two dead ones: 8 of 24 answered in total, but every address that answered did so fully.
+        let dual = || vec![addr("192.0.2.1", 8, 8), addr("2001:db8::1", 8, 0), addr("2001:db8::2", 8, 0)];
+        let mut v = vec![srv("a", 1.0, dual()), srv("b", 1.2, dual()), srv("c", 0.8, dual())];
+        assert!(v[0].ok * 2 < v[0].sent);
+        let c = consensus(&mut v).unwrap();
+        assert_eq!(c.voters, 3);
     }
 
     #[test]

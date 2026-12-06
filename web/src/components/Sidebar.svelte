@@ -174,7 +174,7 @@
             {#if live}
               <span class="live">Measuring…</span>
             {:else if r.summary.mode === 'extended'}
-              <span class="who" title={r.summary.verdict}>Extended · {r.summary.best ? r.summary.best.label + (r.summary.best.tied_with ? ` or ${r.summary.best.tied_with}` : '') : r.status === 'cancelled' ? 'Stopped' : 'No verdict'}</span>
+              <span class="who" title={r.summary.verdict}>Extended · {r.summary.best ? r.summary.best.label + (r.summary.best.tied_with ? ` or ${r.summary.best.tied_with}` : '') : r.status === 'cancelled' ? 'Stopped' : (r.summary.verdict?.split(':')[0] ?? 'No verdict')}</span>
             {:else if r.summary.best?.tied_with}
               <span class="who" title="Tied for fastest: too close for this run to call">{r.summary.best.label} or {r.summary.best.tied_with}</span>
             {:else if r.summary.best}

@@ -280,10 +280,12 @@ pub fn spawn(app: Arc<AppState>) -> JoinHandle<()> {
                 continue;
             }
             let now = bench::now_ms();
-            // Seed from what is recorded, so a restart doesn't probe again at once.
+            // Seed from what is recorded, so a restart doesn't probe again at once. A stamp from a clock that ran ahead counts as just now.
             if last_cycle == 0 {
-                last_cycle = app.store.border_latest().unwrap_or(0);
+                last_cycle = app.store.border_latest().unwrap_or(0).min(now);
             }
+            // A wall clock stepped back would hold the next cycle until it caught up.
+            last_cycle = last_cycle.min(now);
             let due = last_cycle + cfg.interval_min.clamp(MIN_INTERVAL_MIN, 60) as i64 * 60_000;
             if app.run_active.load(Ordering::SeqCst) || app.downloading() || now < due {
                 continue;

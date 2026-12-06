@@ -2,6 +2,23 @@
 
 Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- A resolver dropped for timeouts, or answering under 98%, is never ranked as a pick; timeouts shared with other resolvers at the same moment no longer drop one.
+- Accurate mode keeps every resolver within two rounds of the slowest, so all are measured over the same stretch of time.
+- Filter checks count a refusal as blocking only when the resolver still answers example.com, and mark a category untested when its test names stop resolving.
+- DNSSEC and rebinding checks report Inconclusive when their test zones are broken upstream; a refused ROV test name reads as not tested.
+- EDNS checks no longer read SERVFAIL or FORMERR answers as a result.
+- Extended names a winner only when it leads every other resolver, otherwise a tie or too close to call.
+- Steadiest picks the reliable resolver whose answer times vary least.
+- A saved run keeps the forwarder verdict it was made with.
+- Time: a dual-stack server with a dead address keeps its vote, and there is no clock verdict when the servers' answers don't overlap.
+- Time monitoring no longer counts sleep or a lost connection against servers, and an NTP run that crashes shows as failed.
+- Reliability no longer shows an outage as ongoing after monitoring stopped, and the monitors keep their schedule after the clock is set back.
+- Monitoring settings show the saved value after a failed save; removing a resolver says when it fails; a malformed saved draft no longer blocks start-up.
+- Windows: start at login works when Recursa is installed in a path with spaces.
+- macOS and Windows: the sidebar no longer draws a line through the glass title and status bars.
+
 ## 0.7.0 (2026-12-06)
 
 - DoT and DoH offer post-quantum key exchange (X25519MLKEM768). Handshakes can read slightly slower than in earlier runs; query latency is unchanged.

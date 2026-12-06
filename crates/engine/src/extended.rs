@@ -202,12 +202,35 @@ impl ExtendedState {
         if r.no_verdict {
             return "No verdict: too much of the run was lost to the link".into();
         }
-        match (next.call, &next.vs) {
-            (Some("slower"), Some(v)) => format!("{} has the lowest median, {:.1} ms ahead of {}", name(lead.t), v.diff, name(next.t)),
-            (Some("tie"), _) => format!("Practical tie for first: {} or {}", name(lead.t), name(next.t)),
-            (Some("unclear"), _) => format!("Too close to call: {} or {}", name(lead.t), name(next.t)),
-            _ => "No verdict".into(),
+        if !r.called() {
+            return "No verdict".into();
         }
+        let close = r.close();
+        let with = |rows: &[&Row]| std::iter::once(name(lead.t)).chain(rows.iter().map(|r| name(r.t))).collect::<Vec<_>>().join(" or ");
+        match &next.vs {
+            Some(v) if close.is_empty() => format!("{} has the lowest median, {:.1} ms ahead of {}", name(lead.t), v.diff, name(next.t)),
+            _ if close.iter().all(|r| r.call == Some("tie")) => format!("Practical tie for first: {}", with(&close)),
+            _ => format!("Too close to call: {}", with(&close)),
+        }
+    }
+}
+
+impl ExtResult {
+    /// Whether the run's own call names the lead: a clear lead, or a tie (with the other). "Too close to call",
+    /// a stopped run and a run lost to the link name nobody.
+    fn names_lead(&self) -> bool {
+        self.called() && self.close().iter().all(|r| r.call == Some("tie"))
+    }
+
+    /// Whether the run made a call: it ran to the end, kept enough, and has a second row with a call.
+    fn called(&self) -> bool {
+        self.is_final && !self.no_verdict && self.rows.iter().skip(1).any(|r| r.call.is_some())
+    }
+
+    /// The rows the lead can't be told apart from: every row not called slower. Empty when the lead is the lowest
+    /// median against all of them, not only the next.
+    fn close(&self) -> Vec<&Row> {
+        self.rows.iter().skip(1).filter(|r| r.call != Some("slower")).collect()
     }
 }
 
@@ -215,8 +238,9 @@ impl ExtendedState {
 pub(crate) fn summary(s: &bench::RunState, e: &ExtendedState) -> serde_json::Value {
     let label = |t: usize| format!("{} {}", s.targets[t].provider, s.targets[t].variant).trim().to_string();
     let r = &e.result;
-    let best = r.rows.first().filter(|_| r.is_final && !r.no_verdict).map(|lead| {
-        let tied = r.rows.get(1).filter(|n| n.call == Some("tie")).map(|n| label(n.t));
+    let best = r.rows.first().filter(|_| r.names_lead()).map(|lead| {
+        let close = r.close();
+        let tied = (!close.is_empty()).then(|| close.iter().map(|n| label(n.t)).collect::<Vec<_>>().join(" or "));
         json!({
             "resolver_id": s.targets[lead.t].resolver_id, "label": label(lead.t),
             "transport": s.targets[lead.t].transport, "composite_ms": lead.p50,
@@ -573,7 +597,8 @@ pub(crate) fn analyze(inp: &Input) -> Analysis {
     // The same ranking over the names asked once.
     let cold_slots = kept.iter().flat_map(|&b| slots(b)).filter(|&q| inp.plan.touch[q] == 0 && !dropped(q)).count();
     let (cold, cold_margin) = rank(&live, &cold_by, &kept, &vec![0; n], cold_slots >= MIN_COLD_SLOTS, call);
-    let loss_flag = matches!((rows.first(), rows.get(1)), (Some(a), Some(b)) if a.loss_pct - b.loss_pct >= 1.0);
+    // The lead lost noticeably more than some other resolver, not only the next.
+    let loss_flag = rows.first().is_some_and(|a| rows.iter().skip(1).any(|b| a.loss_pct - b.loss_pct >= 1.0));
 
     // The share answered within each threshold.
     let mut x: Vec<f64> = (0..=ECDF_STEPS).map(|k| round2(10f64.powf(k as f64 / 16.0))).collect();
@@ -1487,6 +1512,39 @@ mod tests {
             )
         });
         assert_eq!(a.result.rows[1].call, Some("unclear"));
+        // The run list then names no winner.
+        assert!(!a.result.names_lead());
+        let clear = simple(1000, |q, t| (Outcome::Ok, 20.0 + 10.0 * t as f64 + noise(q)));
+        assert_eq!(clear.result.rows[1].call, Some("slower"));
+        assert!(clear.result.names_lead());
+    }
+
+    #[test]
+    fn the_lead_is_named_only_against_every_other_row() {
+        let row = |t, call: &'static str, loss_pct| Row {
+            t,
+            sent: 1000,
+            lost: 0,
+            loss_pct,
+            blocked: 0,
+            p50: Some(20.0),
+            p90: None,
+            p95: None,
+            vs: Some(Vs { diff: 2.0, lo: 1.0, hi: 3.0 }),
+            call: Some(call),
+        };
+        let res = |calls: [&'static str; 2]| ExtResult {
+            is_final: true,
+            rows: vec![row(0, "lead", 0.0), row(1, calls[0], 0.0), row(2, calls[1], 0.0)],
+            ..Default::default()
+        };
+        // The next row is slower but the third is tied: a tie between the lead and the third, not a lowest median.
+        let r = res(["slower", "tie"]);
+        assert_eq!(r.close().iter().map(|r| r.t).collect::<Vec<_>>(), [2]);
+        assert!(r.names_lead());
+        // Any unclear row makes it too close to call, and the run list names nobody.
+        assert!(!res(["slower", "unclear"]).names_lead());
+        assert!(res(["slower", "slower"]).close().is_empty());
     }
 
     #[test]

@@ -86,6 +86,8 @@ fn verdict(
     match (lookup, complete) {
         (Some(Lookup::Local(e)), _) => (Status::NotTested, format!("The test query never left this computer: {e}")),
         (Some(Lookup::Timeout), _) if !answered_this_run => (Status::NotTested, "The resolver didn't answer the test name".into()),
+        // A refusal is the resolver's policy toward this client, not route-origin filtering: the name never left it.
+        (Some(Lookup::Answered { err, .. }), _) if err == "REFUSED" => (Status::NotTested, "The resolver refused the test name".into()),
         (Some(_), Some((true, msg))) => (Status::Filtered, msg.clone()),
         (Some(_), Some((false, msg))) => (Status::Unfiltered, msg.clone()),
         _ => match unreachable {
@@ -515,10 +517,13 @@ mod tests {
         assert_eq!(v(Some(&Lookup::Timeout), Some(&no), true, true), (Status::Unfiltered, "msg".into()));
         assert_eq!(v(Some(&ans), None, true, true), (Status::NotTested, "Check My DNS didn't finish".into()));
         assert_eq!(v(None, None, true, false), (Status::NotTested, "Check My DNS unreachable: refused".into()));
+        let refused = Lookup::Answered { ok: false, err: "REFUSED".into() };
+        assert_eq!(v(Some(&refused), Some(&yes), true, true), (Status::NotTested, "The resolver refused the test name".into()));
     }
 
     #[tokio::test]
     async fn connect_says_why() {
+        crate::install_crypto_provider();
         let ws = client();
         // Nothing listens on a port once its listener is gone.
         let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();

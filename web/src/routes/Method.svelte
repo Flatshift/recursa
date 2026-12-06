@@ -149,9 +149,9 @@
       <h3>Fairness</h3>
       <ul>
         <li><b>Warm-up first.</b> Each target gets some queries that Recursa does not record. They fill the ARP, NAT and route caches, and put popular names into the resolver's cache. Recursa removes a target that never answers at this step, so the run does not wait on its timeouts.</li>
-        <li><b>Interleaved rounds.</b> Each round sends one query to each target, in a new random order. Short congestion on your link thus hits resolvers at random, not the one under test at that moment.</li>
+        <li><b>Interleaved rounds.</b> Each target is asked in rounds, and no target runs more than two rounds ahead of the slowest one still measuring. Every resolver is measured over the same stretch of time, so short congestion on your link hits them all, not whichever one happened to be running.</li>
         <li><b>Identical work.</b> All resolvers get the same cached names. Uncached and TLD names are new for each query, but come from the same zones, so each one costs the same.</li>
-        <li><b>Accurate pacing.</b> One query in flight per resolver, and sends to different resolvers at least 4 ms apart, so queries never wait in a queue on your own link and a slow resolver never holds up the others. Quick mode allows up to eight in flight with 1 ms between sends.</li>
+        <li><b>Accurate pacing.</b> One query in flight per target (each transport of a resolver is its own target), and sends at least 4 ms apart, so queries never wait in a queue on your own link. A slow resolver sets the pace of the rounds, but no query waits behind its answers. Quick mode allows up to eight in flight with 1 ms between sends.</li>
         <li><b>Network silence.</b> During measured phases, Recursa sends no other network requests, except the gateway ping every 100 ms for the link check. Status pages, Team Cymru lookups and threat feeds wait or use their cache.</li>
       </ul>
     </section>
@@ -384,8 +384,11 @@
           and testsafebrowsing.appspot.com (Google). For phishing: phishing.testcategory.com (Cloudflare) and internetbadguys.com (Cisco OpenDNS).
           For adult content: nudity.testcategory.com (Cloudflare) and exampleadultsite.com (Cisco OpenDNS). The adult-content check is off until
           you turn it on, since the network can see its lookups. The test domains host nothing harmful and resolve normally through an unfiltered
-          resolver. A block is NXDOMAIN, REFUSED, an empty answer, a sinkhole address, a known block page (Cisco, AdGuard or DNS4EU) or an EDE
-          code 15–18. Each service mostly blocks only its own names, so one blocked name confirms malware or phishing blocking. It does not say
+          resolver. Each run checks that through 8.8.8.8 (or 1.1.1.1) over DoT and leaves out any name that no longer does, and checks
+          that dnssec-failed.org still fails validation and that localtest.me and sslip.io still answer as designed; a test whose zone
+          changed shows as Inconclusive or Not tested rather than as every resolver's behaviour. A block is NXDOMAIN, REFUSED, an empty answer, a sinkhole address, a known block page (Cisco, AdGuard or DNS4EU) or an EDE
+          code 15–18. A REFUSED counts only if the resolver still answers example.com right after; otherwise it is refusing everything from
+          here (a rate limit), and the name is left undecided. Probe queries go out at least 20 ms apart. Each service mostly blocks only its own names, so one blocked name confirms malware or phishing blocking. It does not say
           how much a resolver catches. Ad blocking needs at least half the ad hosts. A check the run left off shows as Not tested.
         </li>
         <li>
@@ -555,8 +558,8 @@
         offset ± its error ceiling, and keeps the intervals that overlap with a majority. A <b>falseticker</b> cannot be correct if
         the majority is correct. Recursa measures it against the consensus, but it does not vote. Voters that would fail together
         count as one. Servers of one operator, and servers with the same upstream (the same reference ID at stratum 2 or 3), share
-        one vote in the median. A verdict needs three of these independent voices, not three servers. With fewer than three, there
-        is no verdict on your clock.
+        one vote in the median. A verdict needs three of these independent voices, not three servers. With fewer than three, or
+        when no majority of the intervals overlaps, there is no verdict on your clock.
       </p>
       <p>
         Your clock's error is that median. Its uncertainty is not how closely the voters agree, because Recursa reaches all of them

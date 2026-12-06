@@ -7,6 +7,7 @@
 //! told us to stop is left alone here too.
 
 use crate::app::{AppState, StopOnDrop};
+use crate::attribution::{GapWatch, Verdict};
 use crate::bench;
 use crate::lock;
 use crate::ntp::{self, Consensus, Entry, Plan, Selection, ServerResult, quantile, sorted};
@@ -87,6 +88,8 @@ pub fn spawn(app: Arc<AppState>) -> JoinHandle<()> {
         let mut last_cycle = 0i64;
         let mut owner: Option<lock::Guard> = None;
         let mut seen = None;
+        // Sleep and the wake after it are no server's fault: a cycle across either is thrown away, as the DNS monitor does.
+        let mut watch = GapWatch::default();
         loop {
             tokio::time::sleep(Duration::from_secs(10)).await;
             // Another process may have switched it on or off: re-read once something has written to the database.
@@ -98,15 +101,20 @@ pub fn spawn(app: Arc<AppState>) -> JoinHandle<()> {
                 owner = None;
                 // Switched on again, seed afresh from what is recorded (nothing, once the data is cleared).
                 last_cycle = 0;
+                watch = GapWatch::default();
                 continue;
             }
+            // Fed on every tick, including those skipped below, so a paused stretch isn't read as a stall.
+            let ready = watch.tick(crate::monitor::reading());
             let now = bench::now_ms();
-            // Seed from what is recorded, so a restart doesn't ask again at once.
+            // Seed from what is recorded, so a restart doesn't ask again at once. A stamp from a clock that ran ahead counts as just now.
             if last_cycle == 0 {
-                last_cycle = app.store.ntp_latest().unwrap_or(0);
+                last_cycle = app.store.ntp_latest().unwrap_or(0).min(now);
             }
+            // A wall clock stepped back would hold the next cycle until it caught up.
+            last_cycle = last_cycle.min(now);
             let due = last_cycle + cfg.interval_min.clamp(MIN_INTERVAL_MIN, 1440) as i64 * 60_000;
-            if app.run_active.load(Ordering::SeqCst) || app.downloading() || now < due {
+            if app.run_active.load(Ordering::SeqCst) || app.downloading() || now < due || !ready {
                 continue;
             }
             if owner.is_none() {
@@ -119,6 +127,7 @@ pub fn spawn(app: Arc<AppState>) -> JoinHandle<()> {
             let (entries, _skipped) = app.ntp_guard(&cfg.entries());
             if !entries.is_empty() {
                 // Only a cycle that asks someone uses up the interval; servers all resting are tried again soon.
+                let before = last_cycle;
                 last_cycle = now;
                 // Switching monitoring off, clearing its record or quitting (this task dropped) stops the cycle.
                 let cancel = Arc::new(AtomicBool::new(false));
@@ -142,7 +151,13 @@ pub fn spawn(app: Arc<AppState>) -> JoinHandle<()> {
                 app.ntp_finished(&results);
                 let stale =
                     cancel.load(Ordering::SeqCst) || app.ntp_epoch.load(Ordering::SeqCst) != epoch || !app.ntp_monitor.borrow().enabled;
-                if !stale {
+                let answered = results.iter().any(|r| r.ok > 0);
+                let kept = matches!(watch.end_cycle(crate::monitor::reading(), answered), Verdict::Keep(_));
+                if !kept {
+                    // Asked again once the watch allows, not a whole interval later.
+                    last_cycle = before;
+                }
+                if !stale && kept && !network_down(&results) {
                     let (rows, clock) = rows(bench::now_ms(), &results, consensus.as_ref());
                     app.store.ntp_record(&rows, clock.as_ref());
                 }
@@ -150,6 +165,13 @@ pub fn spawn(app: Arc<AppState>) -> JoinHandle<()> {
             app.store.ntp_prune(now - cfg.retention_days as i64 * 86_400_000);
         }
     })
+}
+
+/// Every server asked went unanswered at once: this computer's link, not the servers. With one server the two can't
+/// be told apart, so its silence is recorded.
+fn network_down(results: &[ServerResult]) -> bool {
+    let asked: Vec<&ServerResult> = results.iter().filter(|r| !r.nts_only).collect();
+    asked.len() >= 2 && asked.iter().all(|r| r.ok == 0)
 }
 
 /// One cycle: one query per address, no NTS handshake.
@@ -463,6 +485,16 @@ mod tests {
         let c = history(&[], &day, 0, 24 * H).clock;
         assert!((c.trend_ms_per_hour.unwrap() - 2.0).abs() < 1e-9);
         assert_eq!(c.cycles, 24);
+    }
+
+    #[test]
+    fn a_cycle_where_every_server_failed_is_the_link_not_the_servers() {
+        let r = |id: &str, ok: u32| ServerResult { id: id.into(), ok, sent: 1, ..Default::default() };
+        assert!(network_down(&[r("a", 0), r("b", 0)]));
+        assert!(!network_down(&[r("a", 0), r("b", 1)]), "one answered: the other's silence is its own");
+        assert!(!network_down(&[r("a", 0)]), "one server alone can't tell its outage from the link's");
+        let nts = ServerResult { id: "n".into(), nts_only: true, ..Default::default() };
+        assert!(!network_down(&[r("a", 0), nts]), "an NTS-only entry isn't asked");
     }
 
     #[test]

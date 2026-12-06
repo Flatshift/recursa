@@ -379,14 +379,23 @@ impl Store {
         );
     }
 
-    pub fn save_run(&self, id: &str, started_at: i64, finished_at: Option<i64>, status: &str, summary: &serde_json::Value, body: &str) {
+    pub fn save_run(
+        &self,
+        id: &str,
+        started_at: i64,
+        finished_at: Option<i64>,
+        status: &str,
+        summary: &serde_json::Value,
+        body: &str,
+    ) -> rusqlite::Result<()> {
         let c = self.conn.lock().unwrap();
-        let _ = c.execute(
+        c.execute(
             "INSERT INTO runs(id, started_at, finished_at, status, summary, body) VALUES(?1,?2,?3,?4,?5,?6)
              ON CONFLICT(id) DO UPDATE SET started_at=excluded.started_at, finished_at=excluded.finished_at,
                status=excluded.status, summary=excluded.summary, body=excluded.body",
             params![id, started_at, finished_at, status, summary.to_string(), body],
-        );
+        )
+        .map(|_| ())
     }
 
     /// Mark a run as saved (kept by hand) or not. False if there is no such run.
@@ -1413,7 +1422,7 @@ pub(crate) mod tests {
         let path = temp_path();
         let store = Store::open(path.clone()).unwrap();
         for (i, id) in ["r1", "r2", "r3", "r4", "r5"].iter().enumerate() {
-            store.save_run(id, 1_000 * (i as i64 + 1), None, "done", &serde_json::json!({}), "{}");
+            store.save_run(id, 1_000 * (i as i64 + 1), None, "done", &serde_json::json!({}), "{}").unwrap();
         }
         assert!(store.set_run_saved("r2", true));
         assert!(!store.set_run_saved("nope", true));
@@ -1441,9 +1450,9 @@ pub(crate) mod tests {
     fn a_saved_mark_outlives_the_run_being_rewritten() {
         let path = temp_path();
         let store = Store::open(path.clone()).unwrap();
-        store.save_run("r1", 1, None, "running", &serde_json::json!({}), "{}");
+        store.save_run("r1", 1, None, "running", &serde_json::json!({}), "{}").unwrap();
         assert!(store.set_run_saved("r1", true));
-        store.save_run("r1", 1, Some(2), "done", &serde_json::json!({}), "{}");
+        store.save_run("r1", 1, Some(2), "done", &serde_json::json!({}), "{}").unwrap();
         let rows = store.list_runs(1);
         assert!(rows[0].saved && rows[0].status == "done");
         remove(&path);

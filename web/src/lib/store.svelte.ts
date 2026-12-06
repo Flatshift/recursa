@@ -270,7 +270,16 @@ class AppState {
       this.bootError = null;
       // The menu-bar panel only reads the monitors; it has no setup and must not announce a run the main window does.
       if (this.route.name === 'panel') return;
-      const saved = readLocal<RunConfig | null>('recursa.draft', null);
+      let saved = readLocal<RunConfig | null>('recursa.draft', null);
+      // A malformed saved draft would throw below and keep boot failing; drop it and start from the defaults.
+      if (saved && !Array.isArray(saved.resolvers)) {
+        try {
+          localStorage.removeItem('recursa.draft');
+        } catch {
+          /* storage unavailable */
+        }
+        saved = null;
+      }
       const ids = new Set(this.boot.resolvers.map((r) => r.id));
       // A custom entry folded into another row (the system resolver's, or a catalog entry's) is selected as that row.
       const folded = new Map(this.boot.resolvers.flatMap((r) => [r.custom_id, ...(r.aliases ?? [])].filter((c) => c).map((c) => [c!, r.id] as const)));

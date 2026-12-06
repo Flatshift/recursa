@@ -331,8 +331,10 @@ pub(crate) struct Spread {
 impl Spread {
     /// The check due at `now` among `n` resolvers, each checked once per `every`. Timed from the current interval, so
     /// shortening it applies at once.
-    pub(crate) fn due(&self, now: i64, n: usize, every: i64) -> Option<Check> {
+    pub(crate) fn due(&mut self, now: i64, n: usize, every: i64) -> Option<Check> {
         let step = if self.round { every } else { every / n.max(1) as i64 };
+        // A wall clock stepped back leaves `at` ahead of now: time from now instead of waiting for the clock to catch up.
+        self.at = self.at.min(now);
         if now < self.at + step {
             return None;
         }
@@ -718,6 +720,19 @@ mod tests {
     fn one_resolver_or_none_is_checked_as_a_round() {
         assert_eq!(Spread::default().due(1_000_000_000, 0, 60_000), Some(Check::All));
         assert_eq!(Spread::default().due(1_000_000_000, 1, 60_000), Some(Check::All));
+    }
+
+    #[test]
+    fn a_clock_stepped_back_delays_a_check_by_one_slot_at_most() {
+        let t0 = 1_000_000_000;
+        let mut s = Spread::default();
+        s.done(t0, 4, 60_000, None);
+        // An hour back: the next check comes a slot from now, not an hour and a slot.
+        let back = t0 - 3_600_000;
+        assert_eq!(s.due(back, 4, 60_000), None);
+        assert_eq!(s.due(back + 15_000, 4, 60_000), Some(Check::One(1)));
+        s.done(back + 15_000, 4, 60_000, None);
+        assert_eq!(s.due(back + 30_000, 4, 60_000), Some(Check::One(2)));
     }
 
     #[test]
