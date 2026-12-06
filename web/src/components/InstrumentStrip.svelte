@@ -133,7 +133,7 @@
       {#if vpn}<span class="check flag">VPN <span class="dim wide">{iface?.interface}</span></span>{/if}
       <span class="check" class:alert={caught} class:calm={!caught}>
         {#if !icpt}<span class="dim">Port 53 …</span>
-        {:else if icpt.verdict === 'direct'}<span class="dim">Port 53</span> direct
+        {:else if icpt.verdict === 'direct'}<span class="dim">Port 53</span> not intercepted
         {:else if icpt.verdict === 'intercepted'}<Icon name="warn" size={12} /> Port 53 intercepted
         {:else if icpt.verdict === 'partial'}<Icon name="warn" size={12} /> Port 53 partly intercepted
         {:else}<span class="dim">Port 53 unknown</span>{/if}
@@ -223,7 +223,7 @@
         {/if}
         {#if failed}<small>{leakError}</small>
         {:else if leak?.verdict === 'match'}
-          <small>Lookups leave through {named(leak.system)}, the same way the system resolvers send them.</small>
+          <small>The test names reached authoritative servers through {named(leak.system)}, as the system resolvers would send them. A split setup that sends some names elsewhere wouldn't show here.</small>
         {:else if leak?.verdict === 'mismatch'}
           <small>
             Lookups also leave through {named(leak.system.filter((s) => s.expected === false))}, which the system resolvers didn't show. A VPN or profile resolver, an IPv6 resolver or a second upstream can cause this.
@@ -259,7 +259,7 @@
     <dd class:warn={caught}>
       {#if caught}<Icon name="warn" size={13} />{/if}
       {#if !icpt}Checking…
-      {:else if icpt.verdict === 'direct'}Direct
+      {:else if icpt.verdict === 'direct'}No interception seen
       {:else if icpt.verdict === 'intercepted'}Intercepted
       {:else if icpt.verdict === 'partial'}Partly intercepted
       {:else}Unknown{/if}
@@ -267,7 +267,7 @@
       <small>
         {caught
           ? 'A device on this network answers plain DNS meant for other resolvers. UDP rows are measured but not ranked.'
-          : 'Plain DNS reaches the resolvers you address; no device on this network answers for them.'}
+          : 'Test queries to three public resolvers reached them directly. A device that answers only some names or addresses could still go unseen.'}
       </small>
     </dd>
 

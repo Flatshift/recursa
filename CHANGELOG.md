@@ -4,6 +4,13 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 
 ## 0.7.1 (2026-12-06)
 
+- A DoH or DoT answer re-asked after a dropped connection no longer counts as a fast uncached or TLD answer.
+- Plain DNS: a reply that arrives just before the timeout is read instead of counted as lost, and a bad kernel timestamp falls back to the app's own clock.
+- The network-blip rule scales with the number of resolvers, so a flaky resolver's own timeouts aren't excused in large runs; warm-up queries are paced like the measured ones.
+- Ad blocking, QNAME minimisation, route-origin filtering, DNS Cookies and NSID no longer report a result from too few or ambiguous answers; over DoT or DoH a missing cookie reads "Not seen".
+- Extended names a resolver dropped mid-run, says "Ended early" when that leaves too few to compare, and counts a timeout against the resolver that timed out.
+- Resolver monitoring no longer counts a failure the confirming round cleared, and Reliability describes uptime as a share of checks.
+- Clearer wording on port 53 interception, DNS leaks, the timing floor, cacheable probe names and single-resolver runs.
 - The speed score caps each answer at four times its test's median, so a few more slow answers no longer make the score jump.
 - Timeouts and failed answers cost what their test is worth in the mix: a TLD timeout counts for less than a cached one.
 - A tie is judged on 2,000 redraws of the run's rounds, pairing the resolvers round by round, and every resolver within the run's variation of the fastest is named.

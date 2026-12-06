@@ -423,6 +423,9 @@ export interface ExtGroup {
 
 export interface ExtResult {
   final: boolean;
+  /** Resolvers stopped mid-run for refusing, and whether that ended the run. Absent in runs from before 0.7.1. */
+  left_out?: number[];
+  ended_by_drop?: boolean;
   no_verdict: boolean;
   margin: number;
   loss_flag: boolean;

@@ -1,7 +1,7 @@
 // The UI's scoring functions mirror bench.rs; these port the engine's tests step for step, with the same numbers.
 
 import { describe, it, expect } from 'vitest';
-import { CONNECTION_SHARE, CDN_ROUND_TRIPS, HIT_SHARE, PART_WEIGHTS, TESTS, TIMEOUT_COST_MS, WEIGHTS, buildRows, compositeOf, excused, failureCost, perLookupOf, rank, tiedWith, verdict, winsorMean, type Dist } from './verdict';
+import { CONNECTION_SHARE, CDN_ROUND_TRIPS, HIT_SHARE, PART_WEIGHTS, TESTS, TIMEOUT_COST_MS, WEIGHTS, buildRows, blipNeed, compositeOf, excused, failureCost, perLookupOf, rank, tiedWith, verdict, winsorMean, type Dist } from './verdict';
 import { ms } from './format';
 import type { Outcome, RunState, TestKind } from './types';
 
@@ -195,6 +195,23 @@ describe('failed answers and blips', () => {
     // Four transports of one resolver failing together are one resolver's limit, not a blip.
     const four = sampleRun(['a', 'a', 'a', 'a'], [0, 1, 2, 3].flatMap((t) => blipped(t, 5000 + t * 100)));
     expect(excused(four).size).toBe(0);
+  });
+
+  it('mirrors the_blip_bar_scales_with_the_resolvers_measuring', () => {
+    // `n` resolvers each answer 5 queries; the first `failing` of them also time out inside one bucket.
+    const count = (n: number, failing: number) => {
+      const samples = Array.from({ length: n }, (_, t) => [
+        ...Array.from({ length: 5 }, (_, i) => ({ t, i, o: 'ok' as Outcome, at: i * 10 })),
+        ...(t < failing ? [{ t, i: 5, o: 'timeout' as Outcome, at: 5000 + t * 100 }] : []),
+      ]).flat();
+      return excused(sampleRun(Array.from({ length: n }, (_, i) => `r${i}`), samples)).size;
+    };
+    expect([4, 6, 7, 12].map(blipNeed)).toEqual([3, 3, 4, 6]);
+    expect(count(4, 3)).toBe(3);
+    expect(count(6, 3)).toBe(3);
+    expect(count(12, 3)).toBe(0);
+    expect(count(12, 5)).toBe(0);
+    expect(count(12, 6)).toBe(6);
   });
 
   it('mirrors a_neterr_streak_is_a_tld_stall', () => {
@@ -693,5 +710,12 @@ describe('verdict: Steadiest', () => {
     ]);
     const steady = verdict(r, buildRows(r)).picks.find((p) => p.goal === 'Steadiest')!;
     expect(steady.name).toBe('B');
+  });
+});
+
+describe('verdict: one resolver', () => {
+  it('says there is nothing to compare rather than calling it fastest', () => {
+    const r = fakeRun([{ id: 'a', provider: 'A', ms: { cached: same(30, 10), uncached: same(30, 20), tld: same(30, 20) } }]);
+    expect(verdict(r, buildRows(r)).sentence).toBe('A is the only resolver that answered reliably, so there is nothing to compare it with.');
   });
 });

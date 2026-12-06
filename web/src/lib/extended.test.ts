@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asksOf, gapSeconds, markPath, minutesLeft, sentOf, chartOf, chartsOf, slowsOf, colourOf, ecdfPoints, groupsOf, markOf, minutesOf, plannedSlots, rangeOf, shortlist, slotOf, toggled, verdictOf, orList } from './extended';
+import { asksOf, gapSeconds, markPath, minutesLeft, sentOf, chartOf, chartsOf, slowsOf, leftOutNote, colourOf, ecdfPoints, groupsOf, markOf, minutesOf, plannedSlots, rangeOf, shortlist, slotOf, toggled, verdictOf, orList } from './extended';
 import type { ExtBin, ExtRow } from './types';
 
 const cell = (p50: number | null, sent = 50, lost = 0) => ({ sent, lost, p5: p50, p25: p50, p50, p75: p50, p95: p50 });
@@ -213,6 +213,19 @@ describe('slowsOf', () => {
     expect(slowsOf(ext(bins), remote).map((s) => [s.t0, s.t1])).toEqual([[120000, 195000]]);
     expect(slowsOf(ext(bins.filter((b) => b.at !== 10 * 15000)), remote)).toHaveLength(1);
   });
+  it('takes the window from the bins\' own times, not the chart grid', () => {
+    // After a sleep the bins start 4 s off the grid: slotOf would round them half a bin away.
+    const off = 4000;
+    const bins = run([8, 9, 10, 11]).map((b) => (b.at >= 8 * 15000 ? { ...b, at: b.at + off, end: b.end + off } : b));
+    expect(slowsOf(ext(bins), remote).map((s) => [s.t0, s.t1])).toEqual([[120000 + off, 180000 + off]]);
+    // Host rows just before the shifted start belong to no slow stretch; the ones after it do.
+    const rows: [number, number | null, number, number | null, number | null, number | null, number | null][] = Array.from({ length: 60 }, (_, i) => [
+      120000 + off + i * 1000, 0, 0, 0, 0, 0, 200_000,
+    ]);
+    const early: typeof rows = rows.map((r, i) => [120000 + off - 20000 + i * 100, ...r.slice(1)] as (typeof rows)[number]);
+    expect(slowsOf(ext(bins), remote, { samples: [], p50: 5, host: { samples: rows } })[0].kind).toBe('wifi');
+    expect(slowsOf(ext(bins), remote, { samples: [], p50: 5, host: { samples: early.slice(0, 40) } })[0].kind).toBe('shared');
+  });
   it('ignores a removed bin', () => {
     const bins = run([8, 9]);
     bins[9] = { ...bins[9], removed: true };
@@ -245,5 +258,25 @@ describe('slowsOf', () => {
   it('leaves out a slowdown under 3 ms', () => {
     const bins = Array.from({ length: 20 }, (_, i) => rb(i, i >= 8 && i < 12 ? [6.5, 8] : [4, 5]));
     expect(slowsOf(ext(bins), [false, false])).toEqual([]);
+  });
+});
+
+describe('leftOutNote', () => {
+  const names = ['Alpha', 'Beta', 'Gamma'];
+  it('is null when nothing was dropped, and for runs from before it', () => {
+    expect(leftOutNote({}, names)).toBeNull();
+    expect(leftOutNote({ left_out: [], ended_by_drop: false }, names)).toBeNull();
+  });
+  it('names the dropped resolver and why', () => {
+    expect(leftOutNote({ left_out: [2] }, names)).toBe(
+      'Gamma was left out after it began refusing lookups, which is usually a rate limit. The figures compare the others.',
+    );
+    expect(leftOutNote({ left_out: [1, 2] }, names)).toContain('Beta and Gamma were left out after they began');
+  });
+  it('says the run ended because too few were left, not that it was stopped', () => {
+    const n = leftOutNote({ left_out: [1], ended_by_drop: true }, names)!;
+    expect(n).toContain('Beta began refusing lookups');
+    expect(n).toContain('fewer than two resolvers were left to compare and the run ended');
+    expect(n).not.toMatch(/stopped/i);
   });
 });

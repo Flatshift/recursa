@@ -32,31 +32,42 @@ export const CDN_ROUND_TRIPS = 3;
  *  about a second before asking again, so each one adds that, spread over every query sent. */
 export const TIMEOUT_COST_MS = 1000;
 /** Failures from this many distinct resolvers inside one window of this length are a network blip from here, excused
- *  and counted as nothing (mirrors `BLIP_WINDOW_MS` and `BLIP_RESOLVERS`). */
+ *  and counted as nothing; with many resolvers measuring, this share of them instead (mirrors `BLIP_WINDOW_MS`,
+ *  `BLIP_RESOLVERS` and `BLIP_SHARE`). */
 const BLIP_WINDOW_MS = 2000;
 const BLIP_RESOLVERS = 3;
+const BLIP_SHARE = 0.5;
+/** Distinct resolvers that must fail in one bucket for a blip, with `n` resolvers measuring in the test (as `blip_need`). */
+export function blipNeed(n: number): number {
+  return Math.max(BLIP_RESOLVERS, Math.ceil(BLIP_SHARE * n));
+}
 /** The blip rule as the UI states it, so the copy follows the constants. */
-export const BLIP_RULE = `Failures that hit ${BLIP_RESOLVERS} or more resolvers within the same ${BLIP_WINDOW_MS / 1000} seconds are a network blip from here and count as nothing.`;
+export const BLIP_RULE = `Failures that hit at least ${BLIP_RESOLVERS} resolvers, or half of them when more than ${BLIP_RESOLVERS / BLIP_SHARE} are measured, within the same ${BLIP_WINDOW_MS / 1000} seconds are a network blip from here and count as nothing.`;
 /** Whether an outcome costs in the score: no usable answer, and the cause sits at the resolver or on the path to it
  *  (mirrors `Outcome::costs`). A filter's block or rewrite is the resolver doing as configured. */
 function costs(o: Outcome): boolean {
   return o === 'servfail' || o === 'refused' || o === 'rcode' || o === 'neterr' || o === 'unreachable';
 }
-/** Indices into `run.samples` of failures that hit `BLIP_RESOLVERS` or more distinct resolvers within one
- *  `BLIP_WINDOW_MS` bucket (as `excuse_blips`). The engine sets the flag when the phase closes; the live view computes it. */
+/** Indices into `run.samples` of failures that hit `blipNeed` or more distinct resolvers within one `BLIP_WINDOW_MS`
+ *  bucket of a test (as `excuse_blips`). The engine sets the flag when the phase closes; the live view computes it. */
 export function excused(run: RunState): Set<number> {
   const failed = (o: Outcome) => o === 'timeout' || costs(o);
-  const buckets = new Map<number, Set<string>>();
+  const measuring = new Map<string, Set<string>>();
+  const buckets = new Map<string, Set<string>>();
+  const key = (s: { k: string; at: number }) => `${s.k}/${Math.floor(s.at / BLIP_WINDOW_MS)}`;
   run.samples.forEach((s) => {
     const id = run.targets[s.t]?.resolver_id;
-    if (id == null || !failed(s.o)) return;
-    const b = Math.floor(s.at / BLIP_WINDOW_MS);
+    if (id == null) return;
+    if (!measuring.has(s.k)) measuring.set(s.k, new Set());
+    measuring.get(s.k)!.add(id);
+    if (!failed(s.o)) return;
+    const b = key(s);
     if (!buckets.has(b)) buckets.set(b, new Set());
     buckets.get(b)!.add(id);
   });
   const out = new Set<number>();
   run.samples.forEach((s, i) => {
-    if (failed(s.o) && (buckets.get(Math.floor(s.at / BLIP_WINDOW_MS))?.size ?? 0) >= BLIP_RESOLVERS) out.add(i);
+    if (failed(s.o) && (buckets.get(key(s))?.size ?? 0) >= blipNeed(measuring.get(s.k)?.size ?? 0)) out.add(i);
   });
   return out;
 }
@@ -961,6 +972,9 @@ export function verdict(run: RunState, rows: Row[], hitShare = HIT_SHARE.home): 
     sentence = `${nameOfRow(upstream.fwd)}’s upstream answers fresh lookups faster than any resolver tested. ${alt}`;
   } else if (tie) {
     sentence = `${tiedNames} are tied for fastest from this network.`;
+  } else if (per.size === 1) {
+    // Nothing to be fastest against.
+    sentence = `${name}${via(best)} is the only resolver that answered reliably, so there is nothing to compare it with.`;
   } else {
     sentence = `${name}${via(best)} answers fastest from this network${kept ? ', and you already use it: nothing to change' : ''}.`;
   }

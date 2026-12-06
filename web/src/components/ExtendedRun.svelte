@@ -5,7 +5,7 @@
   import type { SlowKind } from '../lib/overtime';
   import { SLOW_FAMILY } from '../lib/overtime';
   import { isPrivate, label, ms, plural, timeOfDay } from '../lib/format';
-  import { CALL_LABEL, GAP_LABEL, GROUP_LABEL, REGION_LABEL, asksOf, chartOf, chartsOf, gapSeconds, groupsOf, minutesLeft, plannedSlots, rangeOf, sentOf, slowsOf, verdictOf, orList } from '../lib/extended';
+  import { CALL_LABEL, GAP_LABEL, GROUP_LABEL, REGION_LABEL, asksOf, chartOf, chartsOf, gapSeconds, groupsOf, minutesLeft, plannedSlots, rangeOf, sentOf, slowsOf, verdictOf, orList, leftOutNote } from '../lib/extended';
   import { isMac } from '../lib/keys';
   import { mobile } from '../lib/api';
   import { lift, rise, unfold } from '../lib/motion';
@@ -20,10 +20,13 @@
   const region = $derived(REGION_LABEL[ext?.names.region ?? '']);
   const running = $derived(run.status === 'running');
   const final = $derived(!!res?.final);
+  /** Resolvers dropped mid-run for refusing lookups: said in the verdict, and why a run ended early. */
+  const endedByDrop = $derived(!!res?.ended_by_drop);
   // Read through one step, so the answer count, which changes several times a second, leaves the charts alone.
   const targets = $derived(run.targets);
   const link = $derived(run.link);
   const names = $derived(targets.map((t) => label(t.provider, t.variant)));
+  const dropNote = $derived(res ? leftOutNote(res, names) : null);
   const isCurrent = (t: number) => run.resolvers.find((r) => r.id === run.targets[t]?.resolver_id)?.group === 'system';
   const clock = (t: number) => timeOfDay(run.started_at + t);
   const f1 = (v: number | null | undefined) => (v == null ? '—' : v.toFixed(1));
@@ -274,6 +277,7 @@
           <h1 class="h">{#if verdict.kind === 'No verdict'}Run it again{:else}{orList(verdict.head.map((t) => names[t]))}{/if}</h1>
         </div>
         <div>
+          {#if dropNote}<p>{dropNote}</p>{/if}
           {#if verdict.kind === 'No verdict'}
             {#if res.no_verdict}
               <p>About {mins(res.removed_s)} were left out because most queries were lost, which is too much of the run to call.</p>
@@ -310,10 +314,11 @@
       <div class="verdict">
         <div>
           <p class="kind">Not final</p>
-          <h1 class="h">Stopped early</h1>
+          <h1 class="h">{endedByDrop ? 'Ended early' : 'Stopped early'}</h1>
         </div>
         <div>
-          <p>This run was stopped after <span class="num">{sent.toLocaleString()} of {ext.total.toLocaleString()}</span> lookups to each resolver, so no call is made. The figures below are what was measured so far, and the order can change with the rest of the run.</p>
+          {#if dropNote}<p>{dropNote}</p>{/if}
+          <p>This run {endedByDrop ? 'ended' : 'was stopped'} after <span class="num">{sent.toLocaleString()} of {ext.total.toLocaleString()}</span> lookups to each resolver, so no call is made. The figures below are what was measured so far, and the order can change with the rest of the run.</p>
         </div>
       </div>
     {/if}
@@ -349,7 +354,7 @@
         {/if}
         {#if split}The first ask of each common name fills the caches and is not ranked.{/if}
         Names asked again are the common names on every ask after the first.
-        {#if !final}Not final: this run was stopped, so no call is made.{/if}
+        {#if !final}Not final: this run {endedByDrop ? 'ended early' : 'was stopped'}, so no call is made.{/if}
         {#if res.removed_s && removedFrom}{#if removedRuns > 1}{mins(res.removed_s)} in {removedRuns} stretches, the first at {clock(removedFrom.at)}, are{:else}The {mins(res.removed_s)} from {clock(removedFrom.at)} are{/if} left out for every resolver: each lost half or more of its queries then, which points at the link.{/if}
         {#each slows as s, i}{i ? ' ' : ''}From {clock(s.t0)} to {clock(s.t1)} the resolvers slowed together, which points away from any one of them. {SLOW_WHY[s.kind]} Those lookups still count in every figure.{/each}
         {#each ext.gaps.filter((g) => g[2] === 'sleep') as g, i}{i ? ' ' : ''}The {machine} was asleep from {clock(g[0])} to {clock(g[1])}. Nothing was sent then, and that stretch is in no figure.{/each}
