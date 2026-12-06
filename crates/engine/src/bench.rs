@@ -3656,6 +3656,8 @@ mod tests {
     /// Runs `measure_paced` for each stub `(delay, always_timeout)`; returns samples, dropped targets,
     /// send records and wall time.
     fn run_paced(stubs: &[(Duration, bool)], samples: u32, gap: Duration, cancel: &AtomicBool) -> PacedRun {
+        // As the app does at startup, so the crypto library's one-time setup isn't timed as part of the first send.
+        crate::install_crypto_provider();
         let sends = Arc::new(Mutex::new(Vec::new()));
         let mut xs: Vec<Box<dyn Exchanger>> = stubs
             .iter()
@@ -3701,6 +3703,7 @@ mod tests {
     #[test]
     fn tld_queries_to_one_resolver_are_spaced() {
         // Two targets of one resolver, 5 samples each. Only the TLD test shares a per-resolver pacer.
+        crate::install_crypto_provider();
         let span = |test: TestKind| -> Duration {
             let sends = Arc::new(Mutex::new(Vec::new()));
             let mut xs: Vec<PaceStub> =
@@ -3791,6 +3794,7 @@ mod tests {
 
     #[test]
     fn paced_cancel_stops_promptly() {
+        crate::install_crypto_provider();
         let cancel = AtomicBool::new(false);
         let sends = Arc::new(Mutex::new(Vec::new()));
         let mut xs: Vec<PaceStub> =

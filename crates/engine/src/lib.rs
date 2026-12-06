@@ -49,24 +49,21 @@ pub mod sysdns;
 pub mod trace;
 
 /// Install the process-wide TLS crypto provider. Call once at startup, before any DoT,
-/// DoH or HTTPS traffic.
-// rustls deprecates its *ring* provider for having no post-quantum key exchange. It stays: a post-quantum key share
-// makes the ClientHello bigger, which would change DoT and DoH handshake timings against earlier runs, and the
-// alternative brings a C build to every target.
-#[allow(deprecated)]
+/// DoH or HTTPS traffic. It is aws-lc-rs, which offers post-quantum key exchange (X25519MLKEM768) first.
 pub fn install_crypto_provider() {
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+    // aws-lc sets itself up on first use, which takes tens of milliseconds: that happens here, not in the first query a
+    // run sends.
+    let _ = unpredictable::<1>();
 }
 
 /// Bytes from the operating system's secure random source, for values that only work if an attacker can't guess them:
 /// DNS query IDs, the random bits of an NTP origin timestamp, NTS unique identifiers and nonces, DNS client cookies,
 /// the CLI's launch codes and session tokens.
 pub fn unpredictable<const N: usize>() -> [u8; N] {
-    // Kept once: building the whole provider each time allocates its cipher-suite and key-exchange lists. The provider
-    // is the deprecated *ring* one, kept on purpose (see `install_crypto_provider`).
-    #[allow(deprecated)]
+    // Kept once: building the whole provider each time allocates its cipher-suite and key-exchange lists.
     static RANDOM: std::sync::LazyLock<&'static dyn rustls::crypto::SecureRandom> =
-        std::sync::LazyLock::new(|| rustls::crypto::ring::default_provider().secure_random);
+        std::sync::LazyLock::new(|| rustls::crypto::aws_lc_rs::default_provider().secure_random);
     let mut b = [0u8; N];
     RANDOM.fill(&mut b).expect("the system random source");
     b

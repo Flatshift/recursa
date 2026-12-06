@@ -30,14 +30,14 @@ psl = "2.1.261"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "http2"] }
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 rust-embed = { version = "8.13.0", features = ["mime-guess"] }
-rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+rustls = { version = "0.23.48", default-features = false, features = ["aws_lc_rs", "std", "tls12", "logging"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 socket2 = "0.6.5"
 trippy-core = "=0.13.0"
 trippy-privilege = "=0.13.0"
 tokio = { version = "1.54.1", features = ["rt", "rt-multi-thread", "macros", "net", "time", "sync", "io-util", "signal"] }
-tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["aws_lc_rs", "tls12"] }
 tokio-stream = { version = "0.1.19", features = ["sync"] }
 webpki-roots = "1.0.11"
 

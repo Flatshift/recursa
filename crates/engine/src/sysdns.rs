@@ -447,7 +447,7 @@ mod win {
         let Some(get) = active_caps() else { return false };
         let mut caps: INTERFACE_TIMESTAMP_CAPABILITIES = unsafe { std::mem::zeroed() };
         let r = unsafe { get(&a.Luid, &mut caps) };
-        r == ERROR_SUCCESS && caps.SoftwareCapabilities.AllReceive
+        r == ERROR_SUCCESS && caps.SoftwareCapabilities.AllReceive != 0
     }
 
     /// The adapter a packet to 1.1.1.1, or failing that to 2606:4700:4700::1111, leaves through; failing that,

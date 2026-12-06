@@ -122,6 +122,11 @@
         and TLS handshakes separately. They are never part of query latency.
       </p>
       <p>
+        DoT and DoH offer post-quantum key exchange (X25519MLKEM768) first, as current browsers and operating systems do. Its key
+        share makes the first TLS message about 1.2 KB larger, so a handshake can take a little longer than in runs made before
+        version 0.7.0. Query latency is not affected.
+      </p>
+      <p>
         <b>A noisy link.</b> Each answer crosses your own link first. If the link stops for a moment (a Wi-Fi scan, a busy channel),
         all queries in that period are slow, to every resolver. The speed score is a mean, so it moves too, though one stall cannot move it far.
       </p>
