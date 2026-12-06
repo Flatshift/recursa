@@ -1,7 +1,7 @@
 // Pure helpers of the Extended test's screens. The engine decides the verdict, the gaps and the calls; these only
 // lay its figures out for the shared over-time chart, the setup and the text.
 
-import type { ExtBin, ExtBinCell, ExtCall, ExtendedState, ExtGroup, ExtNames, ExtRow, HostSample } from './types';
+import type { ExtBin, ExtBinCell, ExtCall, ExtendedState, ExtGroup, ExtNames, ExtResult, ExtRow, HostSample } from './types';
 import type { OverTimeCell, OverTimeGap, OverTimeSeries, OverTimeSlow, SlowKind } from './overtime';
 
 export const MIN_PICK = 2;
@@ -191,7 +191,8 @@ export function slowsOf(
   lan: boolean[],
   link?: { samples: number[][]; p50: number; host?: { samples: HostSample[] } },
 ): OverTimeSlow[] {
-  const bins = ext.bins.filter((b) => b.rep && !b.removed).sort((a, b) => slotOf(a, ext.bin_s) - slotOf(b, ext.bin_s));
+  const w = ext.bin_s * 1000;
+  const bins = ext.bins.filter((b) => b.rep && !b.removed).sort((a, b) => a.at - b.at);
   if (!bins.length) return [];
   const usable = (b: ExtBin, t: number) => {
     const c = b.rep![t];
@@ -212,15 +213,16 @@ export function slowsOf(
   const runs: ExtBin[][] = [];
   for (const b of hot) {
     const last = runs[runs.length - 1];
-    if (last && slotOf(b, ext.bin_s) - slotOf(last[last.length - 1], ext.bin_s) <= 2) last.push(b);
+    // Joined across at most one missing bin, by the bins' own times.
+    if (last && b.at - last[last.length - 1].end <= 1.5 * w) last.push(b);
     else runs.push([b]);
   }
-  const w = ext.bin_s * 1000;
   return runs
     .filter((run) => run.length >= SLOW_MIN_BINS)
     .map((run): OverTimeSlow => {
-      const t0 = slotOf(run[0], ext.bin_s) * w;
-      const t1 = (slotOf(run[run.length - 1], ext.bin_s) + 1) * w;
+      // The bins' own times, not their places on the chart's grid, which can sit half a bin off after a sleep.
+      const t0 = run[0].at;
+      const t1 = run[run.length - 1].end;
       const rows = (link?.host?.samples ?? []).filter((r) => r[0] >= t0 && r[0] < t1);
       const share = (hit: (r: HostSample) => boolean) => rows.filter(hit).length / rows.length;
       const echoes = (link?.samples ?? []).filter((s) => s[0] >= t0 && s[0] < t1);
@@ -237,6 +239,19 @@ export function slowsOf(
       else kind = lan.some(Boolean) ? 'upstream' : 'shared';
       return { t0, t1, kind, label: SLOW_LABEL[kind] };
     });
+}
+
+
+/**
+ * The line that says which resolvers were dropped mid-run and why, or null if none were. The engine's `verdict` line
+ * carries the same words.
+ */
+export function leftOutNote(res: Pick<ExtResult, 'left_out' | 'ended_by_drop'>, names: string[]): string | null {
+  const out = (res.left_out ?? []).map((t) => names[t]);
+  if (!out.length) return null;
+  const who = out.length > 1 ? `${out.slice(0, -1).join(', ')} and ${out[out.length - 1]}` : out[0];
+  if (res.ended_by_drop) return `${who} began refusing lookups, which is usually a rate limit, so fewer than two resolvers were left to compare and the run ended.`;
+  return `${who} ${out.length > 1 ? 'were' : 'was'} left out after ${out.length > 1 ? 'they' : 'it'} began refusing lookups, which is usually a rate limit. The figures compare the others.`;
 }
 
 export type VerdictKind = 'Practical tie for first' | 'Lowest median' | 'Too close to call' | 'No verdict';

@@ -120,6 +120,21 @@ pub trait Exchanger: Send {
     fn setup_ns(&self) -> Option<u64> {
         None
     }
+    /// Whether the last `exchange` re-sent its query after the connection failed. The resolver may already have
+    /// resolved that name on the first try, so a retried reply is not a fresh lookup: callers timing a random uncached
+    /// name must not count it as one.
+    fn retried(&self) -> bool {
+        false
+    }
+}
+
+/// The receive time to use: the kernel's stamp when it lies between the send and the userspace read (it was taken
+/// before that read, in the same clock), otherwise the userspace time. Returns the time and whether it is the kernel's.
+fn rx_time(kstamp: Option<u64>, t0: u64, t_user: u64) -> (u64, bool) {
+    match kstamp {
+        Some(k) if (t0..=t_user).contains(&k) => (k, true),
+        _ => (t_user, false),
+    }
 }
 
 /// Open a transport for `ep`. Stream transports connect (and handshake) here, outside
@@ -128,7 +143,7 @@ pub(crate) fn open(ep: &Endpoint, timeout: Duration) -> Result<Box<dyn Exchanger
     Ok(match ep.transport {
         Transport::Udp => Box::new(UdpX::connect(ep.addr).map_err(io_err)?),
         Transport::Tcp => {
-            let mut t = TcpX { addr: ep.addr, stream: None, setup_ns: None, buf: Vec::with_capacity(4096) };
+            let mut t = TcpX { addr: ep.addr, stream: None, setup_ns: None, buf: Vec::with_capacity(4096), retried: false };
             t.ensure(timeout)?;
             Box::new(t)
         }
@@ -342,22 +357,31 @@ fn enable_rx_ttl(sock: &socket2::Socket, v6: bool) {
 impl Exchanger for UdpX {
     fn exchange(&mut self, query: &[u8], timeout: Duration) -> Result<Reply, XErr> {
         self.drain();
-        let fd = self.fd();
         let t0 = clock::now_ns();
         let deadline = t0 + timeout.as_nanos() as u64;
-        let sent = unsafe { libc::send(fd, query.as_ptr() as *const libc::c_void, query.len(), 0) };
+        let sent = unsafe { libc::send(self.fd(), query.as_ptr() as *const libc::c_void, query.len(), 0) };
         if sent < 0 {
             return Err(io_err(io::Error::last_os_error()));
         }
+        self.await_reply(query, t0, deadline)
+    }
+}
+
+#[cfg(unix)]
+impl UdpX {
+    /// Wait for the answer to `query`, sent at `t0`. Past `deadline` it still reads what is already queued, so a
+    /// reply that arrived in time is not lost to the clock check; only an empty socket is a timeout.
+    fn await_reply(&mut self, query: &[u8], t0: u64, deadline: u64) -> Result<Reply, XErr> {
+        let fd = self.fd();
         loop {
             let now = clock::now_ns();
-            if now >= deadline {
-                return Err(XErr::Timeout);
-            }
-            let wait_ms = ((deadline - now).div_ceil(1_000_000)).min(i32::MAX as u64) as libc::c_int;
+            let wait_ms = if now >= deadline { 0 } else { ((deadline - now).div_ceil(1_000_000)).min(i32::MAX as u64) as libc::c_int };
             let mut pfd = libc::pollfd { fd, events: libc::POLLIN, revents: 0 };
             let r = unsafe { libc::poll(&mut pfd, 1, wait_ms) };
             if r == 0 {
+                if now >= deadline {
+                    return Err(XErr::Timeout);
+                }
                 continue;
             }
             if r < 0 {
@@ -374,12 +398,12 @@ impl Exchanger for UdpX {
                     if !dns::is_response_to(resp, query) {
                         continue;
                     }
-                    let t_rx = kstamp.filter(|k| *k >= t0).unwrap_or(t_user);
+                    let (t_rx, kernel_stamp) = rx_time(kstamp, t0, t_user);
                     return Ok(Reply {
                         bytes: resp.to_vec(),
                         rtt_ns: t_rx.saturating_sub(t0),
                         user_rtt_ns: t_user.saturating_sub(t0),
-                        kernel_stamp: kstamp.is_some_and(|k| k >= t0),
+                        kernel_stamp,
                         ttl,
                     });
                 }
@@ -573,14 +597,15 @@ impl Exchanger for UdpX {
         self.sock.send(query).map_err(io_err)?;
         loop {
             let now = clock::now_ns();
-            if now >= deadline {
-                return Err(XErr::Timeout);
-            }
+            // Past the deadline, still read what is already queued: only an empty socket is a timeout.
             // Poll rather than set a read timeout: Winsock leaves a socket that timed out in a receive in an
             // indeterminate state, and this one is reused for the next query. A socket that is readable or in error
             // makes the receive return at once.
-            let ms = (deadline - now).div_ceil(1_000_000).clamp(1, i32::MAX as u64) as i32;
+            let ms = if now >= deadline { 0 } else { (deadline - now).div_ceil(1_000_000).clamp(1, i32::MAX as u64) as i32 };
             if !win::wait_readable(raw, ms).map_err(io_err)? {
+                if now >= deadline {
+                    return Err(XErr::Timeout);
+                }
                 continue;
             }
             // Windows reports an ICMP port unreachable on a connected UDP socket as a reset (WSAECONNRESET).
@@ -593,12 +618,12 @@ impl Exchanger for UdpX {
             if !dns::is_response_to(resp, query) {
                 continue;
             }
-            let t_rx = kstamp.filter(|k| *k >= t0).unwrap_or(t_user);
+            let (t_rx, kernel_stamp) = rx_time(kstamp, t0, t_user);
             return Ok(Reply {
                 bytes: resp.to_vec(),
                 rtt_ns: t_rx.saturating_sub(t0),
                 user_rtt_ns: t_user.saturating_sub(t0),
-                kernel_stamp: kstamp.is_some_and(|k| k >= t0),
+                kernel_stamp,
                 ttl,
             });
         }
@@ -718,7 +743,8 @@ trait StreamX {
     fn drop_stream(&mut self);
 }
 
-fn exchange_stream<X: StreamX>(x: &mut X, query: &[u8], timeout: Duration) -> Result<Reply, XErr> {
+fn exchange_stream<X: StreamX>(x: &mut X, query: &[u8], timeout: Duration, retried: &mut bool) -> Result<Reply, XErr> {
+    *retried = false;
     x.ensure(timeout)?;
     match x.once(query, timeout) {
         Ok(r) => Ok(r),
@@ -734,6 +760,7 @@ fn exchange_stream<X: StreamX>(x: &mut X, query: &[u8], timeout: Duration) -> Re
             // Servers close idle connections (DoH: GOAWAY, or a reset); reconnect once and retry.
             x.drop_stream();
             x.ensure(timeout)?;
+            *retried = true;
             let r = x.once(query, timeout);
             if matches!(r, Err(ref e) if !matches!(e, XErr::Status(_))) {
                 x.drop_stream();
@@ -748,6 +775,7 @@ pub(crate) struct TcpX {
     stream: Option<Bounded>,
     setup_ns: Option<u64>,
     buf: Vec<u8>,
+    retried: bool,
 }
 
 impl StreamX for TcpX {
@@ -773,7 +801,13 @@ impl StreamX for TcpX {
 
 impl Exchanger for TcpX {
     fn exchange(&mut self, query: &[u8], timeout: Duration) -> Result<Reply, XErr> {
-        exchange_stream(self, query, timeout)
+        let mut retried = false;
+        let r = exchange_stream(self, query, timeout, &mut retried);
+        self.retried = retried;
+        r
+    }
+    fn retried(&self) -> bool {
+        self.retried
     }
     fn setup_ns(&self) -> Option<u64> {
         self.setup_ns
@@ -819,12 +853,13 @@ pub(crate) struct DotX {
     stream: Option<rustls::StreamOwned<rustls::ClientConnection, Bounded>>,
     setup_ns: Option<u64>,
     buf: Vec<u8>,
+    retried: bool,
 }
 
 impl DotX {
     fn new(addr: SocketAddr, host: &str) -> Result<Self, XErr> {
         let name = rustls::pki_types::ServerName::try_from(host.to_string()).map_err(|e| XErr::Tls(e.to_string()))?;
-        Ok(DotX { addr, name, stream: None, setup_ns: None, buf: Vec::with_capacity(4096) })
+        Ok(DotX { addr, name, stream: None, setup_ns: None, buf: Vec::with_capacity(4096), retried: false })
     }
 }
 
@@ -861,7 +896,13 @@ impl StreamX for DotX {
 
 impl Exchanger for DotX {
     fn exchange(&mut self, query: &[u8], timeout: Duration) -> Result<Reply, XErr> {
-        exchange_stream(self, query, timeout)
+        let mut retried = false;
+        let r = exchange_stream(self, query, timeout, &mut retried);
+        self.retried = retried;
+        r
+    }
+    fn retried(&self) -> bool {
+        self.retried
     }
     fn setup_ns(&self) -> Option<u64> {
         self.setup_ns
@@ -881,6 +922,7 @@ pub(crate) struct DohX {
     /// The task driving the HTTP/2 connection behind `sender`.
     conn: Option<tokio::task::JoinHandle<()>>,
     setup_ns: Option<u64>,
+    retried: bool,
 }
 
 impl DohX {
@@ -889,7 +931,7 @@ impl DohX {
         let host = uri.host().ok_or_else(|| XErr::Http("DoH URL has no host".into()))?.to_string();
         let name = rustls::pki_types::ServerName::try_from(host).map_err(|e| XErr::Tls(e.to_string()))?;
         let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(io_err)?;
-        Ok(DohX { addr, uri, name, rt, sender: None, conn: None, setup_ns: None })
+        Ok(DohX { addr, uri, name, rt, sender: None, conn: None, setup_ns: None, retried: false })
     }
 
     /// Forget the connection, so the next query opens a fresh one. Its task is stopped too:
@@ -988,7 +1030,13 @@ impl StreamX for DohX {
 
 impl Exchanger for DohX {
     fn exchange(&mut self, query: &[u8], timeout: Duration) -> Result<Reply, XErr> {
-        exchange_stream(self, query, timeout)
+        let mut retried = false;
+        let r = exchange_stream(self, query, timeout, &mut retried);
+        self.retried = retried;
+        r
+    }
+    fn retried(&self) -> bool {
+        self.retried
     }
     fn setup_ns(&self) -> Option<u64> {
         self.setup_ns
@@ -1048,5 +1096,74 @@ mod tests {
         let t = Instant::now();
         assert!(matches!(open(&ep, timeout), Err(XErr::Timeout)));
         assert!(t.elapsed() < 3 * timeout, "took {:?}", t.elapsed());
+    }
+
+    #[test]
+    fn a_kernel_stamp_outside_send_and_read_falls_back_to_userspace() {
+        assert_eq!(rx_time(Some(150), 100, 200), (150, true));
+        assert_eq!(rx_time(Some(100), 100, 200), (100, true));
+        assert_eq!(rx_time(Some(99), 100, 200), (200, false), "before the send");
+        assert_eq!(rx_time(Some(201), 100, 200), (200, false), "after the userspace read");
+        assert_eq!(rx_time(Some(u64::MAX), 100, 200), (200, false));
+        assert_eq!(rx_time(None, 100, 200), (200, false));
+    }
+
+    /// A stream whose first exchange fails with a reset and whose later ones answer.
+    struct Flaky {
+        fail_first: Option<XErr>,
+        asked: Vec<Vec<u8>>,
+    }
+
+    impl StreamX for Flaky {
+        fn ensure(&mut self, _: Duration) -> Result<(), XErr> {
+            Ok(())
+        }
+        fn once(&mut self, query: &[u8], _: Duration) -> Result<Reply, XErr> {
+            self.asked.push(query.to_vec());
+            if let Some(e) = self.fail_first.take() {
+                return Err(e);
+            }
+            Ok(Reply { bytes: query.to_vec(), rtt_ns: 1, user_rtt_ns: 1, kernel_stamp: false, ttl: None })
+        }
+        fn drop_stream(&mut self) {}
+    }
+
+    #[test]
+    fn a_stream_retry_is_flagged_and_a_clean_exchange_is_not() {
+        let q = query();
+        let mut retried = true;
+        let mut x = Flaky { fail_first: None, asked: vec![] };
+        assert!(exchange_stream(&mut x, &q, Duration::from_millis(100), &mut retried).is_ok());
+        assert!(!retried, "a first-try answer clears the flag");
+        let mut x = Flaky { fail_first: Some(XErr::Io("reset".into())), asked: vec![] };
+        assert!(exchange_stream(&mut x, &q, Duration::from_millis(100), &mut retried).is_ok());
+        assert!(retried, "the reply came from a re-sent query");
+        assert_eq!(x.asked.len(), 2);
+        // A timeout or an HTTP status is never retried.
+        let mut x = Flaky { fail_first: Some(XErr::Timeout), asked: vec![] };
+        assert!(exchange_stream(&mut x, &q, Duration::from_millis(100), &mut retried).is_err());
+        assert!(!retried);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_reply_already_queued_at_the_deadline_is_read_not_timed_out() {
+        let server = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        let mut x = UdpX::connect(server.local_addr().unwrap()).unwrap();
+        let q = query();
+        let t0 = clock::now_ns();
+        x.sock.send(&q).unwrap();
+        let mut buf = [0u8; 512];
+        let (n, from) = server.recv_from(&mut buf).unwrap();
+        let mut answer = buf[..n].to_vec();
+        answer[2] |= 0x80;
+        server.send_to(&answer, from).unwrap();
+        // Let the reply land in the client's queue, then ask with a deadline that has already passed.
+        let mut pfd = libc::pollfd { fd: x.fd(), events: libc::POLLIN, revents: 0 };
+        assert_eq!(unsafe { libc::poll(&mut pfd, 1, 1000) }, 1);
+        let r = x.await_reply(&q, t0, t0);
+        assert!(r.is_ok(), "{r:?}");
+        // With nothing queued, the same expired deadline is a timeout.
+        assert!(matches!(x.await_reply(&q, t0, t0), Err(XErr::Timeout)));
     }
 }

@@ -157,6 +157,10 @@ pub struct ExtResult {
     /// Seconds of removed bins.
     pub removed_s: f64,
     pub dropped_names: u32,
+    /// Targets that began refusing lookups and were asked no more, by target index, in the order it happened.
+    pub left_out: Vec<usize>,
+    /// The run ended because those left fewer than two resolvers to compare.
+    pub ended_by_drop: bool,
     /// Best first.
     pub rows: Vec<Row>,
     /// The ranking over the once-asked (tail) names alone, best first; `blocked` is 0.
@@ -193,8 +197,28 @@ pub struct ExtendedState {
 impl ExtendedState {
     /// The call in a line, as the run list and the terminal show it.
     pub fn verdict(&self, targets: &[TargetInfo]) -> String {
-        let r = &self.result;
-        let name = |t: usize| format!("{} {}", targets[t].provider, targets[t].variant).trim().to_string();
+        self.result.verdict_by(&|t| format!("{} {}", targets[t].provider, targets[t].variant).trim().to_string())
+    }
+}
+
+impl ExtResult {
+    /// [`ExtendedState::verdict`] with the resolvers' names by target index.
+    fn verdict_by(&self, name: &dyn Fn(usize) -> String) -> String {
+        let r = self;
+        if r.ended_by_drop {
+            let who = r.left_out.iter().map(|&t| name(t)).collect::<Vec<_>>().join(" and ");
+            return format!("Ended early: {who} began refusing lookups, so fewer than two resolvers were left to compare, no verdict");
+        }
+        let line = self.call_line(name);
+        match r.left_out.iter().map(|&t| name(t)).collect::<Vec<_>>().as_slice() {
+            [] => line,
+            [one] => format!("{line} ({one} was left out after it began refusing lookups)"),
+            many => format!("{line} ({} were left out after they began refusing lookups)", many.join(" and ")),
+        }
+    }
+
+    fn call_line(&self, name: &dyn Fn(usize) -> String) -> String {
+        let r = self;
         let (Some(lead), Some(next)) = (r.rows.first(), r.rows.get(1)) else { return "No verdict".into() };
         if !r.is_final {
             return "Stopped early, no verdict".into();
@@ -213,9 +237,7 @@ impl ExtendedState {
             _ => format!("Too close to call: {}", with(&close)),
         }
     }
-}
 
-impl ExtResult {
     /// Whether the run's own call names the lead: a clear lead, or a tie (with the other). "Too close to call",
     /// a stopped run and a run lost to the link name nobody.
     fn names_lead(&self) -> bool {
@@ -298,6 +320,15 @@ struct Seen {
     ok: bool,
     /// Targets that answered with a negative or filtered outcome.
     bad: u32,
+    /// Some target timed out or failed on it.
+    lost: bool,
+}
+
+impl Seen {
+    /// Nobody answered it, and no loss sits beside another target's negative answer: that loss is the target's own.
+    fn unusable(&self) -> bool {
+        !self.ok && !(self.lost && self.bad != 0)
+    }
 }
 
 fn lost(o: Outcome) -> bool {
@@ -483,8 +514,9 @@ pub(crate) fn analyze(inp: &Input) -> Analysis {
         .collect();
     let removed_n = removed.iter().filter(|r| **r).count();
 
-    // In the kept bins: a name nobody answered is dropped for all, and a name one resolver answered with a block or an
-    // error that another didn't is out of that resolver's timing. This is kept by name, not by ask: a common name is
+    // In the kept bins: a name nobody answered is dropped for all, unless one resolver lost it while another gave a
+    // negative or blocked answer (that loss counts against the one that lost it), and a name one resolver answered with
+    // a block or an error that another didn't is out of that resolver's timing. This is kept by name, not by ask: a common name is
     // asked several times, and one such answer takes all of them out for that resolver.
     let mut seen: HashMap<&str, Seen> = HashMap::new();
     for q in (0..done).filter(|q| !removed[q / PER_BIN]) {
@@ -494,12 +526,13 @@ pub(crate) fn analyze(inp: &Input) -> Analysis {
             match s.o {
                 Outcome::Ok => e.ok = true,
                 Outcome::Nxdomain | Outcome::Nodata | Outcome::Blocked | Outcome::Hijack => e.bad |= 1 << t,
+                o if lost(o) => e.lost = true,
                 _ => {}
             }
         }
     }
-    let dropped_names = seen.values().filter(|e| !e.ok).count() as u32;
-    let dropped = |q: usize| seen.get(inp.plan.names[q].as_str()).is_some_and(|e| !e.ok);
+    let dropped_names = seen.values().filter(|e| e.unusable()).count() as u32;
+    let dropped = |q: usize| seen.get(inp.plan.names[q].as_str()).is_some_and(Seen::unusable);
 
     let mut counted: Vec<Counted> = Vec::new();
     let mut blocked = vec![0u32; n];
@@ -641,6 +674,8 @@ pub(crate) fn analyze(inp: &Input) -> Analysis {
         loss_flag,
         removed_s: removed_n as f64 * inp.bin_s,
         dropped_names,
+        left_out: Vec::new(),
+        ended_by_drop: false,
         rows,
         cold,
         cold_margin,
@@ -858,6 +893,9 @@ struct Collector<'a> {
     done: usize,
     /// Slots already sent to the UI.
     emitted: usize,
+    /// Targets stopped for refusing, in order, and whether that ended the run.
+    left_out: Vec<usize>,
+    ended_by_drop: bool,
 }
 
 impl Collector<'_> {
@@ -903,9 +941,11 @@ impl Collector<'_> {
     /// with fewer the schedule ends, and what was measured stays.
     fn limit(&mut self, t: usize) {
         self.stop[t].store(true, Ordering::Relaxed);
+        self.left_out.push(t);
         self.flush();
         let asked = self.grid.iter().filter(|row| row[t].is_some()).count();
         let out = self.live.iter().filter(|l| **l).count() > 2;
+        self.ended_by_drop |= !out;
         if out {
             self.live[t] = false;
             // Progress counts the resolvers still measured.
@@ -975,7 +1015,9 @@ impl Collector<'_> {
             live: &self.live,
             total: self.total,
         });
-        let Analysis { bins, cold_bins, result, shared_cache } = a;
+        let Analysis { bins, cold_bins, mut result, shared_cache } = a;
+        result.left_out = self.left_out.clone();
+        result.ended_by_drop = self.ended_by_drop;
         let gaps = self.gaps.clone();
         self.h.publish_text(|s, seq| {
             let e = s.extended.as_mut().expect("extended state is set before the schedule starts");
@@ -1171,6 +1213,8 @@ pub(crate) fn run(h: &RunHandle, cfg: &RunConfig, selected: &[Resolver], deps: &
         windows: Vec::new(),
         done: 0,
         emitted: 0,
+        left_out: Vec::new(),
+        ended_by_drop: false,
     };
     let keep_awake = power::KeepAwake::hold();
     let d = Drive { slot: Duration::from_millis(gap_ms), timeout, plan: &names, order: &order, cancel: &h.cancel, stop: &stop, origin_ns };
@@ -1572,6 +1616,39 @@ mod tests {
     }
 
     #[test]
+    fn a_timeout_beside_another_resolvers_nxdomain_counts_against_the_one_that_timed_out() {
+        let a = simple(1000, |q, t| match (q, t) {
+            (10, 0) => (Outcome::Nxdomain, 20.0),
+            (10, 1) => (Outcome::Timeout, 0.0),
+            _ => (Outcome::Ok, 20.0),
+        });
+        let row = |t| a.result.rows.iter().find(|r| r.t == t).unwrap();
+        assert_eq!(a.result.dropped_names, 0);
+        assert_eq!((row(0).sent, row(0).lost, row(0).blocked), (999, 0, 1));
+        assert_eq!((row(1).sent, row(1).lost, row(1).blocked), (1000, 1, 0));
+        // Timing out on a name nobody answered, as the others did, is still the name's.
+        let all = simple(1000, |q, _| if q == 10 { (Outcome::Timeout, 0.0) } else { (Outcome::Ok, 20.0) });
+        assert_eq!(all.result.dropped_names, 1);
+    }
+
+    #[test]
+    fn a_resolver_left_out_is_named_in_the_verdict() {
+        let name = |t: usize| ["Alpha", "Beta", "Gamma"][t].to_string();
+        let mut r = ExtResult::default();
+        assert_eq!(r.verdict_by(&name), "No verdict");
+        r.left_out = vec![2];
+        assert_eq!(r.verdict_by(&name), "No verdict (Gamma was left out after it began refusing lookups)");
+        r.left_out = vec![1, 2];
+        assert_eq!(r.verdict_by(&name), "No verdict (Beta and Gamma were left out after they began refusing lookups)");
+        // A run ended by the drop says so, not "Stopped early" as if cancelled.
+        r.left_out = vec![1];
+        r.ended_by_drop = true;
+        let v = r.verdict_by(&name);
+        assert!(v.starts_with("Ended early: Beta began refusing lookups") && v.contains("fewer than two"), "{v}");
+        assert!(!v.contains("Stopped"));
+    }
+
+    #[test]
     fn a_name_one_resolver_blocked_is_out_of_its_timing_only() {
         let a = simple(1000, |q, t| if q == 20 && t == 1 { (Outcome::Blocked, 20.0) } else { (Outcome::Ok, 20.0) });
         let row = |t| a.result.rows.iter().find(|r| r.t == t).unwrap();
@@ -1714,7 +1791,19 @@ mod tests {
         assert!(v["cold_bins"][0].get("rep").is_none());
         assert!(v["cold_bins"][0].get("all").is_none());
         assert_eq!(v["cold_bins"][0]["r"][0]["sent"], 50);
-        for k in ["final", "no_verdict", "margin", "loss_flag", "removed_s", "dropped_names", "rows", "ecdf", "groups"] {
+        for k in [
+            "final",
+            "no_verdict",
+            "margin",
+            "loss_flag",
+            "removed_s",
+            "dropped_names",
+            "left_out",
+            "ended_by_drop",
+            "rows",
+            "ecdf",
+            "groups",
+        ] {
             assert!(v["result"].get(k).is_some(), "{k}");
         }
         assert_eq!(v["gaps"][0], json!([1000, 5000, "sleep"]));

@@ -116,7 +116,9 @@
     }
     if (key !== 'filter_ads') return null;
     const f = run.probes[r.id]?.filtering?.[key.slice(7)];
-    return f && f.tested ? f : null;
+    // As the engine's `enough_decided`: too few decided names make no share worth drawing.
+    const total = f?.samples?.length ?? 0;
+    return f && f.tested >= Math.min(2, total) && f.tested * 2 >= total && f.tested ? f : null;
   };
 
   // Phone: each capability lists its values, with the resolvers that share each one, in ranking order.
@@ -197,7 +199,7 @@
             : `No resolver here ${lacks}, and none passes every privacy check.`;
 
     const differ = all.filter((l) => !l.same).length;
-    let detail = `${all.length} capabilities probed from this network with fresh names no cache can answer${resolvers.length > 1 && !running ? `; the resolvers differ on ${differ}` : ''}.`;
+    let detail = `${all.length} capabilities probed from this network, most with fresh names no cache can answer${resolvers.length > 1 && !running ? `; the resolvers differ on ${differ}` : ''}.`;
     // Measured failures, grouped by capability, so the sentence stays short however many resolvers there are. A far CDN
     // edge is a cost, not a missing capability, so routing stays out of it.
     const gaps = built

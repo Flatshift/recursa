@@ -111,7 +111,7 @@
         `median ${ms(r.p50)}`,
         `p95 ${ms(r.p95)}`,
         outLabel(r),
-        r.uptime_range && pct(r.uptime_range[0]) !== pct(r.uptime_range[1]) ? `up ${pct(r.uptime_range[0])} to ${pct(r.uptime_range[1])} of the time` : '',
+        r.uptime_range && pct(r.uptime_range[0]) !== pct(r.uptime_range[1]) ? `answered in ${pct(r.uptime_range[0])} to ${pct(r.uptime_range[1])} of checks` : '',
         r.query_success != null && pct(r.query_success) !== pct(own) ? `raw ${pct(r.query_success)}` : '',
         r.coverage != null && r.coverage < 0.995 ? `measured ${Math.round(r.coverage * 100)}% of the time` : '',
       ]
@@ -168,7 +168,10 @@
     let sentence: string;
     if (!down.length && recorded.some((h) => h.outages.length)) sentence = `No resolver you monitor failed on its own in ${rangeText}.`;
     else if (!down.length)
-      sentence = recorded.length === 1 ? `${nameOf(recorded[0].resolver_id)} answered throughout ${rangeText}.` : `Every resolver you monitor answered throughout ${rangeText}.`;
+      // "Throughout" only when the checks covered the stretch; a check counts as answered if any of its queries did.
+      sentence = recorded.every((h) => h.coverage == null || h.coverage >= 0.9)
+        ? recorded.length === 1 ? `${nameOf(recorded[0].resolver_id)} answered every check in ${rangeText}.` : `Every resolver you monitor answered every check in ${rangeText}.`
+        : recorded.length === 1 ? `${nameOf(recorded[0].resolver_id)} answered every check it got in ${rangeText}, but checks covered only part of it.` : `Every resolver you monitor answered every check it got in ${rangeText}, but checks covered only part of it.`;
     else if (down.length === 1)
       sentence = `${nameOf(down[0].resolver_id)} stopped answering ${times(own(down[0]).length)} in ${rangeText}${rest ? `; ${rest === 1 ? 'the other' : 'the others'} never did` : ''}.`;
     else

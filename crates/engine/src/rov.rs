@@ -88,6 +88,14 @@ fn verdict(
         (Some(Lookup::Timeout), _) if !answered_this_run => (Status::NotTested, "The resolver didn't answer the test name".into()),
         // A refusal is the resolver's policy toward this client, not route-origin filtering: the name never left it.
         (Some(Lookup::Answered { err, .. }), _) if err == "REFUSED" => (Status::NotTested, "The resolver refused the test name".into()),
+        // Only a failed route shows as SERVFAIL or silence. NXDOMAIN, an empty answer or any other rcode is the
+        // resolver's own doing (a blocklist, say), and a SERVFAIL from a resolver that answered nothing else is an outage.
+        (Some(Lookup::Answered { ok: false, err }), Some((true, _))) if err != "SERVFAIL" => {
+            (Status::NotTested, format!("The resolver answered {err} for the test name, which doesn't show route filtering"))
+        }
+        (Some(Lookup::Answered { ok: false, .. }), Some((true, _))) if !answered_this_run => {
+            (Status::NotTested, "The resolver failed the test name and answered nothing else in this run".into())
+        }
         (Some(_), Some((true, msg))) => (Status::Filtered, msg.clone()),
         (Some(_), Some((false, msg))) => (Status::Unfiltered, msg.clone()),
         _ => match unreachable {
@@ -511,7 +519,17 @@ mod tests {
             v(Some(&Lookup::Timeout), Some(&yes), false, true),
             (Status::NotTested, "The resolver didn't answer the test name".into())
         );
-        assert_eq!(v(Some(&ans), Some(&yes), false, true), (Status::Filtered, "msg".into()));
+        assert_eq!(
+            v(Some(&ans), Some(&yes), false, true),
+            (Status::NotTested, "The resolver failed the test name and answered nothing else in this run".into())
+        );
+        assert_eq!(v(Some(&ans), Some(&yes), true, true), (Status::Filtered, "msg".into()));
+        let nx = Lookup::Answered { ok: false, err: "NXDOMAIN".into() };
+        assert_eq!(
+            v(Some(&nx), Some(&yes), true, true),
+            (Status::NotTested, "The resolver answered NXDOMAIN for the test name, which doesn't show route filtering".into())
+        );
+        assert_eq!(v(Some(&nx), Some(&no), true, true), (Status::Unfiltered, "msg".into()));
         assert_eq!(v(Some(&Lookup::Timeout), Some(&yes), true, true), (Status::Filtered, "msg".into()));
         assert_eq!(v(Some(&ans), Some(&no), false, true), (Status::Unfiltered, "msg".into()));
         assert_eq!(v(Some(&Lookup::Timeout), Some(&no), true, true), (Status::Unfiltered, "msg".into()));

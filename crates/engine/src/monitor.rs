@@ -162,7 +162,7 @@ pub fn spawn(app: Arc<AppState>) -> JoinHandle<()> {
                     if let Some(ts) = all.first().map(|r| r.ts) {
                         rows.iter_mut().for_each(|r| r.ts = ts);
                     }
-                    rows.extend(all);
+                    merge_lone(&mut rows, all);
                 }
                 Some((rows, round, reading()))
             })
@@ -203,6 +203,13 @@ pub(crate) fn reading() -> Reading {
     let (awake, total) = clock::awake_total_ns();
     let p = power::watch();
     Reading { awake, total, slept_at: p.slept_at.load(Ordering::Relaxed), woke_at: p.woke_at.load(Ordering::Relaxed) }
+}
+
+/// Joins a lone check's samples to the round's. A resolver that answered in the round was cleared of the lone
+/// failure (the network's blip), so its failed lone samples are dropped rather than counted against it.
+fn merge_lone(lone: &mut Vec<MonitorRow>, round: Vec<MonitorRow>) {
+    lone.retain(|l| l.ok || !round.iter().any(|w| w.resolver_id == l.resolver_id && w.ok));
+    lone.extend(round);
 }
 
 /// Sets the cause on every sample of each resolver that didn't answer in this cycle.
@@ -1167,6 +1174,18 @@ mod tests {
                 every: Some(EVERY),
             })
             .into()
+    }
+
+    #[test]
+    fn a_lone_failure_cleared_by_the_round_is_not_recorded() {
+        let mut lone = rows_of("a", 5, false, None);
+        merge_lone(&mut lone, rows_of("a", 5, true, None));
+        assert_eq!(lone.len(), 3);
+        assert!(lone.iter().all(|r| r.ok));
+        // Failing in the round too, the lone samples stay, to take the round's cause.
+        let mut lone = rows_of("a", 5, false, None);
+        merge_lone(&mut lone, rows_of("a", 5, false, None));
+        assert_eq!(lone.len(), 6);
     }
 
     #[test]

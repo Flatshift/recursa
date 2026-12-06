@@ -114,12 +114,13 @@
       {/if}
       <p>
         The <b>loopback floor</b> sends queries through the same code path to a responder on {here}. The responder spins and
-        does not sleep, so the floor is only the tool's send path plus two trips through the kernel's loopback stack. It is the
-        maximum time that the tool can add. A difference smaller than the floor has no meaning.
+        does not sleep, so the floor is only the tool's send path plus two trips through the kernel's loopback stack. For plain
+        UDP, timed by the kernel, it is the most the tool can add. A difference smaller than the floor has no meaning.
       </p>
       <p>
-        TCP, DoT and DoH keep a persistent connection. They use the same clock, with userspace stamps. Recursa times connection setup
-        and TLS handshakes separately. They are never part of query latency.
+        TCP, DoT and DoH keep a persistent connection. They use the same clock, with userspace stamps, so their times also hold
+        this computer's wake-up and TLS or HTTP work, and a gap under a millisecond between transports means nothing. Recursa
+        times connection setup and TLS handshakes separately. They are never part of query latency.
       </p>
       <p>
         DoT and DoH offer post-quantum key exchange (X25519MLKEM768) first, as current browsers and operating systems do. Its key
@@ -207,10 +208,10 @@
         the uncached and TLD tests at 0.8 and 0.2. For each test, the score is the mean of the answers with each capped at four times
         the test's median, so a straggler counts but can't swamp it. The cap follows the typical answer, so it doesn't jump
         when slow answers pass some share. The 95th percentile and the jitter are shown
-        beside it, not folded in. A test in which a resolver began refusing or stopped answering (a rate limit, from
-        here) is left out of its score and its answered share and marked limited. Each timeout or failed answer (SERVFAIL,
-        REFUSED, a network error) adds 1 s, about the time your computer waits before it asks again, divided over all queries
-        sent. A failure that hits three or more resolvers within the same two seconds is a network blip from here, not any
+        beside it, not folded in. A TLD test in which a resolver began refusing or stopped answering (a rate limit, from
+        here) is left out of its score and its answered share and marked limited. In the other tests, refusals and silence
+        count as failures. Each timeout or failed answer (SERVFAIL, REFUSED, a network error) adds 1 s, about the time your
+        computer waits before it asks again, spread over the queries of its test and weighted like that test. A failure that hits three or more resolvers (half of them, when more than six are measured) within the same two seconds is a network blip from here, not any
         resolver's fault. It is excused and counts as nothing. If this run's own variation can cause a difference, the
         result is a tie, and no resolver is first. The run's rounds are redrawn 2,000 times, and both resolvers are drawn from
         the same rounds, so a slow moment hits both alike. Every runner-up the run can't separate from the fastest is named.
@@ -372,7 +373,9 @@
     <section id="probes">
       <h3>Capability probes</h3>
       <p>
-        Probes run after the latency tests. They use random labels, so no cache can answer them, not even a transparent proxy.
+        Probes run after the latency tests. Most use random labels, so no cache can answer them, not even a transparent proxy.
+        Some use fixed names (QNAME minimisation, client-subnet echoes, rebinding and filter test names, CHAOS, leak echoes),
+        which a Pi-hole or another cache on your network can answer for the resolver behind it.
       </p>
       <ul>
         <li><b>DNSSEC:</b> a name under <code>dnssec-failed.org</code> must fail. A name under the signed <code>ietf.org</code> should come back with the AD bit.</li>
@@ -459,7 +462,8 @@
           <b>Route-origin filtering:</b> a live test with <a href="https://cmdns.dns-oarc.net/" target="_blank" rel="noreferrer">Check My DNS by DNS-OARC</a>.
           Recursa asks each resolver for a one-time name that is served only from an RPKI-invalid route, over IPv4 and over IPv6, and DNS-OARC reports
           whether the query reached its server. DNS-OARC sees this computer's address and the resolver's outbound address. A resolver that never answers
-          the name counts only if it answered the rest of the run. A query that never left this computer shows "Not tested". Filtering anywhere between
+          the name counts only if it answered the rest of the run. Only a SERVFAIL or silence counts as filtering: another answer, such as
+          a blocklist's NXDOMAIN, shows "Not tested". A query that never left this computer shows "Not tested". Filtering anywhere between
           the resolver and the DNS-OARC site counts, so this describes the resolver's path, not what its operator runs.
         </li>
         <li>

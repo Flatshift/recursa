@@ -73,6 +73,8 @@ pub(crate) const TIMEOUT_COST_MS: f64 = 1000.0;
 /// Failures from this many distinct resolvers inside one window of this length are a network blip from here (mirrors the UI).
 pub(crate) const BLIP_WINDOW_MS: u32 = 2000;
 pub(crate) const BLIP_RESOLVERS: usize = 3;
+/// Share of the resolvers measuring in a test that must fail in one bucket for a blip, once that passes [`BLIP_RESOLVERS`].
+pub(crate) const BLIP_SHARE: f64 = 0.5;
 
 /// Consecutive timeouts after which a target is dropped from the rest of the run.
 const DROP_AFTER: u32 = 6;
@@ -273,7 +275,7 @@ pub struct Sample {
     /// Round trip in microseconds (0 when there was no answer).
     pub us: u32,
     pub o: Outcome,
-    /// Milliseconds since the run started.
+    /// Milliseconds since the run started, when the query was sent.
     pub at: u32,
     /// IP TTL the answer arrived with (0 = unknown or not UDP).
     pub h: u8,
@@ -1457,19 +1459,30 @@ pub(crate) fn stalls(s: &RunState) -> Vec<Stall> {
     out
 }
 
-/// Excuses failures that hit [`BLIP_RESOLVERS`] or more distinct resolvers inside one [`BLIP_WINDOW_MS`] bucket: that is
-/// the network from here, not any resolver. Sets the flag either way, so running it again only adds excusals.
+/// How many distinct resolvers must fail in one bucket for it to be a blip, with `n` resolvers measuring in the test:
+/// [`BLIP_RESOLVERS`], or [`BLIP_SHARE`] of them when that is more, so coincident failures among many resolvers are not.
+fn blip_need(n: usize) -> usize {
+    BLIP_RESOLVERS.max((BLIP_SHARE * n as f64).ceil() as usize)
+}
+
+/// Excuses failures that hit [`blip_need`] or more distinct resolvers inside one [`BLIP_WINDOW_MS`] bucket (stamped at
+/// send): that is the network from here, not any resolver. Sets the flag either way, so running it again only adds excusals.
 fn excuse_blips(s: &mut RunState) {
     let failed = |x: &Sample| x.o == Outcome::Timeout || x.o.costs();
-    let mut buckets: BTreeMap<u32, BTreeSet<&str>> = BTreeMap::new();
-    for x in s.samples.iter().filter(|x| failed(x)) {
+    let mut measuring: BTreeMap<TestKind, BTreeSet<&str>> = BTreeMap::new();
+    let mut buckets: BTreeMap<(TestKind, u32), BTreeSet<&str>> = BTreeMap::new();
+    for x in &s.samples {
         if let Some(t) = s.targets.get(x.t as usize) {
-            buckets.entry(x.at / BLIP_WINDOW_MS).or_default().insert(t.resolver_id.as_str());
+            measuring.entry(x.k).or_default().insert(t.resolver_id.as_str());
+            if failed(x) {
+                buckets.entry((x.k, x.at / BLIP_WINDOW_MS)).or_default().insert(t.resolver_id.as_str());
+            }
         }
     }
-    let hit: BTreeSet<u32> = buckets.into_iter().filter(|(_, r)| r.len() >= BLIP_RESOLVERS).map(|(b, _)| b).collect();
+    let hit: BTreeSet<(TestKind, u32)> =
+        buckets.into_iter().filter(|((k, _), r)| r.len() >= blip_need(measuring[k].len())).map(|(b, _)| b).collect();
     for x in s.samples.iter_mut().filter(|x| failed(x)) {
-        x.x = hit.contains(&(x.at / BLIP_WINDOW_MS));
+        x.x = hit.contains(&(x.k, x.at / BLIP_WINDOW_MS));
     }
 }
 
@@ -1551,12 +1564,38 @@ fn report_load(h: &RunHandle, selected: &[Resolver]) {
     }
 }
 
-/// Prime caches along the path and in the resolver; set aside targets that never answer.
-fn warm_up(set: Setup, h: &RunHandle, xs: &mut [Option<Box<dyn Exchanger>>], timeout: Duration, cached: &[String], fresh: &Fresh) {
+/// The spacing between sends in the measured phases, which warm-up keeps too so it cannot trip a rate limit first.
+fn send_gap(mode: Mode) -> Duration {
+    match mode {
+        Mode::Accurate => ACCURATE_GAP,
+        Mode::Quick | Mode::Extended => Duration::from_millis(1),
+    }
+}
+
+/// Prime caches along the path and in the resolver; set aside targets that never answer. Sends are paced as in the
+/// measured phases: one shared pacer at `gap`, and the TLD names also spaced per resolver.
+fn warm_up(
+    set: Setup,
+    h: &RunHandle,
+    xs: &mut [Option<Box<dyn Exchanger>>],
+    timeout: Duration,
+    cached: &[String],
+    fresh: &Fresh,
+    gap: Duration,
+) {
     let ready: Vec<usize> = (0..xs.len()).filter(|i| xs[*i].is_some()).collect();
     let planned = (cached.len() + fresh.zones.len() + fresh.tlds.len()) as u32;
     h.phase("warmup", planned * ready.len() as u32);
     let mut slots: Vec<(usize, Box<dyn Exchanger>)> = ready.iter().map(|&i| (i, xs[i].take().unwrap())).collect();
+    let pacer = Pacer::new(gap);
+    let pacer = &pacer;
+    let resolver_ids: Vec<String> = h.with(|s| s.targets.iter().map(|t| t.resolver_id.clone()).collect());
+    let mut by_resolver: BTreeMap<&str, Pacer> = BTreeMap::new();
+    for &i in &ready {
+        by_resolver.entry(resolver_ids[i].as_str()).or_insert_with(|| Pacer::new(TLD_RESOLVER_GAP));
+    }
+    let by_resolver = &by_resolver;
+    let resolver_ids = &resolver_ids;
     let results: Vec<(usize, u32, Option<XErr>, bool)> = std::thread::scope(|sc| {
         let workers: Vec<_> = slots
             .iter_mut()
@@ -1582,6 +1621,10 @@ fn warm_up(set: Setup, h: &RunHandle, xs: &mut [Option<Box<dyn Exchanger>>], tim
                             });
                             continue;
                         };
+                        if k == TestKind::Tld {
+                            by_resolver[resolver_ids[i].as_str()].wait();
+                        }
+                        pacer.wait();
                         let r = dns::ask_wire(x.as_mut(), &q, timeout);
                         let sample =
                             r.as_ref().ok().map(|a| WarmSample { t: i as u16, k, us: (a.reply.rtt_ns / 1000).min(u32::MAX as u64) as u32 });
@@ -1679,14 +1722,11 @@ fn run(h: &RunHandle, cfg: &RunConfig, selected: &[Resolver], deps: &Deps) {
     let pinger = (!link::disabled()).then(|| link::start(move || t0.elapsed().as_millis() as u32));
     // Warm-up gets a budget of its own: setup may have used most of the shared one, and a target
     // left unwarmed would measure cold lookups in its cached test.
-    warm_up(Setup::new(cfg), h, &mut xs, timeout, &cached, &fresh);
+    let gap = send_gap(cfg.mode);
+    warm_up(Setup::new(cfg), h, &mut xs, timeout, &cached, &fresh, gap);
     h.emit_targets();
 
     // ---- Measured phases.
-    let gap = match cfg.mode {
-        Mode::Accurate => ACCURATE_GAP,
-        Mode::Quick | Mode::Extended => Duration::from_millis(1),
-    };
     for &test in &cfg.tests {
         if h.cancelled() {
             break;
@@ -1983,7 +2023,12 @@ fn query_once(x: &mut dyn Exchanger, ti: usize, round: u32, ctx: &PhaseCtx, stre
     let Ok(q) = dns::encode_query(dns::new_id(), &QuerySpec::new(query_name_in(test, round, cached, fresh), dns::TYPE_A)) else {
         return false;
     };
-    let res = x.exchange(&q, timeout);
+    let sent = t0.elapsed().as_millis() as u32;
+    let mut res = x.exchange(&q, timeout);
+    // A query re-sent after a reset may find its random name already resolved: a cache hit, not a fresh lookup.
+    if x.retried() && res.is_ok() && test != TestKind::Cached {
+        res = Err(XErr::Io("retried after connection reset".into()));
+    }
     let (o, us, d) = classify(test, &res);
     let h = res.as_ref().ok().and_then(|r| r.ttl).unwrap_or(0);
     let mut dead = false;
@@ -1993,7 +2038,7 @@ fn query_once(x: &mut dyn Exchanger, ti: usize, round: u32, ctx: &PhaseCtx, stre
     } else {
         *streak = 0;
     }
-    let _ = tx.send(Sample { t: ti as u16, k: test, i: round, us, o, at: t0.elapsed().as_millis() as u32, h, d, x: false });
+    let _ = tx.send(Sample { t: ti as u16, k: test, i: round, us, o, at: sent, h, d, x: false });
     dead
 }
 
@@ -3431,6 +3476,119 @@ mod tests {
         s.targets = (0..4).map(|i| TargetInfo { idx: i, ..s.targets[0].clone() }).collect();
         excuse_blips(&mut s);
         assert_eq!(excused(&s), 0);
+    }
+
+    #[test]
+    fn the_blip_bar_scales_with_the_resolvers_measuring() {
+        // `n` resolvers each answer 5 queries; the first `failing` of them also time out inside one bucket.
+        let excused = |n: u16, failing: u16| {
+            let v: Vec<_> = (0..n)
+                .flat_map(|t| {
+                    let mut v: Vec<_> = (0..5u32).map(|i| (t, TestKind::Cached, i, Outcome::Ok, i * 10)).collect();
+                    if t < failing {
+                        v.push((t, TestKind::Cached, 5, Outcome::Timeout, 5000 + t as u32 * 100));
+                    }
+                    v
+                })
+                .collect::<Vec<_>>();
+            let mut s = run_with(&["google"], &v);
+            s.targets = (0..n as usize).map(|i| TargetInfo { idx: i, resolver_id: format!("r{i}"), ..s.targets[0].clone() }).collect();
+            excuse_blips(&mut s);
+            s.samples.iter().filter(|x| x.x).count()
+        };
+        assert_eq!((blip_need(4), blip_need(6), blip_need(7), blip_need(12)), (3, 3, 4, 6));
+        assert_eq!(excused(4, 3), 3);
+        assert_eq!(excused(6, 3), 3);
+        assert_eq!(excused(12, 3), 0);
+        assert_eq!(excused(12, 5), 0);
+        assert_eq!(excused(12, 6), 6);
+    }
+
+    #[test]
+    fn a_sample_is_stamped_when_it_was_sent() {
+        crate::install_crypto_provider();
+        let mut x = PaceStub { id: 0, delay: Duration::from_millis(300), timeout: true, sends: Arc::new(Mutex::new(Vec::new())) };
+        let (tx, rx) = mpsc::channel();
+        let cancel = AtomicBool::new(false);
+        let fresh = Fresh::defaults();
+        let ctx = PhaseCtx {
+            test: TestKind::Cached,
+            samples: 1,
+            cached: &["example.com".to_string()],
+            fresh: &fresh,
+            timeout: Duration::from_secs(1),
+            t0: Instant::now(),
+            cancel: &cancel,
+            tx,
+        };
+        query_once(&mut x, 0, 0, &ctx, &mut 0);
+        let s = rx.try_recv().unwrap();
+        assert_eq!(s.o, Outcome::Timeout);
+        assert!(s.at < 200, "at {}", s.at);
+    }
+
+    #[test]
+    fn warm_up_sends_are_paced() {
+        crate::install_crypto_provider();
+        let (tx, _) = broadcast::channel(16);
+        let h = RunHandle { id: "t".into(), cancel: AtomicBool::new(false), state: Mutex::new(run_with(&["google", "quad9"], &[])), tx };
+        let sends = Arc::new(Mutex::new(Vec::new()));
+        let mut xs: Vec<Option<Box<dyn Exchanger>>> = (0..2)
+            .map(|id| {
+                Some(Box::new(PaceStub { id, delay: Duration::from_millis(1), timeout: false, sends: sends.clone() }) as Box<dyn Exchanger>)
+            })
+            .collect();
+        let cached: Vec<String> = (0..3).map(|i| format!("n{i}.example")).collect();
+        let fresh = Fresh { zones: vec![], tlds: vec![] };
+        let gap = Duration::from_millis(20);
+        warm_up(Setup::new(&RunConfig::with_resolvers(vec![])), &h, &mut xs, Duration::from_secs(1), &cached, &fresh, gap);
+        let mut at: Vec<Instant> = sends.lock().unwrap().iter().map(|s| s.1).collect();
+        assert_eq!(at.len(), 6);
+        at.sort();
+        // Six sends through one pacer cannot span less than five gaps (less wake-up slack).
+        let span = *at.last().unwrap() - at[0];
+        assert!(span + Duration::from_millis(5) >= gap * 5, "span {span:?}");
+    }
+
+    /// A stream exchanger that answers, and says whether it had to re-send the query.
+    struct RetryStub(PaceStub, bool);
+
+    impl Exchanger for RetryStub {
+        fn exchange(&mut self, query: &[u8], timeout: Duration) -> Result<net::Reply, XErr> {
+            self.0.exchange(query, timeout)
+        }
+        fn retried(&self) -> bool {
+            self.1
+        }
+    }
+
+    #[test]
+    fn a_retried_answer_is_a_failure_unless_cached() {
+        crate::install_crypto_provider();
+        let outcome = |test: TestKind, retried: bool| {
+            let stub = PaceStub { id: 0, delay: Duration::ZERO, timeout: false, sends: Arc::new(Mutex::new(Vec::new())) };
+            let mut x = RetryStub(stub, retried);
+            let (tx, rx) = mpsc::channel();
+            let cancel = AtomicBool::new(false);
+            let cached = vec!["example.com".to_string()];
+            let fresh = Fresh::defaults();
+            let ctx = PhaseCtx {
+                test,
+                samples: 1,
+                cached: &cached,
+                fresh: &fresh,
+                timeout: Duration::from_secs(1),
+                t0: Instant::now(),
+                cancel: &cancel,
+                tx,
+            };
+            query_once(&mut x, 0, 0, &ctx, &mut 0);
+            rx.try_recv().unwrap().o
+        };
+        assert_eq!(outcome(TestKind::Uncached, true), Outcome::Neterr);
+        assert_eq!(outcome(TestKind::Tld, true), Outcome::Neterr);
+        assert_eq!(outcome(TestKind::Cached, true), Outcome::Ok);
+        assert_eq!(outcome(TestKind::Uncached, false), Outcome::Ok);
     }
 
     #[test]

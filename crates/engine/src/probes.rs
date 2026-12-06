@@ -388,6 +388,60 @@ fn rebind_verdict(rows: &[(&str, Option<bool>)], untested: Option<&str>) -> Opti
     Some(check("rebind", status, present, value, evidence.join("; ")))
 }
 
+/// The cookies and NSID checks from one reply carrying both options. Over DoT and DoH the encrypted hop usually ends
+/// at a front end that doesn't pass these options on, so absence there says nothing about the resolver. A SERVFAIL or
+/// REFUSED says nothing on any transport.
+fn cookie_nsid_checks(m: &dns::Message, client_cookie: &[u8; 8], nsid: Option<&str>, via: &str) -> (Check, Check) {
+    let encrypted = matches!(via, "DoT" | "DoH");
+    let failed = m.rcode == dns::RCODE_SERVFAIL || m.rcode == dns::RCODE_REFUSED;
+    let unseen = |key, plain: (&'static str, &str)| {
+        if failed {
+            check(key, Status::Unknown, None, "Inconclusive", format!("the test query got {}", summary(m)))
+        } else if encrypted {
+            check(
+                key,
+                Status::Unknown,
+                None,
+                format!("Not seen over {via}"),
+                format!("not in the {via} reply; a {via} front end may drop it"),
+            )
+        } else {
+            check(key, Status::Info, Some(false), plain.0, plain.1)
+        }
+    };
+    let cookies = match m.option(dns::OPT_COOKIE) {
+        Some(v) if !failed && v.len() > 8 && v[..8] == client_cookie[..] => {
+            check("cookies", Status::Pass, Some(true), "Server cookie", format!("{}-byte server cookie returned", v.len() - 8))
+        }
+        _ => unseen("cookies", ("Not supported", "no server cookie in response")),
+    };
+    let nsid = match nsid {
+        Some(n) if !failed => check("nsid", Status::Info, Some(true), n, format!("NSID option: {n}")),
+        _ => unseen("nsid", ("Not returned", "no NSID option in response")),
+    };
+    (cookies, nsid)
+}
+
+/// The QNAME minimisation check from internet.nl's test-zone answer. The zone says "HOORAY - ..." when the resolver
+/// minimises and "NO - ..." when it doesn't; any other text is not an answer to the question.
+fn qmin_check(m: &dns::Message) -> Check {
+    let txt = m.txt_answers().join(" ");
+    let first = |w: &str| txt.trim_start().split(|c: char| !c.is_ascii_alphanumeric()).next() == Some(w);
+    if first("HOORAY") {
+        check("qmin", Status::Pass, Some(true), "Enabled", "qnamemintest.internet.nl → \"HOORAY - QNAME minimisation is enabled\"")
+    } else if first("NO") {
+        check(
+            "qmin",
+            Status::Fail,
+            Some(false),
+            "Not enabled",
+            format!("qnamemintest.internet.nl → \"{}\"", txt.chars().take(80).collect::<String>()),
+        )
+    } else {
+        check("qmin", Status::Unknown, None, "Inconclusive", format!("qnamemintest.internet.nl → {}", summary(m)))
+    }
+}
+
 /// Classify a response to a name that an unfiltered baseline resolves normally.
 fn block_signal(m: &dns::Message) -> Option<String> {
     let ede: Vec<u16> = m.ede().iter().map(|(c, _)| *c).filter(|c| matches!(c, 15..=18)).collect();
@@ -499,22 +553,10 @@ pub fn probe(resolver_id: &str, via: &str, ex: &mut dyn Exchanger, timeout: Dura
         e.nsid = true;
     })) {
         Ok(m) => {
-            match m.option(dns::OPT_COOKIE) {
-                Some(v) if v.len() > 8 && v[..8] == client_cookie => rep.checks.push(check(
-                    "cookies",
-                    Status::Pass,
-                    Some(true),
-                    "Server cookie",
-                    format!("{}-byte server cookie returned", v.len() - 8),
-                )),
-                _ => rep.checks.push(check("cookies", Status::Info, Some(false), "Not supported", "no server cookie in response")),
-            }
             rep.nsid = m.nsid().map(|n| crate::forwarder::clean(&n)).filter(|n| !n.is_empty());
-            if let Some(n) = &rep.nsid {
-                rep.checks.push(check("nsid", Status::Info, Some(true), n.clone(), format!("NSID option: {n}")));
-            } else {
-                rep.checks.push(check("nsid", Status::Info, Some(false), "Not returned", "no NSID option in response"));
-            }
+            let (cookies, nsid) = cookie_nsid_checks(&m, &client_cookie, rep.nsid.as_deref(), via);
+            rep.checks.push(cookies);
+            rep.checks.push(nsid);
         }
         Err(e) => {
             rep.checks.push(unknown("cookies", &e));
@@ -565,22 +607,7 @@ pub fn probe(resolver_id: &str, via: &str, ex: &mut dyn Exchanger, timeout: Dura
 
     // QNAME minimisation (RFC 9156), via internet.nl's test zone.
     match c.ask(&QuerySpec::new("qnamemintest.internet.nl", dns::TYPE_TXT)) {
-        Ok(m) => {
-            let txt = m.txt_answers().join(" ");
-            rep.checks.push(if txt.contains("HOORAY") {
-                check("qmin", Status::Pass, Some(true), "Enabled", "qnamemintest.internet.nl → \"HOORAY - QNAME minimisation is enabled\"")
-            } else if txt.contains("NO") {
-                check(
-                    "qmin",
-                    Status::Fail,
-                    Some(false),
-                    "Not enabled",
-                    format!("qnamemintest.internet.nl → \"{}\"", txt.chars().take(80).collect::<String>()),
-                )
-            } else {
-                check("qmin", Status::Unknown, None, "Inconclusive", format!("qnamemintest.internet.nl → {}", summary(&m)))
-            });
-        }
+        Ok(m) => rep.checks.push(qmin_check(&m)),
         Err(e) => rep.checks.push(unknown("qmin", &e)),
     }
 
@@ -637,6 +664,8 @@ pub fn probe(resolver_id: &str, via: &str, ex: &mut dyn Exchanger, timeout: Dura
         }
         let (status, present, value) = if fc.tested == 0 {
             (Status::Unknown, None, "Couldn't test".to_string())
+        } else if cat == "ads" && !enough_decided(fc.tested, domains.len()) {
+            (Status::Unknown, None, "Inconclusive".to_string())
         } else {
             // Vendor test names are mostly blocked only by their own vendor, so one blocked name confirms the filter
             // and a count of them says nothing about coverage (that is the live-feed check). Ad hosts are a common
@@ -657,7 +686,11 @@ pub fn probe(resolver_id: &str, via: &str, ex: &mut dyn Exchanger, timeout: Dura
         };
         let blocked: Vec<String> =
             fc.samples.iter().filter(|s| s.blocked == Some(true)).map(|s| format!("{} → {}", s.domain, s.how)).take(3).collect();
-        rep.checks.push(check(key, status, present, value, format!("{source} · {}", blocked.join("; "))));
+        let mut evidence = format!("{source} · {}", blocked.join("; "));
+        if value == "Inconclusive" {
+            evidence = format!("too few names answered ({} of {}) · {evidence}", fc.tested, domains.len());
+        }
+        rep.checks.push(check(key, status, present, value, evidence));
         rep.filtering.insert(cat.clone(), fc);
     }
     for (cat, key) in [("malware", "filter_malware"), ("phishing", "filter_phishing"), ("ads", "filter_ads"), ("adult", "filter_adult")] {
@@ -670,6 +703,12 @@ pub fn probe(resolver_id: &str, via: &str, ex: &mut dyn Exchanger, timeout: Dura
 
     rep.duration_ms = started.elapsed().as_secs_f64() * 1000.0;
     rep
+}
+
+/// Whether enough of a category's `total` names were decided to call it: at least two (or all, if fewer were
+/// asked) and at least half.
+fn enough_decided(decided: usize, total: usize) -> bool {
+    decided >= 2.min(total) && decided * 2 >= total
 }
 
 /// Look up each of `domains` over `ex` and classify the answer: blocked, resolved, or no usable answer.
@@ -869,6 +908,56 @@ mod tests {
         assert_eq!(ev(dns::RCODE_NXDOMAIN), Status::Fail);
         assert_eq!(ev(dns::RCODE_SERVFAIL), Status::Unknown);
         assert_eq!(edns_version_check(&msg(dns::RCODE_REFUSED, true)).value, "Inconclusive");
+    }
+
+    #[test]
+    fn ads_need_enough_decided_names() {
+        assert!(!enough_decided(1, 6));
+        assert!(!enough_decided(2, 6));
+        assert!(enough_decided(3, 6));
+        assert!(enough_decided(2, 2));
+        assert!(enough_decided(1, 1));
+        assert!(!enough_decided(1, 2));
+    }
+
+    #[test]
+    fn qmin_reads_the_answer_word() {
+        let q = |t: &str| qmin_check(&txt(&[&[t]])).status;
+        assert_eq!(q("HOORAY - QNAME minimisation is enabled on your resolver :)!"), Status::Pass);
+        assert_eq!(q("NO - QNAME minimisation is NOT enabled on your resolver :("), Status::Fail);
+        assert_eq!(q("NOERROR something else"), Status::Unknown);
+        assert_eq!(q("NODATA"), Status::Unknown);
+        assert_eq!(qmin_check(&txt(&[])).status, Status::Unknown);
+    }
+
+    #[test]
+    fn cookies_absent_over_encrypted_transport_are_not_a_verdict() {
+        let cookie = [7u8; 8];
+        let msg = |rcode, opts: Vec<(u16, Vec<u8>)>| {
+            let mut m = txt(&[]);
+            m.rcode = rcode;
+            m.opt = Some(dns::OptRecord { udp_size: 1232, version: 0, dnssec_ok: false, options: opts });
+            m
+        };
+        let run = |m: &dns::Message, nsid: Option<&str>, via| {
+            let (c, n) = cookie_nsid_checks(m, &cookie, nsid, via);
+            ((c.status, c.value), (n.status, n.value))
+        };
+        let bare = msg(dns::RCODE_NOERROR, vec![]);
+        let (c, n) = run(&bare, None, "UDP");
+        assert_eq!((c, n), ((Status::Info, "Not supported".into()), (Status::Info, "Not returned".into())));
+        let (c, n) = run(&bare, None, "DoH");
+        assert_eq!((c, n), ((Status::Unknown, "Not seen over DoH".into()), (Status::Unknown, "Not seen over DoH".into())));
+        assert_eq!(run(&bare, None, "DoT").0, (Status::Unknown, "Not seen over DoT".into()));
+        assert_eq!(run(&bare, None, "TCP").0, (Status::Info, "Not supported".into()));
+        let failed = msg(dns::RCODE_SERVFAIL, vec![]);
+        assert_eq!(run(&failed, None, "UDP").0, (Status::Unknown, "Inconclusive".into()));
+        assert_eq!(run(&msg(dns::RCODE_REFUSED, vec![]), None, "DoH").1, (Status::Unknown, "Inconclusive".into()));
+        // A cookie that came back counts on any transport.
+        let mut v = cookie.to_vec();
+        v.extend_from_slice(&[1; 8]);
+        let ok = msg(dns::RCODE_NOERROR, vec![(dns::OPT_COOKIE, v)]);
+        assert_eq!(run(&ok, Some("pop1"), "DoH"), ((Status::Pass, "Server cookie".into()), (Status::Info, "pop1".into())));
     }
 
     #[test]
