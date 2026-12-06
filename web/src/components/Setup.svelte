@@ -250,13 +250,15 @@
     { v: 'dot', hint: 'DNS over TLS, port 853.' },
     { v: 'doh', hint: 'DNS over HTTPS/2, port 443.' },
   ]);
-  // With one transport picked, what to add to see what encryption costs: never one already picked, and plain DNS beside an
-  // encrypted pick.
+  // With one transport picked, what to add to see what encryption costs: never one already picked. Beside UDP, TCP too (it
+  // separates the connection's cost from TLS's); beside TCP, the encrypted ones; beside DoT or DoH, plain DNS.
   const addHint = $derived.by(() => {
     const picked = draft.transports;
     if (!picked.length) return 'Pick at least one transport.';
-    const plain = picked.some((t) => t === 'udp' || t === 'tcp');
-    const add = transports.map((t) => t.v).filter((v) => !picked.includes(v) && (plain || v === 'udp' || v === 'tcp'));
+    const isPlain = (t: Transport) => t === 'udp' || t === 'tcp';
+    const add = transports
+      .map((t) => t.v)
+      .filter((v) => !picked.includes(v) && (picked.includes('udp') ? true : picked.includes('tcp') ? !isPlain(v) : isPlain(v)));
     const names = add.map((v) => TRANSPORT_LABEL[v]);
     return `Add ${names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0]} to see what encryption costs from here.`;
   });
@@ -337,8 +339,8 @@
           <Icon name="warn" size={16} />
           <div class="msg">
             <span role="status"
-              ><b>Plain DNS (UDP 53) is {icpt.verdict === 'partial' ? 'partly ' : ''}intercepted on this network.</b> UDP rows are
-              flagged, not ranked.</span
+              ><b>Plain DNS (UDP 53) is {icpt.verdict === 'partial' ? 'partly ' : ''}intercepted on this network.</b>
+              {draft.transports.some((t) => t === 'udp' || t === 'tcp') ? 'Plain-DNS rows it answered are flagged, not ranked.' : 'DoT and DoH are not affected.'}</span
             >
             <Info label="What answered, and what to do">
               <p>
