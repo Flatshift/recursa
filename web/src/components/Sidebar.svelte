@@ -110,14 +110,11 @@
 <nav class="side chrome" aria-label="Sidebar">
   <div class="top" use:dragRegion>
     {#snippet mark()}
-      <Mark />
+      <Mark size={mac ? 16 : 20} />
       <span>Recursa</span>
     {/snippet}
-    <!-- In the Mac app this row belongs to the traffic lights and is the window's drag handle, as in
-         any Mac app; the brand lives in the Dock and the menu bar there. -->
-    {#if !mac}
-      <a class="brand" href="/" onclick={(e) => go(e, '/')} aria-label="Recursa">{@render mark()}</a>
-    {/if}
+    <!-- In the Mac app the brand sits beside the traffic lights; the rest of the row is the window's drag handle. -->
+    <a class="brand" href="/" onclick={(e) => go(e, '/')} aria-label="Recursa">{@render mark()}</a>
   </div>
 
   <ul class="places" bind:this={placesEl}>
@@ -291,6 +288,15 @@
     font-size: var(--t-base);
     font-weight: 680;
     text-decoration: none;
+  }
+  /* Mac app: beside the traffic lights, which the app measures (--lights, 0 in full screen), and a size down. */
+  :global(html.mac) .top {
+    padding-left: max(16px, calc(var(--lights, 70px) + 14px));
+  }
+  :global(html.mac) .brand {
+    gap: 7px;
+    font-size: var(--t-sm);
+    font-weight: 650;
   }
   ul,
   ol {

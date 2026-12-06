@@ -143,7 +143,7 @@
           </p>
           <p>Plain-DNS targets that a device on your network answered are listed but never ranked.</p>
         </Info>
-        <!-- The one place the brand shows inside the Mac app, so a screenshot of the results says where they came from. -->
+        <!-- The brand on the results themselves, so a screenshot of them says where they came from. -->
         <span class="credit"><Mark size={13} />Recursa</span>
       </div>
     </div>

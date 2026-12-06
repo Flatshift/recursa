@@ -12,6 +12,7 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 - Windows: the title bar no longer repeats the name and icon shown in the sidebar; the taskbar still shows them.
 - Benchmark's port 53 interception warning is one line, with the details in its (i).
 - macOS: the Dock icon follows the system's light or dark appearance, not the theme picked in Settings.
+- macOS: the sidebar shows the Recursa mark and name beside the window buttons.
 - iPhone: when Recursa can't reach its engine, the page says to close it from the app switcher.
 - In a narrow browser window, Benchmark puts the test plan under the resolver list.
 - `recursa trace` labels its columns and names each network without its registry handle.
