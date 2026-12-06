@@ -20,9 +20,10 @@ function clickable(el: HTMLElement): boolean {
 /** Makes `node` move the window: anywhere in it but its controls (`deep`), or only where it is itself pressed.
  *
  *  Elsewhere it is a Tauri drag region, whose script asks for the drag on mousedown. In the Windows app that request
- *  crosses IPC and can arrive after a quick click has let go: Windows then starts no move and tao (0.38) never clears
- *  its "dragging" flag, so no drag by the page starts again until the title bar is dragged. There the drag is asked for
- *  only once the pointer moves with the button held. A double click maximizes, as on the title bar. */
+ *  crosses IPC and can arrive after a quick click has let go: Windows then starts no move, and tao 0.38 never clears its
+ *  "dragging" flag, so no drag by the page starts again until the title bar is dragged (patches/tao clears it). There
+ *  the drag is asked for only once the pointer moves with the button held, so a click asks for none. A double click
+ *  maximizes, as on the title bar. */
 export function dragRegion(node: HTMLElement, deep = true) {
   if (!shell || mac) {
     node.setAttribute('data-tauri-drag-region', deep ? 'deep' : '');

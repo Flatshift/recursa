@@ -390,10 +390,10 @@ fn hide_caption(w: &WebviewWindow) {
     }
 }
 
-/// window-state brings a maximized window back where it was before it was maximized, but a repeated `Moved` while
-/// maximized can have recorded the maximized corner there (window-state 2.5), and Restore then leaves the title bar
-/// above the screen. Such a window is centred on its monitor's work area instead. Only while it is still hidden: moving
-/// it drops the maximized state (tao), and `show` applies it again.
+/// window-state brings a maximized window back where it was before it was maximized, but a save from before
+/// patches/tauri-plugin-window-state can hold the maximized corner there (a repeated `Moved` while maximized), and
+/// Restore then leaves the title bar above the screen. Such a window is centred on its monitor's work area instead.
+/// Only while it is still hidden: moving it drops the maximized state (tao), and `show` applies it again.
 #[cfg(windows)]
 fn keep_restore_on_screen(w: &WebviewWindow) {
     if !w.is_maximized().unwrap_or(false) {

@@ -73,7 +73,8 @@ def cargo_packages():
     out = []
     for i in seen:
         p = pkgs[i]
-        if p["source"] is None:  # our own crates
+        # Our own crates. The ones in patches/ have no source either, but they're still others' work.
+        if i in meta["workspace_members"]:
             continue
         out.append((p["name"], p["version"], p.get("license") or "", Path(p["manifest_path"]).parent))
     return out

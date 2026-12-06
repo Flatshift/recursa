@@ -119,6 +119,26 @@ def typescript(lock, plan):
     return "pending", f"svelte-check accepts typescript {peer}"
 
 
+# The crates in patches/: a published release with one fix each (patches/README.md).
+PATCHED = {"tao": "0.38.0", "tauri-plugin-window-state": "2.5.1"}
+
+
+def patched(lock, plan):
+    # Cargo.lock lists a crate patched with a path without a source.
+    text = (ROOT / "Cargo.lock").read_text(encoding="utf-8")
+    unused = [n for n in PATCHED if not re.search(rf'^name = "{re.escape(n)}"\nversion = "[^"]+"\n(?!source = )', text, re.M)]
+    if unused:
+        return "available", f"Cargo.lock takes {', '.join(unused)} from crates.io, so the patch is unused: check that release for the fix"
+    newer = []
+    for name, have in PATCHED.items():
+        latest = fetch_json(f"https://crates.io/api/v1/crates/{name}")["crate"]["max_stable_version"]
+        if ver(latest) > ver(have):
+            newer.append(f"{name} {latest}")
+    if newer:
+        return "available", f"newer than the patched releases: {', '.join(newer)}; check them for the fix"
+    return "pending", "no release after " + ", ".join(f"{n} {v}" for n, v in PATCHED.items())
+
+
 def data(s):
     """A workflow command's message, escaped as GitHub Actions asks."""
     return s.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
@@ -132,6 +152,7 @@ def prop(s):
 CHECKS = [
     ("Unmaintained crates under Tauri", tauri_crates),
     ("TypeScript 7", typescript),
+    ("Patched tao and window-state", patched),
 ]
 
 
