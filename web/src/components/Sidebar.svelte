@@ -3,6 +3,7 @@
   import { app } from '../lib/store.svelte';
   import { mac, mobile, openSettings, SEPARATOR, shell } from '../lib/api';
   import { shortcut } from '../lib/keys';
+  import { dragRegion } from '../lib/drag';
   import { menu } from '../lib/menu.svelte';
   import { ms, shortWhen } from '../lib/format';
   import type { RunRow } from '../lib/types';
@@ -107,7 +108,7 @@
 </script>
 
 <nav class="side chrome" aria-label="Sidebar">
-  <div class="top" data-tauri-drag-region="deep">
+  <div class="top" use:dragRegion>
     {#snippet mark()}
       <Mark />
       <span>Recursa</span>

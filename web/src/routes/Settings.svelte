@@ -2,6 +2,7 @@
   // App settings. In the desktop app this is its own window (⌘, or Ctrl+,); in the browser, a page.
   import { app, reloadOthers, resetLocal } from '../lib/store.svelte';
   import { api, confirmAction, mobile, loginItem, shell } from '../lib/api';
+  import { dragRegion } from '../lib/drag';
   import type { ComponentProps } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import type { BorderMonitorConfig, Housekeeping, MonitorConfig, NtpEntry, NtpMonitorConfig } from '../lib/types';
@@ -463,7 +464,7 @@
 
 {#if shell}
   <div class="window chrome">
-    <div class="grip" data-tauri-drag-region></div>
+    <div class="grip" use:dragRegion={false}></div>
     {@render body()}
   </div>
 {:else}

@@ -4,6 +4,7 @@
   import type { Snippet } from 'svelte';
   import { app } from '../lib/store.svelte';
   import { menuHint, mobile } from '../lib/api';
+  import { dragRegion } from '../lib/drag';
   import Icon from './Icon.svelte';
 
   let {
@@ -23,7 +24,7 @@
   }
 </script>
 
-<header class="toolbar chrome" class:bare={!app.sidebar} data-tauri-drag-region="deep">
+<header class="toolbar chrome" class:bare={!app.sidebar} use:dragRegion>
   {#if back}
     <button class="tb-icon" aria-label="Back" onclick={goBack}><Icon name="chevron-left" size={22} /></button>
   {:else}

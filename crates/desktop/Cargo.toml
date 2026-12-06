@@ -45,7 +45,7 @@ tray-icon = { version = "0.27.0", default-features = false }
 objc2 = "0.6.5"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_UI_Controls", "Win32_UI_WindowsAndMessaging"] }
 # The OS build number, to tell whether the system can put Acrylic behind a window.
 windows-version = "0.1.7"
 

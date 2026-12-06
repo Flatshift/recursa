@@ -364,11 +364,50 @@ fn build_main(app: &AppHandle, route: &str) -> tauri::Result<WebviewWindow> {
     #[cfg(target_os = "macos")]
     crate::chrome::glass(&w, 0.0);
     #[cfg(windows)]
-    if has_glass() {
-        clear_accent(&w, true);
-        let _ = w.show();
+    {
+        hide_caption(&w);
+        if has_glass() {
+            keep_restore_on_screen(&w);
+            clear_accent(&w, true);
+            let _ = w.show();
+        }
     }
     Ok(w)
+}
+
+/// The main window's title bar draws only its buttons: the sidebar shows the mark and the name right below it. The
+/// title stays set, so the taskbar and Alt+Tab still say Recursa.
+#[cfg(windows)]
+fn hide_caption(w: &WebviewWindow) {
+    use windows_sys::Win32::UI::Controls::{SetWindowThemeAttribute, WTA_NONCLIENT, WTA_OPTIONS, WTNCA_NODRAWCAPTION, WTNCA_NODRAWICON};
+    let Ok(hwnd) = w.hwnd() else { return };
+    let hide = WTNCA_NODRAWCAPTION | WTNCA_NODRAWICON;
+    let options = WTA_OPTIONS { dwFlags: hide, dwMask: hide };
+    // SAFETY: a live window's handle, and a pointer to a WTA_OPTIONS of the size passed.
+    let hr = unsafe { SetWindowThemeAttribute(hwnd.0 as _, WTA_NONCLIENT, (&raw const options).cast(), size_of::<WTA_OPTIONS>() as u32) };
+    if hr < 0 {
+        eprintln!("Couldn't hide the title bar's caption: HRESULT {hr:#010x}");
+    }
+}
+
+/// window-state brings a maximized window back where it was before it was maximized, but a repeated `Moved` while
+/// maximized can have recorded the maximized corner there (window-state 2.5), and Restore then leaves the title bar
+/// above the screen. Such a window is centred on its monitor's work area instead. Only while it is still hidden: moving
+/// it drops the maximized state (tao), and `show` applies it again.
+#[cfg(windows)]
+fn keep_restore_on_screen(w: &WebviewWindow) {
+    if !w.is_maximized().unwrap_or(false) {
+        return;
+    }
+    let (Ok(at), Ok(size), Ok(Some(monitor))) = (w.outer_position(), w.outer_size(), w.current_monitor()) else { return };
+    let work = monitor.work_area();
+    if at.y >= work.position.y {
+        return;
+    }
+    let x = work.position.x + (work.size.width.saturating_sub(size.width) / 2) as i32;
+    let y = work.position.y + (work.size.height.saturating_sub(size.height) / 2) as i32;
+    let _ = w.set_position(tauri::PhysicalPosition::new(x, y));
+    let _ = w.maximize();
 }
 
 /// Marks the page as sitting on glass (Liquid Glass, or Acrylic on Windows) before it first paints. A document-start

@@ -11,6 +11,7 @@
   import { latestChecks } from '../lib/measured';
   import { MAX_PICK, MIN_PICK, minutesOf, toggled } from '../lib/extended';
   import Icon from './Icon.svelte';
+  import Info from './Info.svelte';
   import Toolbar from './Toolbar.svelte';
   import SetupExtended from './SetupExtended.svelte';
 
@@ -324,19 +325,22 @@
       {#if icpt && icpt.verdict !== 'direct' && icpt.verdict !== 'unknown'}
         <div class="intercept" role="status">
           <Icon name="warn" size={16} />
-          <div>
-            <p>
-              <b>Plain DNS (UDP 53) is {icpt.verdict === 'partial' ? 'partly ' : ''}intercepted on this network.</b>
-              {#each icpt.results.filter((r) => r.intercepted) as r, i}{i ? '; ' : ''}{r.name} answered in {ms(r.udp_ms)}{#if r.on_lan}{' '}from {r.hops === 0 ? 'zero router hops' : 'one router hop'} away{/if}{#if r.path_ms != null}, though the path to it
-                  takes {ms(r.path_ms)}{/if}{/each}.
-              {#if icpt.link?.wifi}You're on Wi-Fi ({icpt.link.interface}): access-point features such as UniFi DNS Assistance answer
-                DNS per SSID.{/if}
-              UDP rows will be measured and flagged, but not ranked. Turn off DNS interception (AP DNS features, DNAT rules) for a
-              true UDP comparison, then re-check.
-            </p>
-            {#if icpt.fingerprint?.summary}
-              <p class="who"><b>What answered.</b> {icpt.fingerprint.summary}</p>
-            {/if}
+          <div class="msg">
+            <b>Plain DNS (UDP 53) is {icpt.verdict === 'partial' ? 'partly ' : ''}intercepted on this network.</b>
+            UDP rows are flagged, not ranked.
+            <Info label="What answered, and what to do">
+              <p>
+                {#each icpt.results.filter((r) => r.intercepted) as r, i}{i ? '; ' : ''}{r.name} answered in {ms(r.udp_ms)}{#if r.on_lan}{' '}from {r.hops === 0 ? 'zero router hops' : 'one router hop'} away{/if}{#if r.path_ms != null}, though the path to it
+                    takes {ms(r.path_ms)}{/if}{/each}.
+              </p>
+              {#if icpt.link?.wifi}
+                <p>You're on Wi-Fi ({icpt.link.interface}): access-point features such as UniFi DNS Assistance answer DNS per SSID.</p>
+              {/if}
+              {#if icpt.fingerprint?.summary}
+                <p><b>What answered.</b> {icpt.fingerprint.summary}</p>
+              {/if}
+              <p>Turn off DNS interception (AP DNS features, DNAT rules) for a true UDP comparison, then re-check.</p>
+            </Info>
           </div>
           <button class="btn sm" onclick={recheck} disabled={checking}><Icon name="refresh" size={13} />{checking ? 'Checking…' : 'Re-check'}</button>
         </div>
@@ -679,9 +683,9 @@
 <style>
   .intercept {
     display: flex;
-    gap: 12px;
-    align-items: flex-start;
-    padding: 12px 14px;
+    gap: 10px;
+    align-items: center;
+    padding: 8px 10px 8px 14px;
     margin-bottom: 12px;
     border-radius: var(--r-lg);
     background: var(--warn-soft);
@@ -690,10 +694,9 @@
   }
   .intercept > :global(svg) {
     flex: none;
-    margin-top: 2px;
     color: var(--warning);
   }
-  .intercept div {
+  .intercept .msg {
     flex: 1;
     max-width: 100ch;
   }
@@ -709,15 +712,6 @@
     margin-top: 2px;
   }
   .limits b {
-    color: var(--ink);
-    font-weight: 620;
-  }
-  .intercept .who {
-    margin-top: 8px;
-    font-size: var(--t-sm);
-    color: var(--ink-2);
-  }
-  .intercept .who b {
     color: var(--ink);
     font-weight: 620;
   }

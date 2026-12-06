@@ -7,6 +7,10 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 - Windows 11: the main window and Settings open straight onto Acrylic, without a flash of the accent-coloured title bar.
 - Windows: Ctrl+F opens the find bar on pages that have no filter.
 - Windows: About shows the build time in UTC.
+- Windows: the toolbar still drags the window after a quick click on it.
+- Windows: a window that comes back maximized restores onto the screen, not above it.
+- Windows: the title bar no longer repeats the name and icon shown in the sidebar; the taskbar still shows them.
+- Benchmark's port 53 interception warning is one line, with the details in its (i).
 - macOS: the Dock icon follows the system's light or dark appearance, not the theme picked in Settings.
 - iPhone: when Recursa can't reach its engine, the page says to close it from the app switcher.
 - In a narrow browser window, Benchmark puts the test plan under the resolver list.
