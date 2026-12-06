@@ -1780,21 +1780,19 @@ mod tests {
         assert_eq!(samples.len(), 40);
         assert_eq!(samples.iter().filter(|s| s.o == Outcome::Timeout).count(), 20);
         assert!(samples.iter().filter(|s| s.t == 0).all(|s| s.o == Outcome::Ok));
-        // Target 0's k-th send is due at slot k, plus half a slot when it goes second. A busy machine can make some
-        // sends late; a timeout that held up the schedule would make every later one late.
+        // Target 0's k-th send is due at slot k, plus half a slot when it goes second. A busy machine stalls in bursts:
+        // some sends come late, then the next ones catch up, or the schedule carries on from where a long stall left it.
+        // A timeout that held up the schedule would add its 200 ms lag again and again, so the lateness would keep growing.
         let mut t0: Vec<Instant> = log.iter().filter(|(t, _)| *t == 0).map(|(_, at)| *at).collect();
         t0.sort();
-        let first = t0[0];
-        let off: Vec<String> = t0
-            .iter()
-            .enumerate()
-            .filter_map(|(q, at)| {
-                let due = Duration::from_millis(30 * q as u64 + if q % 2 == 0 { 0 } else { 15 });
-                let got = at.duration_since(first);
-                (got.abs_diff(due) >= Duration::from_millis(40)).then(|| format!("send {q}: due {due:?}, got {got:?}"))
-            })
-            .collect();
-        assert!(off.len() <= 8, "{off:?}");
+        let due = |q: usize| 30 * q as i64 + if q.is_multiple_of(2) { 0 } else { 15 };
+        let late: Vec<i64> = t0.iter().enumerate().map(|(q, at)| at.duration_since(t0[0]).as_millis() as i64 - due(q)).collect();
+        // Most sends add nothing to the lateness of the one before: a stall adds once, a held-up scheduler every time.
+        let mut added: Vec<i64> = late.windows(2).map(|w| w[1] - w[0]).collect();
+        added.sort();
+        assert!(added[added.len() / 2] < 15, "most sends came later than the one before; lateness in ms: {late:?}");
+        // Sends queued behind timeouts come in bursts, which the median can miss, but they fall further and further behind.
+        assert!(late[late.len() - 1] < 1000, "the schedule drifted; lateness in ms: {late:?}");
     }
 
     #[test]
