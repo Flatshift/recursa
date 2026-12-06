@@ -97,9 +97,15 @@ pub fn install(app: &AppHandle, hidden: bool) -> tauri::Result<()> {
     #[cfg(target_os = "macos")]
     {
         let glyph = tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?;
-        let icon = tray_icon::Icon::from_rgba_with_scale(glyph.rgba().to_vec(), glyph.width(), glyph.height(), 2.0)
-            .map_err(|e| tauri::Error::Anyhow(e.into()))?;
-        _tray.with_inner_tray_icon(move |t| t.set_icon_templated(Some(icon)))?.map_err(|e| tauri::Error::Anyhow(e.into()))?;
+        let set = tray_icon::Icon::from_rgba_with_scale(glyph.rgba().to_vec(), glyph.width(), glyph.height(), 2.0)
+            .map_err(|e| e.to_string())
+            .and_then(|icon| match _tray.with_inner_tray_icon(move |t| t.set_icon_templated(Some(icon))) {
+                Ok(r) => r.map_err(|e| e.to_string()),
+                Err(e) => Err(e.to_string()),
+            });
+        if let Err(e) = set {
+            eprintln!("Couldn't set the menu-bar icon: {e}");
+        }
     }
     app.manage(toggles);
     sync_menus(app);

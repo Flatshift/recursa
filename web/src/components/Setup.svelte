@@ -323,11 +323,13 @@
         <p class="names">{chosenNames}</p>
       {/if}
       {#if icpt && icpt.verdict !== 'direct' && icpt.verdict !== 'unknown'}
-        <div class="intercept" role="status">
+        <div class="intercept">
           <Icon name="warn" size={16} />
           <div class="msg">
-            <b>Plain DNS (UDP 53) is {icpt.verdict === 'partial' ? 'partly ' : ''}intercepted on this network.</b>
-            UDP rows are flagged, not ranked.
+            <span role="status"
+              ><b>Plain DNS (UDP 53) is {icpt.verdict === 'partial' ? 'partly ' : ''}intercepted on this network.</b> UDP rows are
+              flagged, not ranked.</span
+            >
             <Info label="What answered, and what to do">
               <p>
                 {#each icpt.results.filter((r) => r.intercepted) as r, i}{i ? '; ' : ''}{r.name} answered in {ms(r.udp_ms)}{#if r.on_lan}{' '}from {r.hops === 0 ? 'zero router hops' : 'one router hop'} away{/if}{#if r.path_ms != null}, though the path to it
