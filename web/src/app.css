@@ -939,7 +939,11 @@ html.mobile .segmented button {
 /* A live run moving on to the view where its next phase shows, or its results landing in place (store `#show`). The
    page holds still; only the results panel moves, toward the side of its tab, and the chosen tab slides across to
    meet it. `data-vt` is fwd, back or swap (same view, new content). */
-:root[data-vt]::view-transition-old(root),
+/* Only the new page shows: on glass it is see-through, and the old one behind it would double any text that changed (a
+   finished run's row in the sidebar). */
+:root[data-vt]::view-transition-old(root) {
+  display: none;
+}
 :root[data-vt]::view-transition-new(root) {
   animation: none;
 }

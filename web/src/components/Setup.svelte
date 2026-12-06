@@ -250,6 +250,16 @@
     { v: 'dot', hint: 'DNS over TLS, port 853.' },
     { v: 'doh', hint: 'DNS over HTTPS/2, port 443.' },
   ]);
+  // With one transport picked, what to add to see what encryption costs: never one already picked, and plain DNS beside an
+  // encrypted pick.
+  const addHint = $derived.by(() => {
+    const picked = draft.transports;
+    if (!picked.length) return 'Pick at least one transport.';
+    const plain = picked.some((t) => t === 'udp' || t === 'tcp');
+    const add = transports.map((t) => t.v).filter((v) => !picked.includes(v) && (plain || v === 'udp' || v === 'tcp'));
+    const names = add.map((v) => TRANSPORT_LABEL[v]);
+    return `Add ${names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0]} to see what encryption costs from here.`;
+  });
   const tests: TestKind[] = ['cached', 'uncached', 'tld'];
   // On the phone the quick picks are a segmented row; on the desktop, a row of ghost buttons.
   const pickCls = mobile ? 'segbtn' : 'btn ghost sm';
@@ -549,9 +559,7 @@
             {/each}
           </div>
           <p class="hint">
-            {draft.transports.length > 1
-              ? 'Each transport becomes its own row, so you can compare them directly.'
-              : 'Add TCP, DoT or DoH to see what encryption costs from here.'}
+            {draft.transports.length > 1 ? 'Each transport becomes its own row, so you can compare them directly.' : addHint}
           </p>
         </fieldset>
 

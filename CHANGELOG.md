@@ -9,6 +9,8 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 - macOS: the picked toolbar tab no longer shows its label twice when the tabs are squeezed.
 - Peering and Time: the tabs stay in place when Over time hides the page's Map or Start button.
 - In a tight window the page title gives way before the toolbar tabs, so their labels are no longer cut off.
+- A finished run's sidebar row no longer shows its old and new text overlapping for a moment as the results slide in.
+- Benchmark setup no longer suggests adding DoT or DoH when the one transport picked is DoT or DoH.
 
 ## 0.6.8 (2026-12-05)
 
