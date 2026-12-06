@@ -1,7 +1,7 @@
 // The UI's scoring functions mirror bench.rs; these port the engine's tests step for step, with the same numbers.
 
 import { describe, it, expect } from 'vitest';
-import { CONNECTION_SHARE, CDN_ROUND_TRIPS, HIT_SHARE, PART_WEIGHTS, TESTS, TIMEOUT_COST_MS, WEIGHTS, buildRows, compositeOf, excused, failureCost, perLookupOf, tiedWith, verdict, winsorMean, type Dist } from './verdict';
+import { CONNECTION_SHARE, CDN_ROUND_TRIPS, HIT_SHARE, PART_WEIGHTS, TESTS, TIMEOUT_COST_MS, WEIGHTS, buildRows, compositeOf, excused, failureCost, perLookupOf, rank, tiedWith, verdict, winsorMean, type Dist } from './verdict';
 import { ms } from './format';
 import type { Outcome, RunState, TestKind } from './types';
 
@@ -376,6 +376,16 @@ describe('verdict: the resolver you already use', () => {
     expect(v.detail).toContain('S is the resolver you already use, so there is nothing to gain by changing.');
   });
 
+  it('judges a saved run by the forwarders it recorded, not by what that address is today', () => {
+    const r = fakeRun([{ id: 's', provider: 'S', ms: { cached: same(30, 2), uncached: same(30, 4), tld: same(30, 4) } }, ...others]);
+    Object.assign(r.resolvers[0], { group: 'system', ipv4: ['192.168.1.1'], ipv6: [] });
+    Object.assign(r.targets[0], { ip: '192.168.1.1' });
+    const today = [{ ...r.resolvers[0], forwarder: 'dnsmasq' }];
+    expect(verdict(r, buildRows(r, today)).best!.target.resolver_id).toBe('b');
+    r.forwarders_checked = true;
+    expect(verdict(r, buildRows(r, today)).best!.target.resolver_id).toBe('s');
+  });
+
   it('leaves the wording alone when another resolver is faster', () => {
     const v = withOwn(30, 50);
     expect(v.sentence).toBe('B answers fastest from this network.');
@@ -588,5 +598,34 @@ describe('verdict: Best protection', () => {
     it('counts the protections the pick holds', () => {
       expect(pick(withProbes({ a: { malware: true, phishing: false, dnssec: true } }))!.figure).toBe('2 of 4 held');
     });
+  });
+});
+
+describe('rank: tiers mirror ranked() in bench.rs', () => {
+  it('sorts an all-timeout row below an intercepted one, and a dropped target with the unreliable', () => {
+    const run = fakeRun([
+      { id: 'a', provider: 'A', ms: { cached: same(20, 10) } },
+      { id: 'b', provider: 'B', ms: { cached: same(20, 5) } },
+      { id: 'c', provider: 'C', ms: { cached: same(20, 6) } },
+      { id: 'd', provider: 'D', ms: { cached: [] }, timeouts: 20 },
+    ]);
+    run.targets[1].intercepted = true;
+    run.targets[2].state = 'dropped';
+    const rows = buildRows(run);
+    expect(rows[3].measured && rows[3].composite == null).toBe(true);
+    expect(rows[2].eligible).toBe(false);
+    expect(rank(rows).map((r) => r.target.resolver_id)).toEqual(['a', 'c', 'b', 'd']);
+  });
+});
+
+describe('verdict: Steadiest', () => {
+  it('takes the least spread among reliable resolvers, not the most answered', () => {
+    const swing = Array.from({ length: 100 }, (_, i) => (i % 2 ? 10 : 40));
+    const r = fakeRun([
+      { id: 'a', provider: 'A', ms: { cached: swing, uncached: swing, tld: swing } },
+      { id: 'b', provider: 'B', ms: { cached: same(100, 20), uncached: same(100, 20), tld: same(100, 20) }, timeouts: 1 },
+    ]);
+    const steady = verdict(r, buildRows(r)).picks.find((p) => p.goal === 'Steadiest')!;
+    expect(steady.name).toBe('B');
   });
 });

@@ -211,10 +211,14 @@
   }
 
   async function removeResolver(id: string) {
-    await api.del(`/api/resolvers/${id}`);
-    draft.resolvers = draft.resolvers.filter((x) => x !== id);
-    app.extPick = app.extPick.filter((x) => x !== id);
-    await app.refreshBoot();
+    try {
+      await api.del(`/api/resolvers/${id}`);
+      draft.resolvers = draft.resolvers.filter((x) => x !== id);
+      app.extPick = app.extPick.filter((x) => x !== id);
+      await app.refreshBoot();
+    } catch (err) {
+      app.notify((err as Error).message, 'error');
+    }
   }
 
   // Only a new request focuses the filter: the count stays above zero for the rest of the session, and a later visit

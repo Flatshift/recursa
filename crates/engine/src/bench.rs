@@ -464,6 +464,10 @@ pub struct RunState {
     /// The Extended test's schedule, bins and result. Absent in other runs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub extended: Option<crate::extended::ExtendedState>,
+    /// Forwarder detection ran before this run, so each local resolver's `forwarder` is what it was then (none means
+    /// not a forwarder). False in runs made before detection, whose readers fall back to what is known now.
+    #[serde(default)]
+    pub forwarders_checked: bool,
     pub seq: u64,
 }
 
@@ -618,6 +622,7 @@ pub(crate) fn spawn(mut cfg: RunConfig, mut deps: Deps) -> Arc<RunHandle> {
         rates: BTreeMap::new(),
         timings: vec![],
         extended: None,
+        forwarders_checked: true,
         seq: 0,
     };
     let h = Arc::new(RunHandle { id, cancel: AtomicBool::new(false), state: Mutex::new(state), tx });
@@ -846,6 +851,30 @@ fn prepare_filter_sets(set: Setup, cfg: &RunConfig, h: &RunHandle) -> probes::Fi
             probes::ADULT.iter().map(|s| s.to_string()).collect(),
             "Vendor blocking-test domains".into(),
         ));
+    }
+    // The test zones and names belong to others and can change: check them once through an unfiltered resolver.
+    let timeout = Duration::from_millis(QUERY_TIMEOUT_MS);
+    let Some(mut base) = crate::deepdive::unfiltered_baseline(timeout) else {
+        h.note("warn", "Couldn't reach an unfiltered resolver (8.8.8.8 or 1.1.1.1 over DoT) to check the third-party test names, so the capability results assume they still behave as designed.".to_string(), None);
+        return sets;
+    };
+    sets.zones = probes::check_zones(base.as_mut(), timeout);
+    let mut gone = Vec::new();
+    sets.categories.retain_mut(|(cat, names, _)| {
+        let dead = probes::dead_names(base.as_mut(), names, timeout);
+        names.retain(|n| !dead.contains(n));
+        gone.extend(dead);
+        if names.is_empty() {
+            sets.untested.push((cat.clone(), "its test names no longer resolve through an unfiltered resolver".into()));
+        }
+        !names.is_empty()
+    });
+    if !gone.is_empty() {
+        h.note(
+            "info",
+            format!("These test names no longer resolve through an unfiltered resolver, so they were left out: {}.", gone.join(", ")),
+            None,
+        );
     }
     sets
 }
@@ -1862,6 +1891,8 @@ fn run_phase(h: &RunHandle, test: TestKind, xs: &mut [Option<Box<dyn Exchanger>>
         per_target[i] = by_resolver.get(resolver_ids[i].as_str());
     }
     let per_target = &per_target;
+    let gate = RoundGate::new(xs.len(), &active);
+    let gate = &gate;
     let dropped: Vec<usize> = std::thread::scope(|sc| {
         let workers: Vec<_> = groups
             .iter_mut()
@@ -1870,7 +1901,7 @@ fn run_phase(h: &RunHandle, test: TestKind, xs: &mut [Option<Box<dyn Exchanger>>
                 sc.spawn(move || {
                     if accurate {
                         let (ti, x) = &mut g[0];
-                        measure_paced(*ti, x.as_mut(), pacer, per_target[*ti], &ctx).into_iter().collect()
+                        measure_paced(*ti, x.as_mut(), pacer, per_target[*ti], gate, &ctx).into_iter().collect()
                     } else {
                         measure(g, per_target, gap, &ctx)
                     }
@@ -1910,10 +1941,37 @@ fn run_phase(h: &RunHandle, test: TestKind, xs: &mut [Option<Box<dyn Exchanger>>
     for (i, x) in groups.into_iter().flatten() {
         xs[i] = Some(x);
     }
+    let (dropped, stopped) = h.with(|s| sort_drops(s, test, &dropped));
+    for i in stopped {
+        xs[i] = None;
+    }
     for i in dropped {
         xs[i] = None;
         h.set_target(i, |t| t.fail("dropped", format!("Stopped after {DROP_AFTER} consecutive timeouts during the {} test.", test.key())));
     }
+}
+
+/// Of the targets that hit [`DROP_AFTER`] timeouts in a row in `test`, returns those to drop and those only to stop
+/// asking. A streak excused as a network blip was the network's, so that target carries on; a TLD stall is scored as a
+/// limit (left out, see [`mark_limited`]), so that target stops but isn't marked dropped.
+fn sort_drops(s: &mut RunState, test: TestKind, hit: &[usize]) -> (Vec<usize>, Vec<usize>) {
+    excuse_blips(s);
+    let limited: BTreeSet<usize> = if test == TestKind::Tld {
+        stalls(s).into_iter().filter(|st| st.test == test).map(|st| st.target).collect()
+    } else {
+        BTreeSet::new()
+    };
+    let (mut drop, mut stop) = (Vec::new(), Vec::new());
+    for &i in hit {
+        let mut own: Vec<&Sample> = s.samples.iter().filter(|x| x.t as usize == i && x.k == test).collect();
+        own.sort_by_key(|x| std::cmp::Reverse(x.i));
+        let streak: Vec<&Sample> = own.into_iter().take_while(|x| x.o == Outcome::Timeout).collect();
+        if !streak.is_empty() && streak.iter().all(|x| x.x) {
+            continue;
+        }
+        if limited.contains(&i) { stop.push(i) } else { drop.push(i) }
+    }
+    (drop, stop)
 }
 
 /// One measured query: encode, exchange, classify, update the target's timeout streak and send the sample.
@@ -1964,12 +2022,58 @@ impl Pacer {
     }
 }
 
-/// Accurate mode: one target, one query in flight, every send reserved through the shared pacer.
-/// Returns the target index if it was dropped.
-fn measure_paced(ti: usize, x: &mut dyn Exchanger, pacer: &Pacer, per: Option<&Pacer>, ctx: &PhaseCtx) -> Option<usize> {
+/// How many rounds a target may run ahead of the slowest target still measuring.
+const ROUND_LEAD: u32 = 2;
+
+/// Keeps Accurate mode's targets within [`ROUND_LEAD`] rounds of each other, so every resolver is measured over the
+/// same stretch of time and congestion on the link lands on all of them. A slow target sets the pace without
+/// serialising anyone: queries still go out one per target, through the shared pacer.
+struct RoundGate {
+    /// Rounds each target has finished; `None` once it has left (finished, dropped, cancelled) or never took part.
+    done: Mutex<Vec<Option<u32>>>,
+    moved: std::sync::Condvar,
+}
+
+impl RoundGate {
+    fn new(n: usize, active: &[usize]) -> Self {
+        let mut done = vec![None; n];
+        for &i in active {
+            done[i] = Some(0);
+        }
+        RoundGate { done: Mutex::new(done), moved: std::sync::Condvar::new() }
+    }
+
+    /// Waits until `round` is no more than [`ROUND_LEAD`] ahead of every target still measuring, or the run is cancelled.
+    fn wait(&self, round: u32, cancel: &AtomicBool) {
+        let mut done = self.done.lock().unwrap_or_else(|e| e.into_inner());
+        while !cancel.load(Ordering::Relaxed) && done.iter().flatten().min().is_some_and(|&m| round > m + ROUND_LEAD) {
+            done = self.moved.wait_timeout(done, Duration::from_millis(100)).unwrap_or_else(|e| e.into_inner()).0;
+        }
+    }
+
+    fn set(&self, ti: usize, v: Option<u32>) {
+        self.done.lock().unwrap_or_else(|e| e.into_inner())[ti] = v;
+        self.moved.notify_all();
+    }
+}
+
+/// Takes a target out of the gate however its loop ends, so the others never wait on it.
+struct LeaveGate<'a>(&'a RoundGate, usize);
+
+impl Drop for LeaveGate<'_> {
+    fn drop(&mut self) {
+        self.0.set(self.1, None);
+    }
+}
+
+/// Accurate mode: one target, one query in flight, every send reserved through the shared pacer, and no more than
+/// [`ROUND_LEAD`] rounds ahead of the other targets. Returns the target index if it was dropped.
+fn measure_paced(ti: usize, x: &mut dyn Exchanger, pacer: &Pacer, per: Option<&Pacer>, gate: &RoundGate, ctx: &PhaseCtx) -> Option<usize> {
     clock::prioritize_thread();
+    let _leave = LeaveGate(gate, ti);
     let mut streak = 0u32;
     for round in 0..ctx.samples {
+        gate.wait(round, ctx.cancel);
         if ctx.cancel.load(Ordering::Relaxed) {
             break;
         }
@@ -1980,6 +2084,7 @@ fn measure_paced(ti: usize, x: &mut dyn Exchanger, pacer: &Pacer, per: Option<&P
         if query_once(x, ti, round, ctx, &mut streak) {
             return Some(ti);
         }
+        gate.set(ti, Some(round + 1));
     }
     None
 }
@@ -2811,7 +2916,12 @@ pub struct Ranked<'a> {
 impl Ranked<'_> {
     /// Reliable, not intercepted, and with a speed score.
     pub fn eligible(&self) -> bool {
-        self.composite.is_some() && !self.target.intercepted && self.success >= RELIABLE
+        self.composite.is_some() && !self.target.intercepted && self.reliable()
+    }
+
+    /// Answered at least `RELIABLE` of its queries and wasn't dropped for timeouts.
+    fn reliable(&self) -> bool {
+        self.target.state != "dropped" && self.success >= RELIABLE
     }
 }
 
@@ -2819,7 +2929,7 @@ impl Ranked<'_> {
 /// their own and don't move this order.
 pub fn ranked(s: &RunState) -> Vec<Ranked<'_>> {
     let mut v: Vec<Ranked> = s.targets.iter().map(|t| Ranked { target: t, composite: composite(t), success: success(t) }).collect();
-    let tier = |r: &Ranked| match (r.composite, r.target.intercepted, r.success >= RELIABLE) {
+    let tier = |r: &Ranked| match (r.composite, r.target.intercepted, r.reliable()) {
         (None, _, _) => 3,
         (_, true, _) => 2,
         (_, _, false) => 1,
@@ -3127,6 +3237,7 @@ mod tests {
             rates: BTreeMap::new(),
             timings: vec![],
             extended: None,
+            forwarders_checked: false,
             seq: 0,
         }
     }
@@ -3283,6 +3394,26 @@ mod tests {
     }
 
     #[test]
+    fn a_timeout_streak_is_dropped_only_when_it_is_the_resolvers_own() {
+        // Ten answers, then six timeouts; `at` puts each target's streak in its own blip bucket or a shared one.
+        let streak = |t: u16, k: TestKind, start: u32| {
+            (0..16u32).map(move |i| (t, k, i, if i >= 10 { Outcome::Timeout } else { Outcome::Ok }, start + i * 100)).collect::<Vec<_>>()
+        };
+        // Three resolvers time out together: a network blip, so nobody is dropped or stopped.
+        let v: Vec<_> = (0..3u16).flat_map(|t| streak(t, TestKind::Cached, 0)).collect();
+        let mut s = run_with(&["google", "quad9", "cloudflare"], &v);
+        assert_eq!(sort_drops(&mut s, TestKind::Cached, &[0, 1, 2]), (vec![], vec![]));
+        // One resolver alone: dropped.
+        let mut v = streak(0, TestKind::Cached, 0);
+        v.extend((1..3u16).flat_map(|t| (0..16u32).map(move |i| (t, TestKind::Cached, i, Outcome::Ok, i * 100))));
+        let mut s = run_with(&["google", "quad9", "cloudflare"], &v);
+        assert_eq!(sort_drops(&mut s, TestKind::Cached, &[0]), (vec![0], vec![]));
+        // The same streak in the TLD test is a stall that scoring leaves out: stopped, not dropped.
+        let mut s = run_with(&["google"], &streak(0, TestKind::Tld, 0));
+        assert_eq!(sort_drops(&mut s, TestKind::Tld, &[0]), (vec![], vec![0]));
+    }
+
+    #[test]
     fn a_neterr_streak_is_a_tld_stall() {
         let mut v = Vec::new();
         for k in [TestKind::Cached, TestKind::Uncached, TestKind::Tld] {
@@ -3373,6 +3504,7 @@ mod tests {
             rates: BTreeMap::new(),
             timings: vec![],
             extended: None,
+            forwarders_checked: false,
             seq: 0,
         }
     }
@@ -3383,6 +3515,16 @@ mod tests {
         let mut isp = crate::catalog::system_entries(&["203.0.113.9".parse().unwrap()]).remove(0);
         isp.id = "system-1".into();
         run_of(vec![(local, local_ms), (isp, [isp_ms; 3]), (crate::catalog::by_id("cloudflare"), [cf_ms; 3])])
+    }
+
+    #[test]
+    fn a_dropped_target_is_not_eligible_and_ranks_with_the_unreliable() {
+        let mut s = local_isp_cf([6.0; 3], 12.0, 15.0);
+        s.targets[0].fail("dropped", "Stopped after 6 consecutive timeouts.");
+        let rows = ranked(&s);
+        assert_eq!(rows[0].target.resolver_id, "system-1");
+        assert_eq!(rows[2].target.resolver_id, "system-0");
+        assert!(rows[2].success >= RELIABLE && !rows[2].eligible());
     }
 
     #[test]
@@ -3468,6 +3610,7 @@ mod tests {
             rates: BTreeMap::new(),
             timings: vec![],
             extended: None,
+            forwarders_checked: false,
             seq: 0,
         };
         assert_eq!(ranked(&s)[0].target.resolver_id, "controld");
@@ -3535,6 +3678,7 @@ mod tests {
             rates: BTreeMap::new(),
             timings: vec![],
             extended: None,
+            forwarders_checked: false,
             seq: 0,
         };
         assert!(tied(&s, &s.targets[0], &s.targets[1]));
@@ -3666,6 +3810,8 @@ mod tests {
             .collect();
         let pacer = Pacer::new(gap);
         let pacer = &pacer;
+        let gate = RoundGate::new(stubs.len(), &(0..stubs.len()).collect::<Vec<_>>());
+        let gate = &gate;
         let fresh = Fresh::defaults();
         let fresh = &fresh;
         let (tx, rx) = mpsc::channel();
@@ -3687,7 +3833,7 @@ mod tests {
                             cancel,
                             tx,
                         };
-                        measure_paced(ti, x.as_mut(), pacer, None, &ctx)
+                        measure_paced(ti, x.as_mut(), pacer, None, gate, &ctx)
                     })
                 })
                 .collect();
@@ -3714,13 +3860,14 @@ mod tests {
             let (tx, _rx) = mpsc::channel();
             let t0 = Instant::now();
             let cancel = AtomicBool::new(false);
-            let (global, per, fresh, cancel) = (&global, per.as_ref(), &fresh, &cancel);
+            let gate = RoundGate::new(2, &[0, 1]);
+            let (global, per, fresh, cancel, gate) = (&global, per.as_ref(), &fresh, &cancel, &gate);
             std::thread::scope(|sc| {
                 for (ti, x) in xs.iter_mut().enumerate() {
                     let tx = tx.clone();
                     sc.spawn(move || {
                         let ctx = PhaseCtx { test, samples: 5, cached: &[], fresh, timeout: Duration::from_secs(1), t0, cancel, tx };
-                        measure_paced(ti, x, global, per, &ctx)
+                        measure_paced(ti, x, global, per, gate, &ctx)
                     });
                 }
             });
@@ -3764,21 +3911,22 @@ mod tests {
     }
 
     #[test]
-    fn paced_slow_target_does_not_hold_the_others() {
+    fn paced_targets_keep_within_the_round_lead_of_a_slow_one() {
         let slow = Duration::from_millis(150);
         let stubs =
             [(slow, false), (Duration::from_millis(1), false), (Duration::from_millis(1), false), (Duration::from_millis(1), false)];
-        let (out, _, _, wall) = run_paced(&stubs, 5, Duration::from_millis(4), &AtomicBool::new(false));
-        // Ideally the fast targets are done within a few tens of ms, but CI runners stretch the pacer's
-        // short sleeps (one Windows run finished at 153 ms), so the bound is 400 ms. It still proves the
-        // point: serialised behind the slow target they would finish after its fourth turn, past 600 ms.
+        let (out, _, _, wall) = run_paced(&stubs, 6, Duration::from_millis(4), &AtomicBool::new(false));
+        let at = |t: u16, i: u32| out.iter().find(|s| s.t == t && s.i == i).map(|s| s.at).unwrap();
+        // A fast target starts round r only once the slow one has finished round r - ROUND_LEAD - 1, so every
+        // resolver is measured over the same stretch of time instead of the fast ones finishing first.
         for t in 1..4u16 {
-            let last = out.iter().filter(|s| s.t == t).map(|s| s.at).max().unwrap();
-            assert!(last < 400, "target {t} finished at {last} ms");
+            for r in ROUND_LEAD + 1..6 {
+                assert!(at(t, r) >= at(0, r - ROUND_LEAD - 1), "target {t} round {r} ran ahead of the slow target");
+            }
         }
-        // Serial across targets would take 20 slow-or-fast turns; CI runners overshoot the stub's sleeps by
-        // a few hundred ms, so the bound is loose and the check above carries the test.
-        assert!(wall < slow * 10, "wall {wall:?}");
+        // Still not serialised behind it: serial would be 24 slow-or-fast turns. CI runners overshoot the stub's
+        // sleeps by a few hundred ms, so the bound is loose.
+        assert!(wall < slow * 12, "wall {wall:?}");
     }
 
     #[test]
@@ -3803,6 +3951,8 @@ mod tests {
         let (tx, rx) = mpsc::channel();
         let t0 = Instant::now();
         let (pacer, fresh, cancel) = (&pacer, &fresh, &cancel);
+        let gate = RoundGate::new(xs.len(), &(0..xs.len()).collect::<Vec<_>>());
+        let gate = &gate;
         let count = std::thread::scope(|sc| {
             for (ti, x) in xs.iter_mut().enumerate() {
                 let tx = tx.clone();
@@ -3817,7 +3967,7 @@ mod tests {
                         cancel,
                         tx,
                     };
-                    measure_paced(ti, x, pacer, None, &ctx)
+                    measure_paced(ti, x, pacer, None, gate, &ctx)
                 });
             }
             drop(tx);

@@ -199,7 +199,7 @@ pub fn spawn(app: Arc<AppState>) -> JoinHandle<()> {
 }
 
 /// The clocks and power stamps now.
-fn reading() -> Reading {
+pub(crate) fn reading() -> Reading {
     let (awake, total) = clock::awake_total_ns();
     let p = power::watch();
     Reading { awake, total, slept_at: p.slept_at.load(Ordering::Relaxed), woke_at: p.woke_at.load(Ordering::Relaxed) }
@@ -551,12 +551,17 @@ pub struct OutageTracker {
 impl OutageTracker {
     /// The next cycle; returns the outage it ends, if it ends one. A cycle that comes more than twice its interval
     /// (or the last failed one's, when that was longer) and more than ten minutes after the last failed one (a sleep,
-    /// a quit, a long pause) cuts the open outage: it ends there, not recovered.
+    /// a quit, a long pause) cuts the open outage: it ends there, not recovered. So does a cycle stamped before the last
+    /// failed one (the clock stepped back).
     pub fn cycle(&mut self, c: CycleEnd) -> Option<Outage> {
         let mut ended = None;
         if let (Some(o), Some(every)) = (&self.open, c.every)
             && c.ts - o.end > (2 * every.max(self.every.unwrap_or(0))).max(CUT_AFTER_MS)
         {
+            ended = self.open.take().map(|o| Outage { cut: true, ..o });
+        }
+        // The wall clock stepped back: the open outage can't be measured across it, so it ends at its last failed cycle.
+        if self.open.as_ref().is_some_and(|o| c.ts < o.end) {
             ended = self.open.take().map(|o| Outage { cut: true, ..o });
         }
         if c.answered {
@@ -1162,6 +1167,17 @@ mod tests {
                 every: Some(EVERY),
             })
             .into()
+    }
+
+    #[test]
+    fn a_clock_stepped_back_cuts_the_open_outage() {
+        let mut t = OutageTracker::default();
+        assert!(t.cycle(cyc(HOUR_MS, false, None)).is_none());
+        // Answered at a stamp before the outage began: it ends at its last failure, never with a negative length.
+        let o = t.cycle(cyc(HOUR_MS - 10 * EVERY, true, None)).unwrap();
+        assert!(o.cut && o.recovered.is_none());
+        assert_eq!((o.start, o.end), (HOUR_MS, HOUR_MS));
+        assert!(t.current().is_none());
     }
 
     #[test]

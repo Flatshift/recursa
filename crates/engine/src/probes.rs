@@ -8,7 +8,7 @@ use crate::net::{Exchanger, XErr};
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -76,6 +76,48 @@ pub struct ProbeReport {
 pub struct FilterSets {
     /// category → (domains, human-readable source)
     pub categories: Vec<(String, Vec<String>, String)>,
+    /// Categories the run asked for but couldn't test, and why.
+    pub untested: Vec<(String, String)>,
+    pub zones: ZoneChecks,
+}
+
+/// What an unfiltered, validating resolver made of the third-party test zones this run, so a zone that changed reads
+/// as the zone's doing, not every resolver's. `None` where it couldn't be asked.
+#[derive(Clone, Debug, Default)]
+pub struct ZoneChecks {
+    /// dnssec-failed.org still fails validation.
+    pub bogus_fails: Option<bool>,
+    /// localtest.me still points at 127.0.0.1.
+    pub loopback: Option<bool>,
+    /// sslip.io still answers with the address written in the name.
+    pub sslip: Option<bool>,
+}
+
+/// Asks `baseline` (unfiltered, validating) how the third-party test zones behave now.
+pub fn check_zones(baseline: &mut dyn Exchanger, timeout: Duration) -> ZoneChecks {
+    let mut c = Ctx::new(baseline, timeout);
+    let bogus = c.ask(&QuerySpec::new(format!("ub{}.dnssec-failed.org", rand_label(10)), dns::TYPE_A).with_edns(|e| e.dnssec_ok = true));
+    let loopback = c.ask(&QuerySpec::new(format!("ub{}.localtest.me", rand_label(10)), dns::TYPE_A));
+    let sslip = c.ask(&QuerySpec::new(REBIND_CONTROL.0, dns::TYPE_A));
+    ZoneChecks {
+        bogus_fails: bogus.ok().map(|m| m.rcode == dns::RCODE_SERVFAIL),
+        loopback: loopback.ok().map(|m| m.ipv4_answers().contains(&Ipv4Addr::LOCALHOST)),
+        sslip: sslip.ok().map(|m| m.ipv4_answers().contains(&REBIND_CONTROL.1)),
+    }
+}
+
+/// Of `names`, those `baseline` answered but not with a normal address: a test name that no longer resolves anywhere
+/// would read as every resolver blocking it. A name it didn't answer at all is kept.
+pub fn dead_names(baseline: &mut dyn Exchanger, names: &[String], timeout: Duration) -> Vec<String> {
+    let mut c = Ctx::new(baseline, timeout);
+    names
+        .iter()
+        .filter(|d| match c.ask(&QuerySpec::new(d.as_str(), dns::TYPE_A)) {
+            Ok(m) => m.rcode != dns::RCODE_NOERROR || block_signal(&m).is_some() || m.ipv4_answers().is_empty(),
+            Err(_) => false,
+        })
+        .cloned()
+        .collect()
 }
 
 pub const ADS: &[&str] = &[
@@ -115,14 +157,42 @@ pub const ADULT: &[&str] = &[
     "exampleadultsite.com",
 ];
 
+/// Least time between two probe queries to one resolver, so the probes don't look like a burst that trips a rate limit.
+const PROBE_GAP: Duration = Duration::from_millis(20);
+
+/// A name every resolver answers without refusing, asked to tell a refused test name (a filter's way of blocking) from
+/// a resolver that refuses everything from here just now (a rate limit or an access list).
+const REFUSE_CONTROL: &str = "example.com";
+
 struct Ctx<'a> {
     ex: &'a mut dyn Exchanger,
     timeout: Duration,
+    last: Option<Instant>,
 }
 
-impl Ctx<'_> {
+impl<'a> Ctx<'a> {
+    fn new(ex: &'a mut dyn Exchanger, timeout: Duration) -> Self {
+        Ctx { ex, timeout, last: None }
+    }
+
     fn ask(&mut self, spec: &QuerySpec) -> Result<dns::Message, XErr> {
-        dns::ask_msg(self.ex, spec, self.timeout)
+        if let Some(wait) = self.last.and_then(|t| PROBE_GAP.checked_sub(t.elapsed())) {
+            std::thread::sleep(wait);
+        }
+        let r = dns::ask_msg(self.ex, spec, self.timeout);
+        self.last = Some(Instant::now());
+        r
+    }
+
+    /// Whether a REFUSED answer just now meant this name: true when the control name, asked straight after, isn't refused.
+    fn refused_only_this(&mut self) -> bool {
+        matches!(self.ask(&QuerySpec::new(REFUSE_CONTROL, dns::TYPE_A)), Ok(m) if m.rcode != dns::RCODE_REFUSED)
+    }
+
+    /// [`block_signal`], with a REFUSED that the control name also got read as undecided.
+    fn block_signal(&mut self, m: &dns::Message) -> Option<String> {
+        let how = block_signal(m)?;
+        (how != "REFUSED" || self.refused_only_this()).then_some(how)
     }
 }
 
@@ -170,6 +240,36 @@ pub(crate) fn check(
     evidence: impl Into<String>,
 ) -> Check {
     Check { key, status, present, value: value.into(), evidence: evidence.into() }
+}
+
+/// An OPT record passes whatever the rcode; none on a NOERROR/NXDOMAIN answer fails; any other rcode says nothing about EDNS.
+fn edns0_check(signed_name: &str, m: &dns::Message) -> Check {
+    match &m.opt {
+        Some(o) => check(
+            "edns0",
+            Status::Pass,
+            Some(true),
+            format!("Yes · {} B", o.udp_size),
+            format!("OPT in response, UDP payload {} bytes, version {}", o.udp_size, o.version),
+        ),
+        None if m.rcode == dns::RCODE_NOERROR || m.rcode == dns::RCODE_NXDOMAIN => {
+            check("edns0", Status::Fail, Some(false), "No OPT record", "response carried no EDNS OPT pseudo-record")
+        }
+        None => check("edns0", Status::Unknown, None, "Inconclusive", format!("{signed_name} → {}", summary(m))),
+    }
+}
+
+/// BADVERS passes; a NOERROR/NXDOMAIN answer ignored the version; any other rcode is inconclusive.
+fn edns_version_check(m: &dns::Message) -> Check {
+    match m.rcode {
+        dns::RCODE_BADVERS => {
+            check("edns_version", Status::Pass, Some(true), "Rejects unknown versions", "EDNS(1) query → BADVERS, as RFC 6891 requires")
+        }
+        dns::RCODE_NOERROR | dns::RCODE_NXDOMAIN => {
+            check("edns_version", Status::Fail, Some(false), "Ignores version", format!("EDNS(1) query → {}", dns::rcode_name(m.rcode)))
+        }
+        _ => check("edns_version", Status::Unknown, None, "Inconclusive", format!("EDNS(1) query → {}", dns::rcode_name(m.rcode))),
+    }
 }
 
 fn unknown(key: &'static str, e: &XErr) -> Check {
@@ -220,34 +320,54 @@ fn stripped(m: &dns::Message, private: IpAddr) -> Option<bool> {
 
 /// DNS rebinding protection by private range. Loopback is asked through localtest.me, a second zone, so a
 /// resolver that blocks sslip.io still gets a result.
-fn rebind_check(c: &mut Ctx) -> Check {
+fn rebind_check(c: &mut Ctx, zones: &ZoneChecks) -> Check {
     let name = format!("ub{}.localtest.me", rand_label(10));
     let loopback = c.ask(&QuerySpec::new(&name, dns::TYPE_A));
     let mut rows = vec![("loopback", loopback.as_ref().ok().and_then(|m| stripped(m, Ipv4Addr::LOCALHOST.into())))];
-    let zone = matches!(c.ask(&QuerySpec::new(REBIND_CONTROL.0, dns::TYPE_A)), Ok(m) if m.ipv4_answers().contains(&REBIND_CONTROL.1));
-    if zone {
+    // localtest.me no longer pointing at loopback anywhere says nothing about this resolver.
+    if zones.loopback == Some(false) {
+        rows[0].1 = None;
+    }
+    // A refusal strips the record only if the resolver isn't refusing everything just now.
+    let refused_alone = |c: &mut Ctx, m: &dns::Message| m.rcode != dns::RCODE_REFUSED || c.refused_only_this();
+    if matches!(&loopback, Ok(m) if !refused_alone(c, m)) {
+        rows[0].1 = None;
+    }
+    let control = if zones.sslip == Some(false) { None } else { Some(c.ask(&QuerySpec::new(REBIND_CONTROL.0, dns::TYPE_A))) };
+    let untested = match &control {
+        None => Some("sslip.io doesn't answer as designed through an unfiltered resolver".to_string()),
+        Some(Ok(m)) if m.ipv4_answers().contains(&REBIND_CONTROL.1) => None,
+        Some(Ok(m)) if m.rcode == dns::RCODE_NOERROR || m.rcode == dns::RCODE_NXDOMAIN => {
+            Some("this resolver doesn't resolve the sslip.io test names".to_string())
+        }
+        Some(Ok(m)) => Some(format!("the sslip.io control lookup failed: {}", summary(m))),
+        Some(Err(e)) => Some(format!("the sslip.io control lookup failed: {e}")),
+    };
+    if untested.is_none() {
         let zone6 =
             matches!(c.ask(&QuerySpec::new(REBIND_CONTROL6.0, dns::TYPE_AAAA)), Ok(m) if m.ipv6_answers().contains(&REBIND_CONTROL6.1));
         for (range, name, addr) in REBIND_RANGES {
             let private: IpAddr = addr.parse().expect("a literal address");
             let qtype = if private.is_ipv4() { dns::TYPE_A } else { dns::TYPE_AAAA };
             let m = if private.is_ipv4() || zone6 { c.ask(&QuerySpec::new(name, qtype)).ok() } else { None };
+            let m = m.filter(|m| refused_alone(c, m));
             rows.push((range, m.and_then(|m| stripped(&m, private))));
         }
     }
-    rebind_verdict(&rows, zone).unwrap_or_else(|| match &loopback {
+    rebind_verdict(&rows, untested.as_deref()).unwrap_or_else(|| match &loopback {
         Ok(m) => check("rebind", Status::Unknown, None, "Inconclusive", format!("{name} → {}", summary(m))),
         Err(e) => unknown("rebind", e),
     })
 }
 
-/// The rebinding check from each range's outcome; `None` when no range was decided. `zone` is whether the
-/// sslip.io names could be asked at all.
-fn rebind_verdict(rows: &[(&str, Option<bool>)], zone: bool) -> Option<Check> {
+/// The rebinding check from each range's outcome; `None` when no range was decided. `untested` says why the sslip.io
+/// ranges weren't asked, if they weren't: loopback alone then can't show that private addresses are filtered.
+fn rebind_verdict(rows: &[(&str, Option<bool>)], untested: Option<&str>) -> Option<Check> {
     let ranges = |want: Option<bool>| rows.iter().filter(|r| r.1 == want).map(|r| r.0).collect::<Vec<_>>().join(", ");
     let (kept, returned, open) = (ranges(Some(true)), ranges(Some(false)), ranges(None));
     let (status, present, value) = match (kept.is_empty(), returned.is_empty()) {
         (true, true) => return None,
+        (false, true) if untested.is_some() => (Status::Info, None, "Filters loopback"),
         (false, true) => (Status::Info, Some(true), "Filters private addresses"),
         (true, false) => (Status::Info, Some(false), "Returns private addresses"),
         (false, false) => (Status::Partial, None, "Filters some private ranges"),
@@ -262,8 +382,8 @@ fn rebind_verdict(rows: &[(&str, Option<bool>)], zone: bool) -> Option<Check> {
     if !open.is_empty() {
         evidence.push(format!("inconclusive: {open}"));
     }
-    if !zone {
-        evidence.push("only loopback tested (this resolver doesn't resolve the sslip.io test names)".into());
+    if let Some(why) = untested {
+        evidence.push(format!("only loopback tested ({why})"));
     }
     Some(check("rebind", status, present, value, evidence.join("; ")))
 }
@@ -313,7 +433,7 @@ fn filter_timeout(timeout: Duration) -> Duration {
 /// Run every probe over `ex`. Blocking categories the run left off are reported as not tested.
 pub fn probe(resolver_id: &str, via: &str, ex: &mut dyn Exchanger, timeout: Duration, sets: &FilterSets) -> ProbeReport {
     let started = std::time::Instant::now();
-    let mut c = Ctx { ex, timeout };
+    let mut c = Ctx::new(ex, timeout);
     let mut rep = ProbeReport { resolver_id: resolver_id.into(), via: via.into(), ..Default::default() };
 
     // DNSSEC validation: a deliberately broken zone must fail, a signed one should set AD.
@@ -324,6 +444,14 @@ pub fn probe(resolver_id: &str, via: &str, ex: &mut dyn Exchanger, timeout: Dura
     let bogus = c.ask(&QuerySpec::new(&bogus_name, dns::TYPE_A).with_edns(|e| e.dnssec_ok = true));
     let signed = c.ask(&QuerySpec::new(&signed_name, dns::TYPE_A).with_edns(|e| e.dnssec_ok = true));
     rep.checks.push(match (&bogus, &signed) {
+        // A repaired or vanished test zone would make every resolver look like it doesn't validate.
+        _ if sets.zones.bogus_fails == Some(false) => check(
+            "dnssec",
+            Status::Unknown,
+            None,
+            "Inconclusive",
+            "dnssec-failed.org no longer fails validation at an unfiltered validating resolver, so it can't show validation",
+        ),
         // SERVFAIL on the broken zone means validation only if a signed name still resolves:
         // a resolver that can't recurse at all SERVFAILs both.
         (Ok(b), Ok(s)) if b.rcode == dns::RCODE_SERVFAIL && s.rcode != dns::RCODE_SERVFAIL => {
@@ -354,37 +482,13 @@ pub fn probe(resolver_id: &str, via: &str, ex: &mut dyn Exchanger, timeout: Dura
 
     // EDNS(0) presence and advertised payload size.
     match &signed {
-        Ok(m) => match &m.opt {
-            Some(o) => rep.checks.push(check(
-                "edns0",
-                Status::Pass,
-                Some(true),
-                format!("Yes · {} B", o.udp_size),
-                format!("OPT in response, UDP payload {} bytes, version {}", o.udp_size, o.version),
-            )),
-            None => {
-                rep.checks.push(check("edns0", Status::Fail, Some(false), "No OPT record", "response carried no EDNS OPT pseudo-record"))
-            }
-        },
+        Ok(m) => rep.checks.push(edns0_check(&signed_name, m)),
         Err(e) => rep.checks.push(unknown("edns0", e)),
     }
 
     // EDNS version negotiation (RFC 6891 §6.1.3): EDNS(1) must get BADVERS.
     match c.ask(&QuerySpec::new(format!("ub{}.github.io", rand_label(10)), dns::TYPE_A).with_edns(|e| e.version = 1)) {
-        Ok(m) if m.rcode == dns::RCODE_BADVERS => rep.checks.push(check(
-            "edns_version",
-            Status::Pass,
-            Some(true),
-            "Rejects unknown versions",
-            "EDNS(1) query → BADVERS, as RFC 6891 requires",
-        )),
-        Ok(m) => rep.checks.push(check(
-            "edns_version",
-            Status::Fail,
-            Some(false),
-            "Ignores version",
-            format!("EDNS(1) query → {}", dns::rcode_name(m.rcode)),
-        )),
+        Ok(m) => rep.checks.push(edns_version_check(&m)),
         Err(e) => rep.checks.push(unknown("edns_version", &e)),
     }
 
@@ -498,7 +602,7 @@ pub fn probe(resolver_id: &str, via: &str, ex: &mut dyn Exchanger, timeout: Dura
     }
 
     // DNS rebinding protection: public names that point at private addresses.
-    rep.checks.push(rebind_check(&mut c));
+    rep.checks.push(rebind_check(&mut c, &sets.zones));
 
     // Extended DNS Errors: did any failure carry an RFC 8914 code?
     let emits_ede = matches!(&bogus, Ok(b) if !b.ede().is_empty());
@@ -558,7 +662,8 @@ pub fn probe(resolver_id: &str, via: &str, ex: &mut dyn Exchanger, timeout: Dura
     }
     for (cat, key) in [("malware", "filter_malware"), ("phishing", "filter_phishing"), ("ads", "filter_ads"), ("adult", "filter_adult")] {
         if !sets.categories.iter().any(|(c, _, _)| c == cat) {
-            rep.checks.push(check(key, Status::Unknown, None, "Not tested", "not in this run's test plan"));
+            let why = sets.untested.iter().find(|(c, _)| c == cat).map_or("not in this run's test plan", |(_, why)| why.as_str());
+            rep.checks.push(check(key, Status::Unknown, None, "Not tested", why));
         }
     }
     rep.block_style = styles.into_iter().max_by_key(|(_, n)| *n).map(|(s, _)| s);
@@ -569,7 +674,7 @@ pub fn probe(resolver_id: &str, via: &str, ex: &mut dyn Exchanger, timeout: Dura
 
 /// Look up each of `domains` over `ex` and classify the answer: blocked, resolved, or no usable answer.
 pub fn test_category(ex: &mut dyn Exchanger, domains: &[String], source: &str, timeout: Duration) -> FilterCategory {
-    let mut c = Ctx { ex, timeout };
+    let mut c = Ctx::new(ex, timeout);
     let mut fc = FilterCategory { source: source.into(), ..Default::default() };
     let mut timeouts = 0;
     for d in domains {
@@ -581,8 +686,11 @@ pub fn test_category(ex: &mut dyn Exchanger, domains: &[String], source: &str, t
         let s = match c.ask(&QuerySpec::new(d.as_str(), dns::TYPE_A)) {
             Ok(m) => {
                 timeouts = 0;
-                match block_signal(&m) {
+                match c.block_signal(&m) {
                     Some(how) => FilterSample { domain: d.clone(), blocked: Some(true), how },
+                    None if m.rcode == dns::RCODE_REFUSED => {
+                        FilterSample { domain: d.clone(), blocked: None, how: format!("REFUSED, and so was {REFUSE_CONTROL}") }
+                    }
                     // SERVFAIL and the like say the lookup failed, not what the resolver's policy is.
                     None if m.rcode != dns::RCODE_NOERROR => FilterSample { domain: d.clone(), blocked: None, how: summary(&m) },
                     None => FilterSample { domain: d.clone(), blocked: Some(false), how: summary(&m) },
@@ -605,7 +713,7 @@ pub fn test_category(ex: &mut dyn Exchanger, domains: &[String], source: &str, t
 /// Keep only names an unfiltered baseline resolves to routable addresses. Stops after 3 timeouts in a row, which mean
 /// the baseline stopped answering.
 pub fn validate_live(baseline: &mut dyn Exchanger, candidates: &[String], want: usize, timeout: Duration) -> Vec<String> {
-    let mut c = Ctx { ex: baseline, timeout };
+    let mut c = Ctx::new(baseline, timeout);
     let mut live = Vec::new();
     let mut timeouts = 0;
     for d in candidates {
@@ -741,8 +849,34 @@ mod tests {
     }
 
     #[test]
+    fn edns_checks_need_a_meaningful_rcode() {
+        let msg = |rcode, opt: bool| {
+            let mut m = txt(&[]);
+            m.rcode = rcode;
+            m.opt = opt.then(|| dns::OptRecord { udp_size: 1232, version: 0, dnssec_ok: false, options: vec![] });
+            m
+        };
+        let e0 = |rcode, opt| edns0_check("x.example", &msg(rcode, opt)).status;
+        assert_eq!(e0(dns::RCODE_SERVFAIL, true), Status::Pass);
+        assert_eq!(e0(dns::RCODE_NOERROR, false), Status::Fail);
+        assert_eq!(e0(dns::RCODE_NXDOMAIN, false), Status::Fail);
+        let c = edns0_check("x.example", &msg(dns::RCODE_SERVFAIL, false));
+        assert_eq!((c.status, c.present, c.value.as_str()), (Status::Unknown, None, "Inconclusive"));
+        assert!(c.evidence.starts_with("x.example → "));
+        let ev = |rcode| edns_version_check(&msg(rcode, true)).status;
+        assert_eq!(ev(dns::RCODE_BADVERS), Status::Pass);
+        assert_eq!(ev(dns::RCODE_NOERROR), Status::Fail);
+        assert_eq!(ev(dns::RCODE_NXDOMAIN), Status::Fail);
+        assert_eq!(ev(dns::RCODE_SERVFAIL), Status::Unknown);
+        assert_eq!(edns_version_check(&msg(dns::RCODE_REFUSED, true)).value, "Inconclusive");
+    }
+
+    #[test]
     fn rebinding_verdict_follows_the_ranges() {
-        let v = |rows: &[(&str, Option<bool>)], zone| rebind_verdict(rows, zone).map(|c| (c.status, c.present, c.evidence));
+        let v = |rows: &[(&str, Option<bool>)], zone: bool| {
+            rebind_verdict(rows, (!zone).then_some("this resolver doesn't resolve the sslip.io test names"))
+                .map(|c| (c.status, c.present, c.evidence))
+        };
         assert_eq!(v(&[("loopback", None)], false), None);
         assert_eq!(
             v(&[("loopback", Some(true)), ("10/8", Some(true))], true),
@@ -757,9 +891,10 @@ mod tests {
             v(&[("loopback", Some(true)), ("CGNAT", Some(false))], true),
             Some((Status::Partial, None, "returned unfiltered: CGNAT; stripped: loopback".into()))
         );
-        // A blocked test zone leaves loopback alone, and the evidence says so.
+        // A blocked test zone leaves loopback alone: that alone doesn't show private addresses are filtered.
         let (_, present, evidence) = v(&[("loopback", Some(true))], false).unwrap();
-        assert_eq!(present, Some(true));
+        assert_eq!(present, None);
+        assert_eq!(rebind_verdict(&[("loopback", Some(true))], Some("x")).unwrap().value, "Filters loopback");
         assert!(evidence.ends_with("only loopback tested (this resolver doesn't resolve the sslip.io test names)"));
     }
 
@@ -816,6 +951,46 @@ mod tests {
         assert_eq!((nx.tested, nx.blocked, nx.samples[0].blocked), (1, 1, Some(true)));
         let ok = run(Fixed(dns::RCODE_NOERROR as u8, Some([203, 0, 113, 9])));
         assert_eq!((ok.tested, ok.blocked, ok.samples[0].blocked), (1, 0, Some(false)));
+    }
+
+    /// Refuses every name but the control, which it answers unless `refuse_all`.
+    struct RefuseTestNames {
+        refuse_all: bool,
+    }
+
+    impl Exchanger for RefuseTestNames {
+        fn exchange(&mut self, query: &[u8], timeout: Duration) -> Result<crate::net::Reply, XErr> {
+            let control = query[12..].starts_with(b"\x07example\x03com\x00");
+            let mut answer = if control && !self.refuse_all {
+                Fixed(dns::RCODE_NOERROR as u8, Some([93, 184, 215, 14]))
+            } else {
+                Fixed(dns::RCODE_REFUSED as u8, None)
+            };
+            answer.exchange(query, timeout)
+        }
+    }
+
+    #[test]
+    fn a_test_name_is_dead_only_when_the_baseline_answers_it_abnormally() {
+        let names = ["t.example".to_string()];
+        let dead = |mut ex: Fixed| dead_names(&mut ex, &names, Duration::from_millis(50));
+        assert_eq!(dead(Fixed(dns::RCODE_NXDOMAIN as u8, None)), names);
+        assert_eq!(dead(Fixed(dns::RCODE_NOERROR as u8, None)), names);
+        assert_eq!(dead(Fixed(dns::RCODE_NOERROR as u8, Some([0, 0, 0, 0]))), names);
+        assert!(dead(Fixed(dns::RCODE_NOERROR as u8, Some([203, 0, 113, 9]))).is_empty());
+        let zones = check_zones(&mut Fixed(dns::RCODE_SERVFAIL as u8, None), Duration::from_millis(50));
+        assert_eq!((zones.bogus_fails, zones.loopback, zones.sslip), (Some(true), Some(false), Some(false)));
+    }
+
+    #[test]
+    fn a_refusal_blocks_only_when_the_control_name_is_answered() {
+        let run =
+            |refuse_all| test_category(&mut RefuseTestNames { refuse_all }, &["t.example".to_string()], "test", Duration::from_millis(50));
+        let filter = run(false);
+        assert_eq!((filter.tested, filter.blocked, filter.samples[0].blocked), (1, 1, Some(true)));
+        let limited = run(true);
+        assert_eq!((limited.tested, limited.samples[0].blocked), (0, None));
+        assert_eq!(limited.samples[0].how, "REFUSED, and so was example.com");
     }
 
     #[test]

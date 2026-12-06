@@ -122,6 +122,18 @@
   });
   onDestroy(() => timer && clearInterval(timer));
 
+  // Between runs nothing polls, so `now` advances by itself and a resting server comes back when its time is up.
+  $effect(() => {
+    if (run?.status === 'running') return;
+    // `now` is the engine's clock: carry it forward by the time that has passed, hidden spells included.
+    const base = untrack(() => now);
+    const at = Date.now();
+    const t = setInterval(() => {
+      if (!document.hidden) now = base + (Date.now() - at);
+    }, 30_000);
+    return () => clearInterval(t);
+  });
+
   async function start() {
     starting = true;
     lanes = planLanes();
@@ -691,7 +703,8 @@
             <h2>No server qualified</h2>
             <p class="lead">Each needs to agree with the others, be synchronized, and come from a different operator and upstream.</p>
           {:else}
-            <h2>Too few independent servers answered to rank them</h2>
+            <h2>No verdict on your clock</h2>
+            <p class="lead">Too few independent servers answered, or their answers didn't overlap enough to show which are right: run again with more servers.</p>
           {/if}
           </div>
           <dl class="picks">

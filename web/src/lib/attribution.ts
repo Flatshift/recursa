@@ -30,6 +30,12 @@ export function gapCause(gaps: MonitorGap[], start: number, end: number): Monito
 /** The headline answered share: outside shared cycles, falling back to the raw one. */
 export const ownSuccess = (h: { query_success: number | null; query_success_own: number | null }): number | null => h.query_success_own ?? h.query_success;
 
+/** Checks stopped during this outage: recorded as cut, or still open with no failed check in the last two intervals
+ *  (monitoring switched off or the app quit), so nothing says it is still going on. */
+export function stopped(o: Pick<MonitorOutage, 'recovered' | 'cut' | 'end'>, intervalMin: number, now: number): boolean {
+  return o.cut || (o.recovered == null && now - o.end > 2 * intervalMin * 60_000);
+}
+
 /** The outages table's "Seen as" text. */
 export function seenAs(o: Pick<MonitorOutage, 'cycles' | 'shared' | 'unclear'>): string {
   if (!o.shared && !o.unclear) return 'This resolver only';

@@ -6,6 +6,7 @@
   import { desktop, loginItem, openSettings, panel } from '../lib/api';
   import { borderMonitor, ntpMonitor, resolverMonitor } from '../lib/monitor.svelte';
   import { bandPath, linePath, lossClass, lossHeight } from '../lib/overtime';
+  import { stopped } from '../lib/attribution';
   import { ago, borderHeadline, ms, plural, resolverName, signedMs } from '../lib/format';
   import type { BorderPairHistory, MonitorHist } from '../lib/types';
   import Icon from '../components/Icon.svelte';
@@ -76,7 +77,7 @@
           const cls = lossClass(c) ?? 'up';
           return [{ i, x: i * CELL_W, h: Math.max(2, lossHeight(c, cls) * STRIP_H), cls }];
         });
-        const down = h.outages.some((o) => o.recovered == null && !o.cut);
+        const down = h.outages.some((o) => o.recovered == null && !stopped(o, res.data!.config.interval_min, Date.now()));
         const p50s: (number | null)[] = Array(slots).fill(null);
         const p25s = [...p50s];
         const p75s = [...p50s];

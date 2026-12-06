@@ -100,10 +100,11 @@ export interface Dist {
 /** A local forwarder among the resolvers this computer uses or that you added (dnsmasq, Pi-hole, the gateway's DNS
  *  proxy; mirrors `is_baseline` in bench.rs): ranked as a reference line, never named the best pick, since it isn't an
  *  alternative to choose and its cache answers from your own network. An ISP's resolver is no such thing and competes.
- *  System-resolver runs made before detection have no `forwarder`; the same address, as the app knows it now, stands in. */
-function forwarderOf(resolver: Resolver | undefined, ip: string, current: Resolver[] = []): string | null {
+ *  A run records this; only for a system resolver in a run made before detection does the same address, as the app
+ *  knows it now, stand in. */
+function forwarderOf(resolver: Resolver | undefined, ip: string, current: Resolver[], checked: boolean): string | null {
   if (!resolver || (resolver.group !== 'system' && resolver.group !== 'custom')) return null;
-  if (resolver.forwarder || resolver.group !== 'system') return resolver.forwarder || null;
+  if (resolver.forwarder || resolver.group !== 'system' || checked) return resolver.forwarder || null;
   return current.find((c) => c.forwarder && (c.ipv4[0] ?? c.ipv6[0] ?? c.name) === ip)?.forwarder || null;
 }
 
@@ -273,7 +274,7 @@ export function buildRows(run: RunState, current: Resolver[] = [], hitShare = HI
     const measured = sent > 0;
     const cdn = run.cdn?.resolvers[t.resolver_id]?.penalty_ms ?? null;
     const cdnTerm = cdn == null ? null : CDN_ROUND_TRIPS * cdn * CONNECTION_SHARE;
-    const fwd = forwarderOf(byId.get(t.resolver_id), t.ip, current);
+    const fwd = forwarderOf(byId.get(t.resolver_id), t.ip, current, run.forwarders_checked === true);
     return {
       target: t,
       resolver: byId.get(t.resolver_id),
@@ -288,7 +289,7 @@ export function buildRows(run: RunState, current: Resolver[] = [], hitShare = HI
       sent,
       intercepted: t.intercepted,
       measured,
-      eligible: measured && composite != null && !t.intercepted && success >= RELIABLE,
+      eligible: measured && composite != null && !t.intercepted && t.state !== 'dropped' && success >= RELIABLE,
     };
   });
 }
@@ -450,7 +451,7 @@ export function rank(rows: Row[], key: SortKey = 'rank', test: TestKind | 'all' 
     const pos = new Map(ranked.map((r, i) => [r, i]));
     return ranked.sort((a, b) => first.get(a.target.resolver_id)! - first.get(b.target.resolver_id)! || pos.get(a)! - pos.get(b)!);
   }
-  const tier = (r: Row) => (!r.measured ? 3 : r.intercepted ? 2 : r.success < RELIABLE ? 1 : 0);
+  const tier = (r: Row) => (r.composite == null ? 3 : r.intercepted ? 2 : r.target.state === 'dropped' || r.success < RELIABLE ? 1 : 0);
   const metric = (r: Row): number => {
     if (key === 'success') return -r.success;
     if (key === 'p95') return worstP95(r) ?? Infinity;
@@ -469,16 +470,19 @@ export function rank(rows: Row[], key: SortKey = 'rank', test: TestKind | 'all' 
 }
 
 export function worstP95(r: Row): number | null {
-  const v = TESTS.map((k) => r.dist[k].p95).filter((x): x is number => x != null);
+  const v = TESTS.filter((k) => !r.dist[k].limited)
+    .map((k) => r.dist[k].p95)
+    .filter((x): x is number => x != null);
   return v.length ? Math.max(...v) : null;
 }
 
-/** How much a resolver's answer times vary: each test's standard deviation, weighted like the ranking. Lower is steadier. */
+/** How much a resolver's answer times vary: each test's standard deviation, weighted like the ranking. Lower is steadier.
+ *  A limited test is left out, as the ranking leaves it out. */
 function spread(r: Row): number | null {
   let sum = 0;
   let w = 0;
   for (const k of TESTS) {
-    if (r.dist[k].p50 == null) continue;
+    if (r.dist[k].p50 == null || r.dist[k].limited) continue;
     sum += r.dist[k].sd * WEIGHTS[k];
     w += WEIGHTS[k];
   }
@@ -812,7 +816,8 @@ export function verdict(run: RunState, rows: Row[], hitShare = HIT_SHARE.home): 
     });
   }
 
-  const steady = [...per.values()].sort((a, b) => b.success - a.success || (spread(a) ?? Infinity) - (spread(b) ?? Infinity));
+  // `per` holds only resolvers that answered reliably; of those, Steadiest takes the least spread.
+  const steady = [...per.values()].sort((a, b) => (spread(a) ?? Infinity) - (spread(b) ?? Infinity) || b.success - a.success);
   if (steady[0]) {
     picks.push({
       goal: GOAL.steadiest,

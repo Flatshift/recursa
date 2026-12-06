@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asksOf, gapSeconds, markPath, minutesLeft, sentOf, chartOf, chartsOf, slowsOf, colourOf, ecdfPoints, groupsOf, markOf, minutesOf, plannedSlots, rangeOf, shortlist, slotOf, toggled, verdictOf } from './extended';
+import { asksOf, gapSeconds, markPath, minutesLeft, sentOf, chartOf, chartsOf, slowsOf, colourOf, ecdfPoints, groupsOf, markOf, minutesOf, plannedSlots, rangeOf, shortlist, slotOf, toggled, verdictOf, orList } from './extended';
 import type { ExtBin, ExtRow } from './types';
 
 const cell = (p50: number | null, sent = 50, lost = 0) => ({ sent, lost, p5: p50, p25: p50, p50, p75: p50, p95: p50 });
@@ -116,6 +116,12 @@ describe('verdictOf', () => {
     expect(verdictOf([row(2, 'lead'), row(0, 'slower')], false)).toMatchObject({ kind: 'Lowest median', head: [2] });
     expect(verdictOf([row(2, 'lead'), row(0, 'tie')], false)).toMatchObject({ kind: 'Practical tie for first', head: [2, 0] });
     expect(verdictOf([row(2, 'lead'), row(0, 'unclear')], false)).toMatchObject({ kind: 'Too close to call', head: [2, 0] });
+  });
+  it('names the lead only when every other row is slower, and every row it cannot be told from', () => {
+    expect(verdictOf([row(2, 'lead'), row(0, 'slower'), row(1, 'tie')], false)).toMatchObject({ kind: 'Practical tie for first', head: [2, 1] });
+    expect(verdictOf([row(2, 'lead'), row(0, 'tie'), row(1, 'unclear')], false)).toMatchObject({ kind: 'Too close to call', head: [2, 0, 1] });
+    expect(verdictOf([row(2, 'lead'), row(0, 'slower'), row(1, 'slower')], false)).toMatchObject({ kind: 'Lowest median', head: [2] });
+    expect(orList(['A', 'B', 'C'])).toBe('A, B or C');
   });
   it('has no verdict when the engine says so or no call was made', () => {
     expect(verdictOf([row(2, 'lead'), row(0, 'tie')], true).kind).toBe('No verdict');

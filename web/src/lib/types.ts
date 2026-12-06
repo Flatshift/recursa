@@ -628,6 +628,8 @@ export interface RunState {
   rates?: Record<string, number>;
   /** Extended runs only. */
   extended?: ExtendedState;
+  /** Forwarder detection ran before this run: each resolver's `forwarder` is final. Absent in older runs. */
+  forwarders_checked?: boolean;
   seq: number;
 }
 
@@ -889,7 +891,7 @@ export interface NtpResult {
 
 export interface NtpRun {
   id: string;
-  status: 'running' | 'done' | 'cancelled';
+  status: 'running' | 'done' | 'cancelled' | 'failed';
   started_at: number;
   finished_at: number | null;
   total: number;

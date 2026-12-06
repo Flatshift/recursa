@@ -5,7 +5,7 @@
   import type { SlowKind } from '../lib/overtime';
   import { SLOW_FAMILY } from '../lib/overtime';
   import { isPrivate, label, ms, plural, timeOfDay } from '../lib/format';
-  import { CALL_LABEL, GAP_LABEL, GROUP_LABEL, REGION_LABEL, asksOf, chartOf, chartsOf, gapSeconds, groupsOf, minutesLeft, plannedSlots, rangeOf, sentOf, slowsOf, verdictOf } from '../lib/extended';
+  import { CALL_LABEL, GAP_LABEL, GROUP_LABEL, REGION_LABEL, asksOf, chartOf, chartsOf, gapSeconds, groupsOf, minutesLeft, plannedSlots, rangeOf, sentOf, slowsOf, verdictOf, orList } from '../lib/extended';
   import { isMac } from '../lib/keys';
   import { mobile } from '../lib/api';
   import { lift, rise, unfold } from '../lib/motion';
@@ -271,7 +271,7 @@
       <div class="verdict">
         <div>
           <p class="kind">{verdict.kind}</p>
-          <h1 class="h">{#if verdict.kind === 'No verdict'}Run it again{:else if verdict.head.length === 1}{names[verdict.head[0]]}{:else}{names[verdict.head[0]]} or {names[verdict.head[1]]}{/if}</h1>
+          <h1 class="h">{#if verdict.kind === 'No verdict'}Run it again{:else}{orList(verdict.head.map((t) => names[t]))}{/if}</h1>
         </div>
         <div>
           {#if verdict.kind === 'No verdict'}
@@ -280,24 +280,28 @@
             {:else}
               <p>Too few lookups were answered to compare the resolvers.</p>
             {/if}
-          {:else if lead && next?.vs}
+          {:else if lead && verdict.next?.vs}
+            {@const next = verdict.next}
+            {@const vs = verdict.next.vs}
+            {@const others = rows.slice(1)}
+            {@const lossy = others.reduce((a, b) => (b.loss_pct < a.loss_pct ? b : a), others[0])}
             {@const fewer = lead.lost <= next.lost ? lead : next}
             {@const more = fewer === lead ? next : lead}
             {#if verdict.kind === 'Practical tie for first'}
               <p>
-                Their medians are <span class="num">{f1(Math.abs(next.vs.diff))} ms</span> apart (<span class="num">{rangeOf(next.vs)}</span>), under the <span class="num">{ms(res.margin)}</span> this test counts as a real difference.{#if fewer.lost !== more.lost}
+                {verdict.head.length > 2 ? `${names[lead.t]} and ${names[next.t]} have medians` : 'Their medians are'} <span class="num">{f1(Math.abs(vs.diff))} ms</span> apart (<span class="num">{rangeOf(vs)}</span>), under the <span class="num">{ms(res.margin)}</span> this test counts as a real difference.{#if fewer.lost !== more.lost}
                   {names[fewer.t]} loses fewer queries: <span class="num">{fewer.lost.toLocaleString()}</span> against <span class="num">{more.lost.toLocaleString()}</span>.{/if}
               </p>
             {:else if verdict.kind === 'Lowest median'}
               <p>
-                {names[lead.t]} has the lowest median, <span class="num">{f1(Math.abs(next.vs.diff))} ms</span> ahead of the next (<span class="num">{rangeOf(next.vs)}</span>){#if res.loss_flag}, but it lost <span class="num">{lead.loss_pct.toFixed(1)}%</span> of queries against <span class="num">{next.loss_pct.toFixed(1)}%</span> for {names[next.t]}.{:else}.{/if}
+                {names[lead.t]} has the lowest median, <span class="num">{f1(Math.abs(vs.diff))} ms</span> ahead of the next (<span class="num">{rangeOf(vs)}</span>){#if res.loss_flag}, but it lost <span class="num">{lead.loss_pct.toFixed(1)}%</span> of queries against <span class="num">{lossy.loss_pct.toFixed(1)}%</span> for {names[lossy.t]}.{:else}.{/if}
                 Differences under {ms(res.margin)} count as a tie.
               </p>
             {:else}
-              <p>Cannot separate {names[lead.t]} and {names[next.t]}: the gap could be <span class="num">{rangeOf(next.vs)} ms</span>, and {ms(res.margin)} is the line. {ext.total < 10000 ? 'Run it longer.' : 'Run it again.'}</p>
+              <p>Cannot separate {orList(verdict.head.map((t) => names[t]))}: the gap to {names[next.t]} could be <span class="num">{rangeOf(vs)} ms</span>, and {ms(res.margin)} is the line. {ext.total < 10000 ? 'Run it longer.' : 'Run it again.'}</p>
             {/if}
             <p>
-              {#if beaten.length}{verdict.kind === 'Lowest median' ? names[lead.t] + ' beat' : 'Both beat'} {#each beaten as r, i}{i ? ' and ' : ''}{names[r.t]}{#if isCurrent(r.t)}, your current resolver,{/if} by about <span class="num">{Math.round(r.vs?.diff ?? 0)} ms</span>{/each} a lookup.{' '}{/if}Measured from this network between <span class="num">{clock(0)}</span> and <span class="num">{clock(lastBin?.end ?? 0)}</span>{#if sleepS}, apart from the {mins(sleepS)} the {machine} was asleep{/if}{#if res.removed_s}{sleepS ? ' and' : ', apart from the'} {mins(res.removed_s)} when most queries were lost{/if}; another hour or network can order them differently.
+              {#if beaten.length}{verdict.kind === 'Lowest median' ? names[lead.t] + ' beat' : verdict.head.length === 2 ? 'Both beat' : 'Each of them beat'} {#each beaten as r, i}{i ? ' and ' : ''}{names[r.t]}{#if isCurrent(r.t)}, your current resolver,{/if} by about <span class="num">{Math.round(r.vs?.diff ?? 0)} ms</span>{/each} a lookup.{' '}{/if}Measured from this network between <span class="num">{clock(0)}</span> and <span class="num">{clock(lastBin?.end ?? 0)}</span>{#if sleepS}, apart from the {mins(sleepS)} the {machine} was asleep{/if}{#if res.removed_s}{sleepS ? ' and' : ', apart from the'} {mins(res.removed_s)} when most queries were lost{/if}; another hour or network can order them differently.
             </p>
           {/if}
         </div>
@@ -377,9 +381,9 @@
             {#if coldVerdict.kind === 'Lowest median'}
               {names[coldLead.t]} has the lowest median on cold lookups, <span class="num">{f1(Math.abs(cold[1].vs.diff))} ms</span> ahead of {names[cold[1].t]} (<span class="num">{rangeOf(cold[1].vs)}</span>).
             {:else if coldVerdict.kind === 'Practical tie for first'}
-              Practical tie on cold lookups: {names[coldLead.t]} or {names[cold[1].t]}.
+              Practical tie on cold lookups: {orList(coldVerdict.head.map((t) => names[t]))}.
             {:else}
-              Too close to call on cold lookups: {names[coldLead.t]} or {names[cold[1].t]}.
+              Too close to call on cold lookups: {orList(coldVerdict.head.map((t) => names[t]))}.
             {/if}
           </p>
         {/if}

@@ -136,8 +136,8 @@
             rebinding protection, with ties again going to the fastest cached answers. Test names show that blocking is on, not how much it catches.
           </p>
           <p>
-            Most private and Steadiest first filter on what the resolver did in this run, then take the fastest of those that
-            qualify. Your own resolver comes first among equals for Most private, since you needn't change
+            Most private takes the resolvers that showed every privacy check in this run. Steadiest takes, among resolvers that
+            answered at least {pct(RELIABLE, 0)} of queries, the one whose answer times varied least. Your own resolver comes first among equals for Most private, since you needn't change
             anything, and Most private puts resolvers that block trackers first. An ISP's resolver can't be Most private: it sees
             who is asking.
           </p>

@@ -5,7 +5,7 @@
   import { status, stateLabel, stateGlyph, localNote } from '../lib/status.svelte';
   import { RESOLVER_INTERVAL_MIN, RETENTION_DAYS, resolverMonitor } from '../lib/monitor.svelte';
   import type { MonitorHist } from '../lib/types';
-  import { cellClass, gapCause, ownSuccess, seenAs } from '../lib/attribution';
+  import { cellClass, gapCause, ownSuccess, seenAs, stopped } from '../lib/attribution';
   import type { OverTimeCell, OverTimeGap, OverTimeMark, OverTimeOutage, OverTimeSeries } from '../lib/overtime';
   import { ago, day, documented, list, monitorIds, monitoredCount, ms, pct, plural, resolverName, when } from '../lib/format';
   import Glyph from '../components/Glyph.svelte';
@@ -143,7 +143,7 @@
     }
     const outs: OverTimeOutage[] = watched.flatMap((r) =>
       r.outages.map((o) => {
-        const until = o.recovered ?? (o.cut ? o.end + interval * 60_000 : Math.min(now, o.end + interval * 60_000));
+        const until = o.recovered ?? (stopped(o, interval, now) ? o.end + interval * 60_000 : Math.min(now, o.end + interval * 60_000));
         return { id: r.resolver_id, t0: o.start, t1: Math.max(o.start, until), shared: o.shared === o.cycles, label: `down from ${when(o.start)}, ${plural(o.cycles, 'missed cycle')}` };
       }),
     );
@@ -226,18 +226,21 @@
     const now = Date.now();
     return watched
       .flatMap((h: MonitorHist) =>
-        h.outages.map((o) => ({
+        h.outages.map((o) => {
+          const cut = stopped(o, interval, now);
+          return {
           id: h.resolver_id,
           name: nameOf(h.resolver_id),
           start: o.start,
           cycles: o.cycles,
-          ongoing: o.recovered == null && !o.cut,
-          cut: o.cut,
+          ongoing: o.recovered == null && !cut,
+          cut,
           seen: seenAs(o),
           sharedAll: o.shared === o.cycles,
-          upTo: (o.recovered ?? (o.cut ? o.end : now)) - o.start + interval * 60_000,
+          upTo: (o.recovered ?? (cut ? o.end : now)) - o.start + interval * 60_000,
           cell: Math.floor((o.start - mon.data!.history.since) / mon.data!.history.cell),
-        })),
+          };
+        }),
       )
       .sort((a, b) => b.upTo - a.upTo);
   });
@@ -310,13 +313,31 @@
           </label>
           <label class="inline">
             every
-            <select value={mon.cfg.interval_min} onchange={(e) => mon.save({ ...mon.cfg!, interval_min: Number((e.currentTarget as HTMLSelectElement).value) })}>
+            <select
+              value={mon.cfg.interval_min}
+              disabled={mon.saving}
+              onchange={async (e) => {
+                const el = e.currentTarget as HTMLSelectElement;
+                await mon.save({ ...mon.cfg!, interval_min: Number(el.value) });
+                // A failed save leaves the stored value; show it again.
+                el.value = String(mon.cfg!.interval_min);
+              }}
+            >
               {#each RESOLVER_INTERVAL_MIN as m}<option value={m}>{m} min</option>{/each}
             </select>
           </label>
           <label class="inline">
             keep
-            <select value={mon.cfg.retention_days} onchange={(e) => mon.save({ ...mon.cfg!, retention_days: Number((e.currentTarget as HTMLSelectElement).value) })}>
+            <select
+              value={mon.cfg.retention_days}
+              disabled={mon.saving}
+              onchange={async (e) => {
+                const el = e.currentTarget as HTMLSelectElement;
+                await mon.save({ ...mon.cfg!, retention_days: Number(el.value) });
+                // A failed save leaves the stored value; show it again.
+                el.value = String(mon.cfg!.retention_days);
+              }}
+            >
               {#each RETENTION_DAYS as d}<option value={d}>{d} days</option>{/each}
             </select>
           </label>

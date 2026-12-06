@@ -249,13 +249,24 @@ export interface ExtVerdict {
   next: ExtRow | null;
 }
 
-/** Read the engine's verdict: the lead and the next row, and the call the next row carries. No figure is worked out here. */
+/**
+ * Read the engine's verdict from the calls every row carries, as `ExtendedState::verdict` does. The lead has the lowest
+ * median only when every other row is called slower; otherwise the headline names the lead and each row it can't be
+ * told apart from, and `next` is the first of those. No figure is worked out here.
+ */
 export function verdictOf(rows: ExtRow[], noVerdict: boolean): ExtVerdict {
   const lead = rows[0] ?? null;
-  const next = rows[1] ?? null;
-  if (noVerdict || !lead || !next || !next.call) return { kind: 'No verdict', head: [], lead, next };
-  if (next.call === 'slower') return { kind: 'Lowest median', head: [lead.t], lead, next };
-  return { kind: next.call === 'tie' ? 'Practical tie for first' : 'Too close to call', head: [lead.t, next.t], lead, next };
+  const rest = rows.slice(1);
+  if (noVerdict || !lead || !rest.some((r) => r.call)) return { kind: 'No verdict', head: [], lead, next: rest[0] ?? null };
+  const close = rest.filter((r) => r.call !== 'slower');
+  if (!close.length) return { kind: 'Lowest median', head: [lead.t], lead, next: rest[0] };
+  const kind = close.every((r) => r.call === 'tie') ? 'Practical tie for first' : 'Too close to call';
+  return { kind, head: [lead.t, ...close.map((r) => r.t)], lead, next: close[0] };
+}
+
+/** Names as a headline lists them: "A or B", "A, B or C". */
+export function orList(names: string[]): string {
+  return names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`;
 }
 
 /** How many times each common name was asked: 3 in runs from before the eight-ask plan, 8 since, 16 in a 10,000 run. */

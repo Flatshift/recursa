@@ -320,6 +320,8 @@
   /* Over Liquid Glass the page is clear: the docked sidebar lets the glass show (app.css grounds each page's body). */
   :global(html.glass) .side-slot:not(.overlay, .drawer) :global(.side) {
     background: transparent;
+    /* No rule at its edge: the sidebar, toolbar and status bar are one sheet of glass, and the page body is grounded on it. */
+    border-right-color: transparent;
     /* A selected row tints the glass and lets it show, where a solid fill would cover it. */
     --side-sel: var(--glass-tint);
     /* Its cards (the runs list, the monitors) are chips on the glass, with the same tints for hover and selection. */

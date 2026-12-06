@@ -65,17 +65,18 @@ pub fn run() {
     }
     // Same as the CLI's --db: use another database (the default is the shared one).
     // Calibration runs in the background (start_background), so the window needn't wait.
-    let opened = db_arg(&args)
+    let db = db_arg(&args);
+    // iOS opens now: it has no alert before an event loop runs, so the page says why instead.
+    #[cfg(mobile)]
+    let state = match db
         .map_err(|e| ("Recursa couldn't read its arguments.", e))
-        .and_then(|db| AppState::open(db, false, CAPS).map_err(|e| ("Recursa couldn't open its database.", e)));
-    let state = match opened {
+        .and_then(|db| AppState::open(db, false, CAPS).map_err(|e| ("Recursa couldn't open its database.", e)))
+    {
         Ok(s) => s,
-        // iOS has no alert before an event loop runs, so the page says why instead.
-        #[cfg(mobile)]
         Err((message, e)) => mobile::fatal(context, message, &e),
-        #[cfg(desktop)]
-        Err((message, e)) => fail(message, &e),
     };
+    #[cfg(desktop)]
+    let db = db.unwrap_or_else(|e| fail("Recursa couldn't read its arguments.", &e));
 
     #[cfg_attr(mobile, allow(unused_mut))]
     let mut builder = tauri::Builder::default();
@@ -120,7 +121,6 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
-        .manage(state.clone())
         .manage(ipc::Streams::default())
         .invoke_handler(tauri::generate_handler![
             ipc::api,
@@ -142,6 +142,11 @@ pub fn run() {
             ipc::menu_command
         ])
         .setup(move |app| {
+            // Desktop opens here: plugins (single-instance among them) start before setup, so a second launch has
+            // already handed over to the running copy and exited without touching the database.
+            #[cfg(desktop)]
+            let state = AppState::open(db, false, CAPS).unwrap_or_else(|e| fail("Recursa couldn't open its database.", &e));
+            app.manage(state.clone());
             tauri::async_runtime::spawn(async move { state.start_background() });
             #[cfg(all(desktop, debug_assertions))]
             if smoke::enabled() {
@@ -179,8 +184,8 @@ pub fn run() {
 }
 
 /// Nothing works without the database or the app shell: say why in a native alert (nobody sees
-/// stderr when the app was opened from Finder or at login), then quit. Runs before Tauri's event loop,
-/// so it uses AppKit directly; there is no window yet for a dialog plugin sheet to attach to.
+/// stderr when the app was opened from Finder or at login), then quit. Runs before Tauri's event loop or
+/// in setup, so it uses AppKit directly; there is no window yet for a dialog plugin sheet to attach to.
 fn fail(message: &str, detail: &str) -> ! {
     eprintln!("{message}\n{detail}");
     #[cfg(target_os = "macos")]

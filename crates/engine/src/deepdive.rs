@@ -398,20 +398,24 @@ fn live_over_plain(r: &Resolver, allow_plain: bool) -> bool {
     allow_plain || (r.group == "system" && r.any_ip().is_some_and(|ip| on_local_network(&ip)))
 }
 
+/// An unfiltered, validating resolver over DoT (8.8.8.8, else 1.1.1.1). Encrypted, so a blocking box on the path can't
+/// make a live name look dead.
+pub(crate) fn unfiltered_baseline(timeout: Duration) -> Option<Box<dyn net::Exchanger>> {
+    [("8.8.8.8", "dns.google"), ("1.1.1.1", "one.one.one.one")].iter().find_map(|(ip, host)| {
+        let ep = Endpoint {
+            transport: Transport::Dot,
+            addr: SocketAddr::new(ip.parse().unwrap(), 853),
+            host: Some(host.to_string()),
+            url: None,
+        };
+        net::open(&ep, timeout).ok()
+    })
+}
+
 /// Draw hosts from the feed and keep those an unfiltered resolver still resolves. The baseline is encrypted: a
 /// blocking box on the path would otherwise make live hosts look dead.
 pub(crate) fn live_sample(feed: Feed, timeout: Duration, cancel: &AtomicBool) -> Result<LiveSample, String> {
-    let mut base = [("8.8.8.8", "dns.google"), ("1.1.1.1", "one.one.one.one")]
-        .iter()
-        .find_map(|(ip, host)| {
-            let ep = Endpoint {
-                transport: Transport::Dot,
-                addr: SocketAddr::new(ip.parse().unwrap(), 853),
-                host: Some(host.to_string()),
-                url: None,
-            };
-            net::open(&ep, timeout).ok()
-        })
+    let mut base = unfiltered_baseline(timeout)
         .ok_or("Couldn't reach an unfiltered resolver over DoT (8.8.8.8 or 1.1.1.1) to confirm which feed hosts are live.")?;
     let mut sample = LiveSample { taken_at: crate::bench::now_ms(), categories: BTreeMap::new(), notes: Vec::new() };
     let (cat, source) = ("malware", "URLhaus and ThreatView");
