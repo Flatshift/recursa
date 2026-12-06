@@ -36,6 +36,12 @@ export function stopped(o: Pick<MonitorOutage, 'recovered' | 'cut' | 'end'>, int
   return o.cut || (o.recovered == null && now - o.end > 2 * intervalMin * 60_000);
 }
 
+/** Where an outage ends on the chart: when it recovered; one check interval past its last failed check once checks
+ *  stopped; else now, since it is still failing. The table's "up to" adds one interval before `start` to this. */
+export function outageEnd(o: Pick<MonitorOutage, 'recovered' | 'cut' | 'end'>, intervalMin: number, now: number): number {
+  return o.recovered ?? (stopped(o, intervalMin, now) ? o.end + intervalMin * 60_000 : now);
+}
+
 /** The outages table's "Seen as" text. */
 export function seenAs(o: Pick<MonitorOutage, 'cycles' | 'shared' | 'unclear'>): string {
   if (!o.shared && !o.unclear) return 'This resolver only';

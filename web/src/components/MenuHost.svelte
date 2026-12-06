@@ -5,6 +5,17 @@
 
   let el: HTMLDivElement | undefined = $state();
   let pos = $state({ x: 0, y: 0 });
+  let opener: HTMLElement | null = null;
+
+  // Focus goes back to whatever had it before the menu opened, however the menu closed.
+  $effect(() => {
+    if (!menu.open) {
+      if (opener?.isConnected) opener.focus();
+      opener = null;
+    } else if (!opener) {
+      opener = document.activeElement as HTMLElement | null;
+    }
+  });
 
   $effect(() => {
     const o = menu.open;
@@ -31,11 +42,16 @@
       menu.close();
       return;
     }
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      menu.close();
+      return;
+    }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     e.preventDefault();
     const items = [...(el?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [])];
     const i = items.indexOf(document.activeElement as HTMLButtonElement);
-    items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
+    items[e.key === 'ArrowDown' ? (i + 1) % items.length : i < 0 ? items.length - 1 : (i + items.length - 1) % items.length]?.focus();
   }
 </script>
 

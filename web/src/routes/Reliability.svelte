@@ -5,7 +5,7 @@
   import { status, stateLabel, stateGlyph, localNote } from '../lib/status.svelte';
   import { RESOLVER_INTERVAL_MIN, RETENTION_DAYS, resolverMonitor } from '../lib/monitor.svelte';
   import type { MonitorHist } from '../lib/types';
-  import { cellClass, gapCause, ownSuccess, seenAs, stopped } from '../lib/attribution';
+  import { cellClass, gapCause, outageEnd, ownSuccess, seenAs, stopped } from '../lib/attribution';
   import type { OverTimeCell, OverTimeGap, OverTimeMark, OverTimeOutage, OverTimeSeries } from '../lib/overtime';
   import { ago, day, documented, list, monitorIds, monitoredCount, ms, pct, plural, resolverName, when } from '../lib/format';
   import Glyph from '../components/Glyph.svelte';
@@ -143,7 +143,7 @@
     }
     const outs: OverTimeOutage[] = watched.flatMap((r) =>
       r.outages.map((o) => {
-        const until = o.recovered ?? (stopped(o, interval, now) ? o.end + interval * 60_000 : Math.min(now, o.end + interval * 60_000));
+        const until = outageEnd(o, interval, now);
         return { id: r.resolver_id, t0: o.start, t1: Math.max(o.start, until), shared: o.shared === o.cycles, label: `down from ${when(o.start)}, ${plural(o.cycles, 'missed cycle')}` };
       }),
     );
@@ -240,7 +240,7 @@
           cut,
           seen: seenAs(o),
           sharedAll: o.shared === o.cycles,
-          upTo: (o.recovered ?? (cut ? o.end : now)) - o.start + interval * 60_000,
+          upTo: outageEnd(o, interval, now) - o.start + (cut ? 0 : interval * 60_000),
           cell: Math.floor((o.start - mon.data!.history.since) / mon.data!.history.cell),
           };
         }),
@@ -915,6 +915,13 @@
     }
     .last {
       margin-left: 0;
+    }
+    .outs {
+      font-size: var(--t-xs);
+    }
+    .outs td + td,
+    .outs th + th {
+      padding-left: 8px;
     }
   }
   :global(html.mobile) h2#rv-h {

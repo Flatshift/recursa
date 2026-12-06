@@ -13,7 +13,7 @@
   import BaselineChip from './BaselineChip.svelte';
   import SetupDial from './SetupDial.svelte';
   import { flip } from 'svelte/animate';
-  import { RERANK, TICK_FADE, ZOOM, jitterOf, rankTracker, reduceMotion, rise, roll, sinFrac } from '../lib/motion';
+  import { RERANK, ZOOM, jitterOf, rankTracker, reduceMotion, rise, roll, sinFrac, tickFadeMs } from '../lib/motion';
   import { pacedOrder } from '../lib/paced.svelte';
   import { logDomain, logInvert, logScale, logTicks, tickLabel } from '../lib/scale';
   import { warmByTarget, warmCount, warmJitter } from '../lib/warm';
@@ -125,7 +125,7 @@
   // Fades and entrances run only for changes made after the first render, and only while live.
   let ready = $state(false);
   onMount(() => (ready = true));
-  const tickFade = () => ({ duration: live && ready ? TICK_FADE : 0 });
+  const tickFade = () => ({ duration: live && ready ? tickFadeMs() : 0 });
   const riseOn = () => ({ on: live && ready });
   const x = $derived(logScale(domain, pad, plotW - pad));
 
