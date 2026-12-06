@@ -50,6 +50,10 @@ pub mod trace;
 
 /// Install the process-wide TLS crypto provider. Call once at startup, before any DoT,
 /// DoH or HTTPS traffic.
+// rustls deprecates its *ring* provider for having no post-quantum key exchange. It stays: a post-quantum key share
+// makes the ClientHello bigger, which would change DoT and DoH handshake timings against earlier runs, and the
+// alternative brings a C build to every target.
+#[allow(deprecated)]
 pub fn install_crypto_provider() {
     let _ = rustls::crypto::ring::default_provider().install_default();
 }
@@ -58,7 +62,9 @@ pub fn install_crypto_provider() {
 /// DNS query IDs, the random bits of an NTP origin timestamp, NTS unique identifiers and nonces, DNS client cookies,
 /// the CLI's launch codes and session tokens.
 pub fn unpredictable<const N: usize>() -> [u8; N] {
-    // Kept once: building the whole provider each time allocates its cipher-suite and key-exchange lists.
+    // Kept once: building the whole provider each time allocates its cipher-suite and key-exchange lists. The provider
+    // is the deprecated *ring* one, kept on purpose (see `install_crypto_provider`).
+    #[allow(deprecated)]
     static RANDOM: std::sync::LazyLock<&'static dyn rustls::crypto::SecureRandom> =
         std::sync::LazyLock::new(|| rustls::crypto::ring::default_provider().secure_random);
     let mut b = [0u8; N];
