@@ -2839,14 +2839,14 @@ fn infer_forwarder(h: &RunHandle) {
 /// least. The UI mirrors this.
 pub(crate) const TEST_WEIGHTS: [(&str, f64); 3] = [("cached", 0.50), ("uncached", 0.40), ("tld", 0.10)];
 
-/// One test's cost: its winsorised mean (the mean after the slowest tenth is pulled down to the 90th percentile), so
+/// One test's cost: its capped mean (each answer capped at [`stats::CAP_MEDIANS`] times the median), so
 /// one straggler cannot move it. Tail and jitter stay visible as the p95 and Jitter columns; they are not folded in.
 fn cost(s: &stats::Summary) -> Option<f64> {
     s.wmean.is_finite().then_some(s.wmean)
 }
 
 /// The speed score the fastest pick ranks by, in ms: each test's cost ([`cost`]), weighted by [`TEST_WEIGHTS`], plus
-/// what its timeouts and failed answers cost on average ([`TIMEOUT_COST_MS`] for each one, spread over every query sent). A limited test
+/// what its timeouts and failed answers cost on average ([`TIMEOUT_COST_MS`] for each one, each test's share weighted alike). A limited test
 /// is left out of both.
 pub(crate) fn composite(t: &TargetInfo) -> Option<f64> {
     score(&t.stats, &TEST_WEIGHTS)
@@ -2872,15 +2872,18 @@ fn score(stats: &BTreeMap<String, stats::Summary>, weights: &[(&str, f64)]) -> O
     (w > 0.0).then(|| sum / w + failure_cost_of(stats, weights))
 }
 
-/// The average wait timeouts and failed answers add to each lookup: the share of queries that timed out or failed,
-/// times [`TIMEOUT_COST_MS`], over the tests in `weights`.
+/// The average wait timeouts and failed answers add to each lookup: each test's share of queries that timed out or
+/// failed, times [`TIMEOUT_COST_MS`], weighted like the test itself in `weights`, so a timeout costs what its kind of
+/// lookup is worth in the mix.
 fn failure_cost_of(stats: &BTreeMap<String, stats::Summary>, weights: &[(&str, f64)]) -> f64 {
-    let (to, sent) = stats
-        .iter()
-        .filter(|(k, s)| !s.limited && weights.iter().any(|(w, wt)| w == k && *wt > 0.0))
-        .map(|(_, s)| s)
-        .fold((0u32, 0u32), |(a, n), s| (a + s.timeouts + s.failures, n + s.sent));
-    if sent == 0 { 0.0 } else { TIMEOUT_COST_MS * to as f64 / sent as f64 }
+    let (mut sum, mut w) = (0.0, 0.0);
+    for (k, wt) in weights.iter().copied() {
+        if let Some(s) = stats.get(k).filter(|s| !s.limited && s.sent > 0 && wt > 0.0) {
+            sum += wt * (s.timeouts + s.failures) as f64 / s.sent as f64;
+            w += wt;
+        }
+    }
+    if w > 0.0 { TIMEOUT_COST_MS * sum / w } else { 0.0 }
 }
 
 pub(crate) fn success(t: &TargetInfo) -> f64 {
@@ -2971,74 +2974,98 @@ pub fn upstream_ahead(s: &RunState) -> Option<UpstreamAhead<'_>> {
     })
 }
 
-/// Whether `behind` trails `ahead` by less than this run can tell apart: both speed scores redrawn 200 times from
-/// their own queries (timeouts, failed answers and other errors drawn as such), and the 95% interval of the difference reaches zero.
+/// Whether `behind` trails `ahead` by less than this run can tell apart: both speed scores redrawn 2,000 times from the
+/// same rounds (targets are interleaved round by round, so one round's answers share the network's conditions), with
+/// timeouts, failed answers and other errors drawn as such, and the 95% interval of the difference reaches zero.
 /// Mirrors `tiedWith` in the UI step for step, seed included, so the run list and the verdict agree.
 pub fn tied(s: &RunState, ahead: &TargetInfo, behind: &TargetInfo) -> bool {
     tied_on(s, ahead, behind, &TEST_WEIGHTS)
 }
 
+/// One query's result as a redraw counts it.
+#[derive(Clone, Copy)]
+enum Cell {
+    Ok(f64),
+    Timeout,
+    Fail,
+    Other,
+}
+
 /// [`tied`] judged on the speed score over `weights`.
 pub(crate) fn tied_on(s: &RunState, ahead: &TargetInfo, behind: &TargetInfo, weights: &[(&str, f64)]) -> bool {
-    // Per test: answered round trips (ms, sorted), timeouts, failures, queries counted.
-    type Draws = Vec<(&'static str, Vec<f64>, u32, u32, u32)>;
-    let collect = |t: &TargetInfo| -> Draws {
-        TestKind::ALL
-            .iter()
-            .map(|k| {
-                let (mut v, mut to, mut fail, mut sent) = (Vec::new(), 0, 0, 0);
-                if t.stats.get(k.key()).is_some_and(|s| s.limited) {
-                    return (k.key(), v, to, fail, sent);
-                }
-                for x in s.samples.iter().filter(|x| x.t as usize == t.idx && x.k == *k && x.o != Outcome::FromCache && !x.x) {
-                    sent += 1;
-                    match x.o {
-                        Outcome::Ok => v.push(x.us as f64 / 1000.0),
-                        Outcome::Timeout => to += 1,
-                        o if o.costs() => fail += 1,
-                        _ => {}
+    // Each target's results by round.
+    type ByRound = BTreeMap<u32, Vec<Cell>>;
+    let collect = |t: &TargetInfo, k: TestKind| -> ByRound {
+        let mut m = ByRound::new();
+        // A limited test draws nothing and is left out.
+        if t.stats.get(k.key()).is_some_and(|s| s.limited) {
+            return m;
+        }
+        for x in s.samples.iter().filter(|x| x.t as usize == t.idx && x.k == k && x.o != Outcome::FromCache && !x.x) {
+            let c = match x.o {
+                Outcome::Ok => Cell::Ok(x.us as f64 / 1000.0),
+                Outcome::Timeout => Cell::Timeout,
+                o if o.costs() => Cell::Fail,
+                _ => Cell::Other,
+            };
+            m.entry(x.i).or_default().push(c);
+        }
+        m
+    };
+    // Per test, in the fixed order: the rounds either target has (ascending), and each target's results.
+    let tests: Vec<(&'static str, Vec<u32>, [ByRound; 2])> = TestKind::ALL
+        .iter()
+        .map(|&k| {
+            let sides = [collect(ahead, k), collect(behind, k)];
+            let rounds: BTreeSet<u32> = sides.iter().flat_map(|m| m.keys().copied()).collect();
+            (k.key(), rounds.into_iter().collect(), sides)
+        })
+        .collect();
+    let mut rand = Mulberry32(fnv1a(&format!("{}:{}:{}", s.id, ahead.idx, behind.idx)));
+    let mut redraw = || {
+        let mut st = [BTreeMap::new(), BTreeMap::new()];
+        for (k, rounds, sides) in &tests {
+            if rounds.is_empty() {
+                continue;
+            }
+            let (mut out, mut sent, mut to, mut fail) = ([Vec::new(), Vec::new()], [0u32; 2], [0u32; 2], [0u32; 2]);
+            for _ in 0..rounds.len() {
+                let r = rounds[(rand.next() * rounds.len() as f64).floor() as usize];
+                for (i, side) in sides.iter().enumerate() {
+                    for c in side.get(&r).into_iter().flatten() {
+                        sent[i] += 1;
+                        match c {
+                            Cell::Ok(ms) => out[i].push(*ms),
+                            Cell::Timeout => to[i] += 1,
+                            Cell::Fail => fail[i] += 1,
+                            Cell::Other => {}
+                        }
                     }
                 }
-                v.sort_by(|a, b| a.total_cmp(b));
-                (k.key(), v, to, fail, sent)
-            })
-            .collect()
-    };
-    let (a, b) = (collect(ahead), collect(behind));
-    let mut rand = Mulberry32(fnv1a(&format!("{}:{}:{}", s.id, ahead.idx, behind.idx)));
-    let mut redraw = |d: &Draws| {
-        let mut st = BTreeMap::new();
-        for (k, v, to, fail, sent) in d {
-            let (mut out, mut timeouts, mut failures) = (Vec::new(), 0, 0);
-            for _ in 0..*sent {
-                let x = (rand.next() * *sent as f64).floor() as usize;
-                if x < v.len() {
-                    out.push(v[x]);
-                } else if x < v.len() + *to as usize {
-                    timeouts += 1;
-                } else if x < v.len() + *to as usize + *fail as usize {
-                    failures += 1;
+            }
+            for i in 0..2 {
+                if sent[i] > 0 {
+                    st[i].insert(k.to_string(), stats::summarize(&mut out[i], sent[i], to[i], 0, fail[i]));
                 }
             }
-            if *sent > 0 {
-                st.insert(k.to_string(), stats::summarize(&mut out, *sent, timeouts, 0, failures));
-            }
         }
-        score(&st, weights)
+        (score(&st[0], weights), score(&st[1], weights))
     };
     let mut diffs = Vec::new();
-    for _ in 0..200 {
-        let (x, y) = (redraw(&a), redraw(&b));
-        if let (Some(x), Some(y)) = (x, y) {
+    for _ in 0..TIE_REDRAWS {
+        if let (Some(x), Some(y)) = redraw() {
             diffs.push(y - x);
         }
     }
-    if diffs.len() < 100 {
+    if diffs.len() < TIE_REDRAWS / 2 {
         return false;
     }
     diffs.sort_by(|a, b| a.total_cmp(b));
     stats::quantile(&diffs, 0.025) <= 0.0
 }
+
+/// How many times [`tied`] redraws the rounds. It needs at least half of them to give a score for both.
+const TIE_REDRAWS: usize = 2000;
 
 /// The UI's seeded generator (mulberry32), so the same run always gives the same answer in both.
 struct Mulberry32(u32);
@@ -3067,10 +3094,18 @@ pub(crate) fn summary(s: &RunState) -> Value {
     let label = |t: &TargetInfo| format!("{} {}", t.provider, t.variant).trim().to_string();
     let picks: Vec<Ranked> = ranked(s).into_iter().filter(|r| r.eligible() && !is_baseline(s, r.target)).collect();
     let best = picks.first().map(|r| {
-        let next = picks.iter().find(|n| n.target.provider != r.target.provider);
+        // Every runner-up the run can't separate from the best, one per provider in rank order, up to the first that it can.
         // Within 0.05 ms is level before any redrawing, as the verdict has it.
         let level = |n: &Ranked| matches!((n.composite, r.composite), (Some(a), Some(b)) if a - b < 0.05);
-        let tied_with = next.filter(|n| level(n) || tied(s, r.target, n.target)).map(|n| label(n.target));
+        let mut seen = BTreeSet::from([r.target.provider.as_str()]);
+        let mut names = Vec::new();
+        for n in picks.iter().filter(|n| seen.insert(n.target.provider.as_str())) {
+            if !(level(n) || tied(s, r.target, n.target)) {
+                break;
+            }
+            names.push(label(n.target));
+        }
+        let tied_with = (!names.is_empty()).then(|| names.join(" or "));
         json!({
             "resolver_id": r.target.resolver_id, "label": label(r.target),
             "transport": r.target.transport, "composite_ms": r.composite,
@@ -3132,7 +3167,7 @@ mod tests {
             t
         };
         assert!((TEST_WEIGHTS.iter().map(|(_, w)| w).sum::<f64>() - 1.0).abs() < 1e-9);
-        // 29 answers near 15 ms and one of 1830 ms: the straggler moves the score by well under 1 ms.
+        // 29 answers near 15 ms and one of 1830 ms: the straggler counts as four medians, moving the score by under 2 ms.
         let mut v: Vec<f64> = (0..29).map(|i| 14.0 + i as f64 / 14.0).collect();
         v.push(1830.0);
         let sum = stats::summarize(&mut v, 30, 0, 0, 0);
@@ -3140,8 +3175,8 @@ mod tests {
         for k in ["cached", "uncached", "tld"] {
             t.stats.insert(k.into(), sum.clone());
         }
-        let capped = v.iter().map(|x| x.min(sum.p90)).sum::<f64>() / 30.0;
-        assert!((composite(&t).unwrap() - capped).abs() < 1.0 && (composite(&t).unwrap() - 15.0).abs() < 1.0);
+        let capped = v.iter().map(|x| x.min(stats::CAP_MEDIANS * sum.p50)).sum::<f64>() / 30.0;
+        assert!((composite(&t).unwrap() - capped).abs() < 1e-9 && (composite(&t).unwrap() - 15.0).abs() < 2.0);
         // Cached answers weigh most, then uncached, then TLD.
         let with = |k: &str, w: f64| {
             let mut t = mk(10.0);
@@ -3165,9 +3200,14 @@ mod tests {
             t.stats.insert(k.into(), stats::Summary { sent: 100, wmean: 10.0, ..Default::default() });
         }
         assert!((composite(&t).unwrap() - 10.0).abs() < 1e-9);
-        // 3 timeouts in 300 queries: 1% of lookups wait a second more, 10 ms on average.
+        // 3 uncached timeouts in 100: 3% of uncached lookups wait a second more, 30 ms on each, and uncached is 40% of
+        // the mix: 12 ms on average.
         t.stats.get_mut("uncached").unwrap().timeouts = 3;
-        assert!((composite(&t).unwrap() - 20.0).abs() < 1e-9);
+        assert!((composite(&t).unwrap() - 22.0).abs() < 1e-9);
+        // The same three on the TLD test, 10% of the mix, cost a quarter as much.
+        t.stats.get_mut("uncached").unwrap().timeouts = 0;
+        t.stats.get_mut("tld").unwrap().timeouts = 3;
+        assert!((composite(&t).unwrap() - 13.0).abs() < 1e-9);
         assert_eq!(failure_cost_of(&TargetInfo::new(&r, Transport::Udp, false, r.primary(false).unwrap()).stats, &TEST_WEIGHTS), 0.0);
     }
 
@@ -3632,7 +3672,7 @@ mod tests {
             t.idx = idx;
             t
         };
-        // Round trips that wander by a few ms around a centre, the same pattern for each target.
+        // Round trips that wander by a few ms around a centre, the same pattern for each target, a few rounds apart.
         let wobble = [0.0, 3.1, -2.4, 5.6, -1.2, 0.8, 7.9, -3.3, 2.2, -0.6];
         let samples = |t: u16, centre: f64| -> Vec<Sample> {
             (0..60u32)
@@ -3640,7 +3680,7 @@ mod tests {
                     t,
                     k: TestKind::Cached,
                     i,
-                    us: ((centre + wobble[i as usize % 10]) * 1000.0) as u32,
+                    us: ((centre + wobble[(i as usize + 3 * t as usize) % 10]) * 1000.0) as u32,
                     o: Outcome::Ok,
                     at: i,
                     h: 0,
@@ -3687,6 +3727,71 @@ mod tests {
         // Nothing to redraw is no tie either.
         s.samples.clear();
         assert!(!tied(&s, &s.targets[0], &s.targets[1]));
+    }
+
+    /// A finished run of one target per resolver, medians near 20 ms, with `rounds` cached samples each from `ms(target, round)`.
+    fn tie_run(ids: &[&str], rounds: u32, ms: impl Fn(u16, u32) -> f64) -> RunState {
+        let mut s = run_of(ids.iter().enumerate().map(|(i, id)| (crate::catalog::by_id(id), [20.0 + i as f64 * 0.1; 3])).collect());
+        s.samples = (0..ids.len() as u16)
+            .flat_map(|t| {
+                let ms = &ms;
+                (0..rounds).map(move |i| Sample {
+                    t,
+                    k: TestKind::Cached,
+                    i,
+                    us: (ms(t, i) * 1000.0) as u32,
+                    o: Outcome::Ok,
+                    at: i,
+                    h: 0,
+                    d: None,
+                    x: false,
+                })
+            })
+            .collect();
+        s
+    }
+
+    const WOBBLE: [f64; 10] = [0.0, 3.1, -2.4, 5.6, -1.2, 0.8, 7.9, -3.3, 2.2, -0.6];
+
+    #[test]
+    fn tied_is_judged_on_the_same_rounds() {
+        // A shared wobble of 0 or 40 ms swamps B's constant 1 ms lag. Drawn on their own, A and B would look tied;
+        // drawn from the same rounds, B is behind in every round, so it is not tied.
+        let s = tie_run(&["cloudflare", "google"], 60, |t, i| 20.0 + if i % 2 == 0 { 0.0 } else { 40.0 } + t as f64);
+        assert!(!tied(&s, &s.targets[0], &s.targets[1]));
+    }
+
+    #[test]
+    fn every_close_runner_up_is_named() {
+        let ids = ["cloudflare", "google", "quad9"];
+        let noise = |centre: [f64; 3]| move |t: u16, i: u32| centre[t as usize] + WOBBLE[(i as usize + 3 * t as usize) % 10];
+        let label = |s: &RunState, t: usize| format!("{} {}", s.targets[t].provider, s.targets[t].variant).trim().to_string();
+        // Three within noise of each other.
+        let s = tie_run(&ids, 60, noise([20.0, 20.4, 20.8]));
+        assert!(tied(&s, &s.targets[0], &s.targets[1]) && tied(&s, &s.targets[0], &s.targets[2]));
+        let tied_with = summary(&s)["best"]["tied_with"].as_str().unwrap().to_string();
+        assert_eq!(tied_with, format!("{} or {}", label(&s, 1), label(&s, 2)));
+        // The third clearly slower: only the second is named.
+        let s = tie_run(&ids, 60, noise([20.0, 20.4, 30.0]));
+        assert_eq!(summary(&s)["best"]["tied_with"].as_str().unwrap(), label(&s, 1));
+        // Nothing close: nothing named.
+        let s = tie_run(&ids, 60, noise([20.0, 30.0, 40.0]));
+        assert!(summary(&s)["best"]["tied_with"].is_null());
+    }
+
+    /// The same samples and answers as `tiedWith: engine cross-check` in web/src/lib/verdict.test.ts.
+    #[test]
+    fn tied_answers_match_the_ui_for_the_same_run() {
+        let answers: Vec<bool> = [0.4, 0.8, 1.2, 1.6, 2.0, 3.0]
+            .iter()
+            .map(|gap| {
+                let s = tie_run(&["cloudflare", "google"], 60, |t, i| {
+                    20.0 + if t == 1 { *gap } else { 0.0 } + WOBBLE[(i as usize + 3 * t as usize) % 10]
+                });
+                tied(&s, &s.targets[0], &s.targets[1])
+            })
+            .collect();
+        assert_eq!(answers, [true, true, false, false, false, false]);
     }
 
     #[test]

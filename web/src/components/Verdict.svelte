@@ -105,17 +105,18 @@
             the other.
           </p>
           <p>
-            Each test counts its mean after the slowest tenth of answers is pulled down to the 90th percentile, so one straggler
-            cannot move it. The 95th percentile and the jitter are shown beside the score rather than folded in. A test in
+            Each test counts its mean with every answer capped at four times the test's median, so a straggler counts but can't
+            swamp it. The 95th percentile and the jitter are shown beside the score rather than folded in. A test in
             which a resolver began refusing or stopped answering is left out of its score and marked limited.
           </p>
           <p>
             Timeouts and failed answers cost too: each adds {TIMEOUT_COST_MS / 1000} s, about what your computer waits before it asks again, spread over
-            every query sent. A resolver that drops 1% of queries carries {TIMEOUT_COST_MS / 100} ms more.
+            the queries of its test and weighted like that test. A resolver that drops 1% of every kind of query carries {TIMEOUT_COST_MS / 100} ms more.
           </p>
           <p>
-            When a gap is small enough that this run’s own variation could produce it (the answers redrawn 200 times), it is
-            called a tie and neither resolver is named ahead.
+            When a gap is small enough that this run’s own variation could produce it, it is called a tie and neither resolver is
+            named ahead. The run’s rounds are redrawn 2,000 times, and both resolvers are drawn from the same rounds. Every
+            runner-up the run can’t separate from the fastest is named.
           </p>
           <p>
             Best from here is the one pick that adds things up: the speed figures at the traffic mix set in Settings ({pct(HIT_SHARE[app.mix], 0)}

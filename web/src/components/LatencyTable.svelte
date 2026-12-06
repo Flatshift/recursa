@@ -119,7 +119,7 @@
     <thead>
       <tr>
         {@render head('name', 'Target')}
-        {@render head('composite', 'Score', `Speed score, in ms: ${weightsText}, each test's mean after its slowest tenth is pulled down to its 90th percentile, plus ${TIMEOUT_COST_MS / 1000} s for each timeout or failed answer (SERVFAIL, REFUSED, a network error), spread over every query.`)}
+        {@render head('composite', 'Score', `Speed score, in ms: ${weightsText}, each test's mean with every answer capped at four times its median, plus ${TIMEOUT_COST_MS / 1000} s for each timeout or failed answer (SERVFAIL, REFUSED, a network error), spread over its test's queries and weighted like the test.`)}
         {@render head('perlookup', 'Per lookup', perLookupTitle)}
         {#each ks as k}
           {@render head(`${k}-p50`, `${TEST_LABEL[k]} p50`)}

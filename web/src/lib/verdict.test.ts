@@ -47,11 +47,11 @@ describe('compositeOf', () => {
   it('mirrors cost_is_the_winsorised_mean_and_cached_weighs_most', () => {
     const score = (d: Record<TestKind, Dist>) => compositeOf(d, TESTS)!;
     expect(Object.values(WEIGHTS).reduce((a, w) => a + w, 0)).toBeCloseTo(1, 9);
-    // 29 answers near 15 ms and one of 1830 ms: the straggler moves the score by well under 1 ms.
+    // 29 answers near 15 ms and one of 1830 ms: the straggler counts as four medians, moving the score by under 2 ms.
     const v = [...Array.from({ length: 29 }, (_, i) => 14 + i / 14), 1830];
     const w = winsorMean(v)!;
     expect(w).toBeGreaterThan(14);
-    expect(Math.abs(w - 15)).toBeLessThan(1);
+    expect(Math.abs(w - 15)).toBeLessThan(2);
     expect(score({ cached: dist(w), uncached: dist(w), tld: dist(w) })).toBeCloseTo(w, 9);
     // Cached answers weigh most, then uncached, then TLD.
     const cachedSlow = score({ ...all(10), cached: dist(20) });
@@ -68,8 +68,12 @@ describe('compositeOf', () => {
 
   it('winsorMean matches the engine', () => {
     const v = [...Array.from({ length: 29 }, (_, i) => i + 1), 1000];
-    expect(winsorMean(v)).toBeCloseTo((378 + 3 * 27.1) / 30, 9);
-    expect(winsorMean(v)).toBeCloseTo(15.31, 2);
+    expect(winsorMean(v)).toBeCloseTo((435 + 62) / 30, 9);
+    expect(winsorMean(v)).toBeCloseTo(16.57, 2);
+    // Mirrors one_more_slow_answer_moves_the_capped_mean_a_little.
+    const at = (slow: number) => winsorMean(Array.from({ length: 30 }, (_, i) => (i < slow ? 200 : 20)).sort((a, b) => a - b))!;
+    expect(at(3)).toBeCloseTo(26, 9);
+    expect(at(4)).toBeCloseTo(28, 9);
     expect(winsorMean([])).toBeNull();
   });
 
@@ -92,16 +96,21 @@ describe('compositeOf', () => {
   it('mirrors timeouts_cost_a_retry_in_the_composite', () => {
     const d = { cached: dist(10, { sent: 100 }), uncached: dist(10, { sent: 100 }), tld: dist(10, { sent: 100 }) };
     expect(compositeOf(d, TESTS)).toBeCloseTo(10, 9);
-    // 3 timeouts in 300 queries: 1% of lookups wait a second more, 10 ms on average.
+    // 3 uncached timeouts in 100: 30 ms on each uncached lookup, which is 40% of the mix: 12 ms on average.
     d.uncached.timeouts = 3;
-    expect(compositeOf(d, TESTS)).toBeCloseTo(20, 9);
+    expect(compositeOf(d, TESTS)).toBeCloseTo(22, 9);
+    // The same three on the TLD test, 10% of the mix, cost a quarter as much.
+    d.uncached.timeouts = 0;
+    d.tld.timeouts = 3;
+    expect(compositeOf(d, TESTS)).toBeCloseTo(13, 9);
     // The same through buildRows: one timeout per test among 101 queries.
     const run = fakeRun([
       { id: 'a', provider: 'A', ms: { cached: same(100, 10), uncached: same(100, 10), tld: same(100, 10) }, timeouts: 1 },
       { id: 'b', provider: 'B', ms: { cached: same(100, 10), uncached: same(100, 10), tld: same(100, 10) } },
     ]);
     const [a, b] = buildRows(run);
-    expect(failureCost(a)).toBeCloseTo((TIMEOUT_COST_MS * 3) / 303, 9);
+    // One timeout in each test's 101 queries: the weights sum to 1, so the cost is one in 101 of a second.
+    expect(failureCost(a)).toBeCloseTo(TIMEOUT_COST_MS / 101, 9);
     expect(a.composite).toBeCloseTo(10 + failureCost(a), 9);
     expect(failureCost(b)).toBe(0);
   });
@@ -124,7 +133,8 @@ describe('compositeOf parts', () => {
     d.cached.timeouts = 1;
     expect(cache(d)).toBeCloseTo(10 + 100, 9);
     expect(fresh(d)).toBeCloseTo(22, 9);
-    expect(compositeOf(d, TESTS)).toBeCloseTo(16 + 1000 / 30, 9);
+    // One cached timeout in 10 is 100 ms on each cached lookup, half the mix: 50 ms.
+    expect(compositeOf(d, TESTS)).toBeCloseTo(16 + 50, 9);
     // A limited TLD leaves the fresh part as the uncached figure alone.
     d.tld.limited = true;
     expect(fresh(d)).toBeCloseTo(20, 9);
@@ -215,10 +225,10 @@ describe('perLookupOf', () => {
     // 4. The CDN term.
     expect(per(base, null, 8, lab) - per(base, null, null, lab)).toBeCloseTo(CDN_ROUND_TRIPS * 8 * CONNECTION_SHARE, 9);
     expect(CDN_ROUND_TRIPS * 8 * CONNECTION_SHARE).toBeCloseTo(12, 9);
-    // 5. Timeouts, with `sent` summed over the tests.
+    // 5. Timeouts, weighted as their lookups are at the mix: 3 TLD timeouts in 30 are 100 ms on each TLD lookup, 10% of the Lab mix.
     const slow = flat(15, 25, 35, 30);
     slow.tld.timeouts = 3;
-    expect(per(slow, null, null, lab)).toBeCloseTo(per(flat(15, 25, 35, 30), null, null, lab) + (TIMEOUT_COST_MS * 3) / 90, 9);
+    expect(per(slow, null, null, lab)).toBeCloseTo(per(flat(15, 25, 35, 30), null, null, lab) + (0.1 * TIMEOUT_COST_MS * 3) / 30, 9);
     // 6. Missing tests.
     expect(per({ cached: dist(null), uncached: dist(null), tld: dist(35) }, null, null, lab)).toBeCloseTo(35, 9);
     expect(perLookupOf(all(NaN), [], null, null, lab)).toBeNull();
@@ -264,9 +274,9 @@ describe('buildRows', () => {
 });
 
 describe('tiedWith', () => {
-  // Round trips that wander by a few ms around a centre, the same pattern for each target.
+  // Round trips that wander by a few ms around a centre, the same pattern for each target, a few rounds apart.
   const wobble = [0.0, 3.1, -2.4, 5.6, -1.2, 0.8, 7.9, -3.3, 2.2, -0.6];
-  const around = (centre: number) => Array.from({ length: 60 }, (_, i) => centre + wobble[i % 10]);
+  const around = (centre: number, t = 0) => Array.from({ length: 60 }, (_, i) => centre + wobble[(i + 3 * t) % 10]);
   const pair = (a: number[], b: number[]) => {
     const run = fakeRun([
       { id: 'a', provider: 'A', ms: { cached: a } },
@@ -279,9 +289,9 @@ describe('tiedWith', () => {
 
   it('mirrors close_scores_are_tied_and_clear_gaps_are_not, for both scorers', () => {
     for (const score of [undefined, perLookup]) {
-      const close = pair(around(20), around(20.4));
+      const close = pair(around(20), around(20.4, 1));
       expect(tiedWith(close.run, close.rows[0], close.rows[1], score)).toBe(true);
-      const far = pair(around(20), around(30));
+      const far = pair(around(20), around(30, 1));
       expect(tiedWith(far.run, far.rows[0], far.rows[1], score)).toBe(false);
       // Nothing to redraw is no tie either.
       const none = pair([], []);
@@ -290,9 +300,65 @@ describe('tiedWith', () => {
   });
 });
 
+describe('tiedWith: paired rounds, every runner-up, engine cross-check', () => {
+  const wobble = [0.0, 3.1, -2.4, 5.6, -1.2, 0.8, 7.9, -3.3, 2.2, -0.6];
+  const around = (centre: number, t: number) => Array.from({ length: 60 }, (_, i) => centre + wobble[(i + 3 * t) % 10]);
+  const run3 = (centres: number[]) => {
+    const run = fakeRun(centres.map((c, t) => ({ id: 'abc'[t], provider: 'ABC'[t], ms: { cached: around(c, t) } })));
+    return { run, rows: buildRows(run) };
+  };
+
+  it('mirrors tied_is_judged_on_the_same_rounds', () => {
+    // A shared wobble of 0 or 40 ms swamps B's constant 1 ms lag. Drawn on their own, A and B would look tied;
+    // drawn from the same rounds, B is behind in every round, so it is not tied.
+    const at = (t: number) => Array.from({ length: 60 }, (_, i) => 20 + (i % 2 === 0 ? 0 : 40) + t);
+    const run = fakeRun([
+      { id: 'a', provider: 'A', ms: { cached: at(0) } },
+      { id: 'b', provider: 'B', ms: { cached: at(1) } },
+    ]);
+    const rows = buildRows(run);
+    expect(tiedWith(run, rows[0], rows[1])).toBe(false);
+  });
+
+  it('mirrors every_close_runner_up_is_named: three within noise are all named', () => {
+    const { run, rows } = run3([20, 20.4, 20.8]);
+    expect(tiedWith(run, rows[0], rows[1])).toBe(true);
+    expect(tiedWith(run, rows[0], rows[2])).toBe(true);
+    const v = verdict(run, rows);
+    expect(v.sentence).toBe('A, B and C are tied for fastest from this network.');
+    expect(v.picks[0].evidence).toContain(', tied with B and C: ');
+  });
+
+  it('names two when the third is clearly slower', () => {
+    const { run, rows } = run3([20, 20.4, 30]);
+    const v = verdict(run, rows);
+    expect(v.sentence).toBe('A and B are tied for fastest from this network.');
+    expect(v.picks[0].evidence).toContain(', tied with B: ');
+    expect(v.picks[0].evidence).not.toContain('C');
+  });
+
+  it('names nobody when the runner-up is clearly behind', () => {
+    const { run, rows } = run3([20, 30, 40]);
+    const v = verdict(run, rows);
+    expect(v.sentence).toBe('A answers fastest from this network.');
+  });
+
+  it('mirrors tied_answers_match_the_ui_for_the_same_run', () => {
+    const answers = [0.4, 0.8, 1.2, 1.6, 2.0, 3.0].map((gap) => {
+      const run = fakeRun([
+        { id: 'a', provider: 'A', ms: { cached: around(20, 0) } },
+        { id: 'b', provider: 'B', ms: { cached: around(20 + gap, 1) } },
+      ]);
+      const rows = buildRows(run);
+      return tiedWith(run, rows[0], rows[1]);
+    });
+    expect(answers).toEqual([true, true, false, false, false, false]);
+  });
+});
+
 describe('tiedWith: fresh part', () => {
   const wobble = [0.0, 3.1, -2.4, 5.6, -1.2, 0.8, 7.9, -3.3, 2.2, -0.6];
-  const around = (centre: number) => Array.from({ length: 60 }, (_, i) => centre + wobble[i % 10]);
+  const around = (centre: number, t = 0) => Array.from({ length: 60 }, (_, i) => centre + wobble[(i + 3 * t) % 10]);
   const pair = (a: number[], b: number[]) => {
     const run = fakeRun([
       { id: 'a', provider: 'A', ms: { uncached: a, tld: a } },
@@ -303,9 +369,9 @@ describe('tiedWith: fresh part', () => {
   const fresh = (d: Record<TestKind, Dist>, tests: TestKind[]) => compositeOf(d, tests, PART_WEIGHTS.fresh);
 
   it('ties close scores and not clear gaps', () => {
-    const close = pair(around(20), around(20.4));
+    const close = pair(around(20), around(20.4, 1));
     expect(tiedWith(close.run, close.rows[0], close.rows[1], fresh)).toBe(true);
-    const far = pair(around(20), around(30));
+    const far = pair(around(20), around(30, 1));
     expect(tiedWith(far.run, far.rows[0], far.rows[1], fresh)).toBe(false);
   });
 });

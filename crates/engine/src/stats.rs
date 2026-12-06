@@ -24,8 +24,9 @@ pub struct Summary {
     pub sd: f64,
     /// Interquartile range, our jitter measure.
     pub iqr: f64,
-    /// The mean after pulling the slowest tenth down to the 90th percentile, so one straggler cannot move it;
-    /// what the speed score uses.
+    /// The mean after capping each answer at [`CAP_MEDIANS`] times the median, so a straggler counts but cannot swamp
+    /// it; what the speed score uses. The cap follows the typical answer, not the slow ones, so it doesn't jump when
+    /// slow answers pass some share.
     pub wmean: f64,
     /// The resolver answered this test normally, then began refusing or went silent, so the figures here are
     /// from the answered part and the test is left out of the score and the answered share.
@@ -61,6 +62,9 @@ pub fn median(v: impl Iterator<Item = f64>) -> Option<f64> {
 pub fn round1(v: f64) -> f64 {
     (v * 10.0).round() / 10.0
 }
+
+/// The capped mean ([`Summary::wmean`]) counts no answer as slower than this many times the test's median.
+pub const CAP_MEDIANS: f64 = 4.0;
 
 /// Nearest-rank value at `q` over sorted data, or `None` when there is none.
 pub fn nearest_rank<T: Copy>(sorted: &[T], q: f64) -> Option<T> {
@@ -99,7 +103,7 @@ pub fn summarize(ms: &mut [f64], sent: u32, timeouts: u32, errors: u32, failures
     s.p99 = quantile(ms, 0.99);
     s.iqr = s.p75 - s.p25;
     s.mean = ms.iter().sum::<f64>() / n as f64;
-    s.wmean = ms.iter().map(|x| x.min(s.p90)).sum::<f64>() / n as f64;
+    s.wmean = ms.iter().map(|x| x.min(CAP_MEDIANS * s.p50)).sum::<f64>() / n as f64;
     s.sd = if n > 1 { (ms.iter().map(|x| (x - s.mean).powi(2)).sum::<f64>() / (n - 1) as f64).sqrt() } else { 0.0 };
     s
 }
@@ -120,15 +124,27 @@ mod tests {
     }
 
     #[test]
-    fn winsorised_mean_caps_the_slowest_tenth() {
+    fn the_capped_mean_caps_each_answer_at_four_medians() {
         let mut v: Vec<f64> = (1..=29).map(f64::from).collect();
         v.push(1000.0);
         let s = summarize(&mut v, 30, 0, 0, 0);
-        assert!((s.p90 - 27.1).abs() < 1e-9);
-        assert!((s.wmean - (378.0 + 3.0 * 27.1) / 30.0).abs() < 1e-9);
-        assert!((s.wmean - 15.31).abs() < 0.01);
+        // Median 15.5, so the 1000 ms straggler counts as 62.
+        assert!((s.p50 - 15.5).abs() < 1e-9);
+        assert!((s.wmean - (435.0 + 62.0) / 30.0).abs() < 1e-9);
+        assert!((s.wmean - 16.57).abs() < 0.01);
         assert!((s.mean - (435.0 + 1000.0) / 30.0).abs() < 1e-9);
         assert!(summarize(&mut [], 0, 0, 0, 0).wmean.is_nan());
+    }
+
+    #[test]
+    fn one_more_slow_answer_moves_the_capped_mean_a_little() {
+        // 20 ms answers with some at 200 ms: each slow one adds the same small step, with no jump past a share.
+        let at = |slow: usize| {
+            let mut v: Vec<f64> = (0..30).map(|i| if i < slow { 200.0 } else { 20.0 }).collect();
+            summarize(&mut v, 30, 0, 0, 0).wmean
+        };
+        assert!((at(3) - 26.0).abs() < 1e-9);
+        assert!((at(4) - 28.0).abs() < 1e-9);
     }
 
     #[test]
