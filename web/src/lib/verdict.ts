@@ -17,6 +17,8 @@ export const PART_WEIGHTS: Record<'cache' | 'fresh', Record<TestKind, number>> =
   fresh: { cached: 0, uncached: 0.8, tld: 0.2 },
 };
 export const RELIABLE = 0.98;
+/** The capped mean counts no answer as slower than this many times its test's median (mirrors `CAP_MEDIANS` in stats.rs). */
+export const CAP_MEDIANS = 4;
 
 /** Whether a resolver is expected to block a category: one it claims, or one on this network (or added by hand) that
  *  the user is checking. */
@@ -88,7 +90,7 @@ export interface Dist {
   sd: number;
   min: number | null;
   max: number | null;
-  /** The mean after the slowest tenth is pulled down to the 90th percentile (as the engine's `wmean`). */
+  /** The mean after capping each answer at `CAP_MEDIANS` times the median (as the engine's `wmean`). */
   wmean: number | null;
   /** How much the answers vary: p75 − p25, and for the Uncached test that spread within each zone, averaged over the
    *  zones (zones differ in how far their name servers are, which is not the resolver's variation). */
@@ -190,10 +192,20 @@ function sdev(v: number[]): number {
   return Math.sqrt(v.reduce((a, x) => a + (x - m) ** 2, 0) / (v.length - 1));
 }
 
-/** The mean after capping each value at the 90th percentile (mirrors `summarize`'s `wmean`); `values` sorted. */
+/** The capped mean (mirrors `summarize`'s `wmean`): each value capped at `CAP_MEDIANS` times the median; `values` sorted. */
 export function winsorMean(v: number[]): number | null {
-  const cap = q(v, 0.9);
-  return cap == null ? null : v.reduce((a, x) => a + Math.min(x, cap), 0) / v.length;
+  return winsorMeanOf(v);
+}
+
+/** `winsorMean` over any sorted array, typed ones included. */
+function winsorMeanOf(v: ArrayLike<number>): number | null {
+  if (!v.length) return null;
+  const h = (v.length - 1) * 0.5;
+  const lo = Math.floor(h);
+  const cap = CAP_MEDIANS * (v[lo] + (h - lo) * (v[Math.ceil(h)] - v[lo]));
+  let sum = 0;
+  for (let i = 0; i < v.length; i++) sum += Math.min(v[i], cap);
+  return sum / v.length;
 }
 
 function emptyDist(): Dist {
@@ -301,22 +313,33 @@ function cost(d: Dist): number | null {
 }
 
 /** The speed score (mirrors `composite` in bench.rs): each test's cost by its weight, plus the average cost of
- *  timeouts and failed answers. A limited test is left out of both, and so is a test the weights give nothing. */
+ *  timeouts and failed answers, weighted alike. A limited test is left out of both, and so is a test the weights give nothing. */
 export function compositeOf(dist: Record<TestKind, Dist>, tests: TestKind[], weights: Record<TestKind, number> = WEIGHTS): number | null {
   let sum = 0;
   let w = 0;
-  let to = 0;
-  let sent = 0;
   for (const k of TESTS) {
     if (dist[k].limited || !(weights[k] > 0)) continue;
-    to += dist[k].timeouts + dist[k].failures;
-    sent += dist[k].sent;
     const v = tests.includes(k) ? cost(dist[k]) : null;
     if (v == null) continue;
     sum += v * weights[k];
     w += weights[k];
   }
-  return w ? sum / w + (sent ? (TIMEOUT_COST_MS * to) / sent : 0) : null;
+  return w ? sum / w + failureCostOf(dist, weights) : null;
+}
+
+/** What timeouts and failed answers add to each lookup (mirrors `failure_cost_of` in bench.rs): each test's share of
+ *  queries that timed out or failed, times `TIMEOUT_COST_MS`, weighted like the test itself, so a timeout costs what its
+ *  kind of lookup is worth in the mix. A limited test is left out. */
+function failureCostOf(dist: Record<TestKind, Dist>, weights: Record<TestKind, number>): number {
+  let sum = 0;
+  let w = 0;
+  for (const k of TESTS) {
+    const d = dist[k];
+    if (d.limited || !d.sent || !(weights[k] > 0)) continue;
+    sum += (weights[k] * (d.timeouts + d.failures)) / d.sent;
+    w += weights[k];
+  }
+  return w ? (TIMEOUT_COST_MS * sum) / w : 0;
 }
 
 /** The terms behind a per-lookup figure: what a cached and a fresh lookup cost, what timeouts and failed answers add,
@@ -357,10 +380,9 @@ function perLookupTerms(dist: Record<TestKind, Dist>, tests: TestKind[], cacheHi
     w += wt;
   }
   if (!w) return null;
-  const kept = TESTS.filter((k) => !dist[k].limited);
-  const to = kept.reduce((a, k) => a + dist[k].timeouts + dist[k].failures, 0);
-  const sent = kept.reduce((a, k) => a + dist[k].sent, 0);
-  const failures = sent ? (TIMEOUT_COST_MS * to) / sent : 0;
+  // Timeouts weigh as their lookups do at this mix: cached at the hit share, the fresh tests at the rest.
+  const fresh = WEIGHTS.uncached + WEIGHTS.tld;
+  const failures = failureCostOf(dist, { cached: hitShare, uncached: ((1 - hitShare) * WEIGHTS.uncached) / fresh, tld: ((1 - hitShare) * WEIGHTS.tld) / fresh });
   const edge = cdn == null ? null : CDN_ROUND_TRIPS * cdn * CONNECTION_SHARE;
   return { hit, miss, failures, cdn: edge, total: sum / w + failures + (edge ?? 0) };
 }
@@ -371,8 +393,7 @@ export function perLookupOf(dist: Record<TestKind, Dist>, tests: TestKind[], cac
 
 /** The share of a row's composite that timeouts and failed answers cost, in ms. */
 export function failureCost(r: Row): number {
-  const to = TESTS.reduce((a, k) => a + (r.dist[k].limited ? 0 : r.dist[k].timeouts + r.dist[k].failures), 0);
-  return r.sent ? (TIMEOUT_COST_MS * to) / r.sent : 0;
+  return failureCostOf(r.dist, WEIGHTS);
 }
 
 /** A small seeded generator, so the same run always gives the same answer. */
@@ -397,47 +418,83 @@ function hash(s: string): number {
  *  held fixed. */
 type Scorer = (dist: Record<TestKind, Dist>, tests: TestKind[], row: Row) => number | null;
 
-/** The row's score again from its own answers drawn with replacement (timeouts, failed answers and other errors drawn as such). */
-function resample(r: Row, tests: TestKind[], rand: () => number, score: Scorer): number | null {
-  const dist = {} as Record<TestKind, Dist>;
-  for (const k of TESTS) {
-    const d = r.dist[k];
-    // A limited test draws nothing and is left out, as `tied` does.
-    if (d.limited) {
-      dist[k] = { ...emptyDist(), limited: true };
-      continue;
-    }
-    const v: number[] = [];
-    let to = 0;
-    let fail = 0;
-    for (let j = 0; j < d.sent; j++) {
-      const x = Math.floor(rand() * d.sent);
-      if (x < d.n) v.push(d.values[x]);
-      else if (x < d.n + d.timeouts) to++;
-      else if (x < d.n + d.timeouts + d.failures) fail++;
-    }
-    v.sort((x, y) => x - y);
-    dist[k] = { ...emptyDist(), n: v.length, sent: d.sent, timeouts: to, failures: fail, values: v, p50: q(v, 0.5), p95: q(v, 0.95), sd: sdev(v), wmean: winsorMean(v) };
-  }
-  return score(dist, tests, r);
+/** One query's result as a redraw counts it: its round trip in ms, or what else it was. */
+type Cell = number | 'timeout' | 'failure' | 'other';
+
+/** A row's results by test and round, classified as `buildRows` does (a limited test has none). */
+function byRound(run: RunState, r: Row, skip: Set<number>): Record<TestKind, Map<number, Cell[]>> {
+  const out = { cached: new Map<number, Cell[]>(), uncached: new Map<number, Cell[]>(), tld: new Map<number, Cell[]>() };
+  run.samples.forEach((s, j) => {
+    if (s.t !== r.target.idx || s.o === 'from_cache' || skip.has(j) || r.dist[s.k]?.limited) return;
+    const c: Cell = s.o === 'ok' ? s.us / 1000 : s.o === 'timeout' ? 'timeout' : costs(s.o) ? 'failure' : 'other';
+    const m = out[s.k];
+    const l = m.get(s.i);
+    if (l) l.push(c);
+    else m.set(s.i, [c]);
+  });
+  return out;
 }
 
-/** Whether `behind` is behind `ahead` by less than this run can tell apart: 200 bootstrap redraws of both
- *  speed scores (or whatever `score` computes), and the 95% interval of the difference reaches zero. Mirrors `tied` in
- *  bench.rs, which marks a tie in the run list. */
+/** Whether `behind` is behind `ahead` by less than this run can tell apart: 2,000 redraws of both speed scores (or
+ *  whatever `score` computes) from the same rounds, since targets are interleaved round by round and one round's
+ *  answers share the network's conditions, and the 95% interval of the difference reaches zero. Each redraw draws
+ *  as many rounds as either target has, with replacement, and takes each target's answers from the rounds drawn
+ *  (timeouts, failed answers and other errors drawn as such). Mirrors `tied` in bench.rs, which marks a tie in the run
+ *  list. */
 export function tiedWith(run: RunState, ahead: Row, behind: Row, score: Scorer = (dist, tests) => compositeOf(dist, tests)): boolean {
   const tests = run.config.tests;
   const rand = mulberry32(hash(`${run.id}:${ahead.target.idx}:${behind.target.idx}`));
+  const skip = excused(run);
+  const sides = [ahead, behind];
+  const cells = sides.map((r) => byRound(run, r, skip));
+  const rounds = {} as Record<TestKind, number[]>;
+  for (const k of TESTS) rounds[k] = [...new Set(cells.flatMap((c) => [...c[k].keys()]))].sort((x, y) => x - y);
+  // One buffer per side and test, filled and sorted natively each redraw: the score reads only the counts and the
+  // winsorised mean, so nothing else is built.
+  // Each side's results lined up with `rounds`, so a drawn round is an index, not a lookup.
+  const at = sides.map((_, i) => Object.fromEntries(TESTS.map((k) => [k, rounds[k].map((r) => cells[i][k].get(r) ?? [])])) as Record<TestKind, Cell[][]>);
+  const most = (k: TestKind, i: number) => at[i][k].reduce((a, l) => Math.max(a, l.length), 0);
+  const buf = sides.map((_, i) => Object.fromEntries(TESTS.map((k) => [k, new Float64Array(rounds[k].length * Math.max(1, most(k, i)))])) as Record<TestKind, Float64Array>);
   const diffs: number[] = [];
-  for (let i = 0; i < 200; i++) {
-    const a = resample(ahead, tests, rand, score);
-    const b = resample(behind, tests, rand, score);
+  for (let n = 0; n < TIE_REDRAWS; n++) {
+    const dists = sides.map(() => ({}) as Record<TestKind, Dist>);
+    for (const k of TESTS) {
+      const R = rounds[k];
+      const len = [0, 0];
+      const sent = [0, 0];
+      const to = [0, 0];
+      const fail = [0, 0];
+      for (let j = 0; j < R.length; j++) {
+        const d = Math.floor(rand() * R.length);
+        for (let i = 0; i < 2; i++) {
+          for (const c of at[i][k][d]) {
+            sent[i]++;
+            if (typeof c === 'number') buf[i][k][len[i]++] = c;
+            else if (c === 'timeout') to[i]++;
+            else if (c === 'failure') fail[i]++;
+          }
+        }
+      }
+      for (let i = 0; i < 2; i++) {
+        if (sides[i].dist[k].limited) {
+          dists[i][k] = { ...emptyDist(), limited: true };
+          continue;
+        }
+        const x = buf[i][k].subarray(0, len[i]).sort();
+        dists[i][k] = { ...emptyDist(), n: len[i], sent: sent[i], timeouts: to[i], failures: fail[i], wmean: winsorMeanOf(x) };
+      }
+    }
+    const a = score(dists[0], tests, ahead);
+    const b = score(dists[1], tests, behind);
     if (a != null && b != null) diffs.push(b - a);
   }
-  if (diffs.length < 100) return false;
+  if (diffs.length < TIE_REDRAWS / 2) return false;
   diffs.sort((x, y) => x - y);
   return (q(diffs, 0.025) ?? 0) <= 0;
 }
+
+/** How many times `tiedWith` redraws the rounds. It needs at least half of them to give a score for both. */
+const TIE_REDRAWS = 2000;
 
 /** 'rank': the speed score (or one test's median), reliable targets first. */
 export type SortKey = 'rank' | TestKind | 'success' | 'p95' | 'name' | 'resolver';
@@ -573,7 +630,10 @@ export function verdict(run: RunState, rows: Row[], hitShare = HIT_SHARE.home): 
   // Your own local resolver is a reference line, not a candidate.
   const eligible = rank(rows.filter((r) => r.eligible && !r.baseline));
   const best = eligible[0] ?? null;
-  const runnerUp = eligible.find((r) => best && r.target.provider !== best.target.provider) ?? null;
+  // The other providers' best rows, in rank order: the first is the runner-up, and the rest are named too while the run can't separate them.
+  const seenProvider = new Set(best ? [best.target.provider] : []);
+  const others = eligible.filter((r) => !seenProvider.has(r.target.provider) && seenProvider.add(r.target.provider));
+  const runnerUp = others[0] ?? null;
   const caveats: string[] = [];
   const intercepted = rows.filter((r) => r.intercepted);
   if (intercepted.length) {
@@ -610,18 +670,25 @@ export function verdict(run: RunState, rows: Row[], hitShare = HIT_SHARE.home): 
   const via = (r: Row) => (multi || r.target.transport !== 'udp' ? ` over ${TRANSPORT_LABEL[r.target.transport]}` : '');
 
   // Ties happen (a forwarder and its upstream); "0.00 ms slower" would read as noise, and a gap this run's own
-  // variation could produce is said to be one rather than crowning a winner.
-  const lead = (first: Row, a: number | null | undefined, other: Row | null | undefined, b: number | null | undefined, scorer?: Scorer) => {
-    if (!other || a == null || b == null) return { gap: null, tie: false, text: '', short: '' };
+  // variation could produce is said to be one rather than crowning a winner. With `rest` (the other providers after
+  // `other`, in rank order), a tie also names each one this run can't separate from `first`, up to the first it can.
+  const lead = (first: Row, a: number | null | undefined, other: Row | null | undefined, b: number | null | undefined, scorer?: Scorer, rest: Row[] = []) => {
+    if (!other || a == null || b == null) return { gap: null, tie: false, text: '', short: '', tiedRows: [] as Row[] };
     const gap = b - a;
-    const next = nameOfRow(other);
-    // The short form names the provider only: the runner-up is always from another provider.
-    const prov = other.target.provider;
-    if (gap < 0.05) return { gap, tie: true, text: `, level with ${next}`, short: `level with ${prov}` };
-    if (tiedWith(run, first, other, scorer)) return { gap, tie: true, text: `, tied with ${next}: ${ms(gap)} is within this run’s variation`, short: `tied with ${prov}` };
-    return { gap, tie: false, text: `, ${ms(gap)} ahead of ${next}`, short: `${ms(gap)} ahead of ${prov}` };
+    const level = gap < 0.05;
+    if (!level && !tiedWith(run, first, other, scorer)) return { gap, tie: false, text: `, ${ms(gap)} ahead of ${nameOfRow(other)}`, short: `${ms(gap)} ahead of ${other.target.provider}`, tiedRows: [] as Row[] };
+    const tiedRows = [other];
+    for (const r of rest) {
+      if (r.composite == null || (r.composite - a >= 0.05 && !tiedWith(run, first, r, scorer))) break;
+      tiedRows.push(r);
+    }
+    const names = list(tiedRows.map(nameOfRow));
+    // The short form names the providers only: a runner-up is always from another provider.
+    const provs = list(tiedRows.map((r) => r.target.provider));
+    if (level) return { gap, tie: true, text: `, level with ${names}`, short: `level with ${provs}`, tiedRows };
+    return { gap, tie: true, text: `, tied with ${names}: ${ms(gap)} is within this run’s variation`, short: `tied with ${provs}`, tiedRows };
   };
-  const { gap, tie, text: fastest, short: fastestShort } = lead(best, best.composite, runnerUp, runnerUp?.composite);
+  const { gap, tie, text: fastest, short: fastestShort, tiedRows } = lead(best, best.composite, runnerUp, runnerUp?.composite, undefined, others.slice(1));
 
   const picks: Pick[] = [];
   const speedOf = (id: string) => per.get(id)?.composite ?? Infinity;
@@ -886,13 +953,14 @@ export function verdict(run: RunState, rows: Row[], hitShare = HIT_SHARE.home): 
   // The resolver this computer already uses can be the answer, and then the verdict is to keep it. A forwarder's
   // upstream can be too: the picks stay the alternatives, and the verdict says none of them is faster.
   const inUse = (r: Row | null) => r?.resolver?.group === 'system';
-  const kept = inUse(best) ? best : tie && inUse(runnerUp) ? runnerUp! : null;
+  const kept = inUse(best) ? best : (tiedRows.find((r) => inUse(r)) ?? null);
+  const tiedNames = list([best, ...tiedRows].map((r) => `${nameOfRow(r)}${via(r)}`));
   let sentence: string;
   if (upstream) {
-    const alt = tie ? `${name}${via(best)} and ${next}${via(runnerUp!)} are tied for fastest of the alternatives.` : `${name}${via(best)} is the fastest alternative.`;
+    const alt = tie ? `${tiedNames} are tied for fastest of the alternatives.` : `${name}${via(best)} is the fastest alternative.`;
     sentence = `${nameOfRow(upstream.fwd)}’s upstream answers fresh lookups faster than any resolver tested. ${alt}`;
   } else if (tie) {
-    sentence = `${name}${via(best)} and ${next}${via(runnerUp!)} are tied for fastest from this network.`;
+    sentence = `${tiedNames} are tied for fastest from this network.`;
   } else {
     sentence = `${name}${via(best)} answers fastest from this network${kept ? ', and you already use it: nothing to change' : ''}.`;
   }
@@ -910,7 +978,7 @@ export function verdict(run: RunState, rows: Row[], hitShare = HIT_SHARE.home): 
   // Under a millisecond a round trip, the difference isn't worth a sentence.
   const near = per.get(picks.find((p) => p.goal === GOAL.cdn)?.resolverId ?? '');
   if (near && near.target.resolver_id !== best.target.resolver_id && near.cdn != null && best.cdn != null && best.cdn - near.cdn >= 1 && near.composite != null && best.composite != null) {
-    const slower = tie && near.target.resolver_id === runnerUp?.target.resolver_id ? '' : ` answers ${ms(Math.max(0, near.composite - best.composite))} slower but`;
+    const slower = tie && tiedRows.some((r) => r.target.resolver_id === near.target.resolver_id) ? '' : ` answers ${ms(Math.max(0, near.composite - best.composite))} slower but`;
     detail += ` ${nameOfRow(near)}${slower} sends you to CDN edges ${ms(best.cdn - near.cdn)} nearer, and every new connection pays that at least ${CDN_ROUND_TRIPS} times.`;
   }
   const also = picks.slice(1).filter((p) => p.resolverId === best.target.resolver_id).map((p) => p.goal[0].toLowerCase() + p.goal.slice(1));

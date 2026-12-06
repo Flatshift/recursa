@@ -732,7 +732,7 @@ fn print_table(s: &bench::RunState) {
         );
     }
     println!(
-        "\nRanked by score: cached, uncached and TLD lookups weighted 50/40/10, each a mean with its slowest tenth capped at the p90, plus a cost for timeouts and failed answers. The cached, uncached and tld columns are medians."
+        "\nRanked by score: cached, uncached and TLD lookups weighted 50/40/10, each a mean with every answer capped at four times its median, plus a cost for timeouts and failed answers. The cached, uncached and tld columns are medians."
     );
     if s.cdn.is_some() {
         println!(

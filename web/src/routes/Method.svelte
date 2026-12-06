@@ -204,14 +204,16 @@
         There is no single overall winner. Each goal (fastest answers, nearest CDN edges, protection, privacy, steadiness) has its
         own pick, and a pick must have answered at least 98%. The latency ranking and the fastest pick use a speed score in ms:
         cached 50%, uncached 40%, TLD 10%. The score is the mean of two halves, each a pick of its own: the cached test, and
-        the uncached and TLD tests at 0.8 and 0.2. For each test, the score is the mean of the answers after the slowest tenth are
-        pulled down to the 90th percentile, so one straggler cannot move it. The 95th percentile and the jitter are shown
+        the uncached and TLD tests at 0.8 and 0.2. For each test, the score is the mean of the answers with each capped at four times
+        the test's median, so a straggler counts but can't swamp it. The cap follows the typical answer, so it doesn't jump
+        when slow answers pass some share. The 95th percentile and the jitter are shown
         beside it, not folded in. A test in which a resolver began refusing or stopped answering (a rate limit, from
         here) is left out of its score and its answered share and marked limited. Each timeout or failed answer (SERVFAIL,
         REFUSED, a network error) adds 1 s, about the time your computer waits before it asks again, divided over all queries
         sent. A failure that hits three or more resolvers within the same two seconds is a network blip from here, not any
-        resolver's fault. It is excused and counts as nothing. If this run's own variation can cause a difference (the
-        answers resampled 200 times), the result is a tie, and no resolver is first.
+        resolver's fault. It is excused and counts as nothing. If this run's own variation can cause a difference, the
+        result is a tie, and no resolver is first. The run's rounds are redrawn 2,000 times, and both resolvers are drawn from
+        the same rounds, so a slow moment hits both alike. Every runner-up the run can't separate from the fastest is named.
       </p>
       <p>
         Per lookup puts the speed figures, the measured cache-hit rate and the CDN edge penalty in one number: what one lookup costs

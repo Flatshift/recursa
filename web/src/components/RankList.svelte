@@ -151,7 +151,7 @@
           {#each shown.length || warmAxis ? labelled : [] as t}<text x={x(t)} y="10" text-anchor="middle">{tickLabel(t)}</text>{/each}
         </svg>
       </span>
-      <span class="h" title="Speed score, in ms: cached, uncached and TLD lookups weighted together, each test's mean after its slowest tenth is pulled down to its p90. The list is sorted by it.">score</span>{#if withCdn}<span class="h cdnh" title="CDN edges compared with the nearest any resolver found">CDN</span>{/if}<span class="h">answered</span>
+      <span class="h" title="Speed score, in ms: cached, uncached and TLD lookups weighted together, each test's mean with every answer capped at four times its median. The list is sorted by it.">score</span>{#if withCdn}<span class="h cdnh" title="CDN edges compared with the nearest any resolver found">CDN</span>{/if}<span class="h">answered</span>
     </li>
     {#each order as idx (idx)}
       {@const r = byIdx.get(idx)!}
@@ -228,7 +228,7 @@
   {/snippet}
   <p class="legend-note">
     {#each tests as k}<span><i class="key {k}"></i>{TEST_LABEL[k]}</span>{/each}
-    <span>every answered query, log ms · tick: speed score (cached {pct(WEIGHTS.cached, 0)}, uncached {pct(WEIGHTS.uncached, 0)}, TLD {pct(WEIGHTS.tld, 0)}, each test's mean after its slowest tenth is pulled down to its p90)</span>
+    <span>every answered query, log ms · tick: speed score (cached {pct(WEIGHTS.cached, 0)}, uncached {pct(WEIGHTS.uncached, 0)}, TLD {pct(WEIGHTS.tld, 0)}, each test's mean with every answer capped at four times its median)</span>
   </p>
 </section>
 
