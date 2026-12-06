@@ -438,18 +438,23 @@
       </div>
     {/snippet}
     {#snippet actions()}
-      {#if view === 'monitor' || mobile}
-        <!-- the monitor has its own switch; the phone's Start lives in the footer bar -->
-      {:else if running}
-        <button class="btn" onclick={stop}><Icon name="stop" size={12} />Stop</button>
+      {#if mobile}
+        <!-- the phone's Start lives in the footer bar -->
       {:else}
-        {#if app.boot?.caps.export && run?.results.length && run.status !== 'running'}
-          <button class="btn" onclick={() => download('csv')} title="One row per server, with a schema_version column and named failure reasons.">Export CSV</button>
-          <button class="btn" onclick={() => download('json')} title="The whole result, with a schema_version.">Export JSON</button>
-        {/if}
-        <button class="btn primary" disabled={!(picked.length || customHosts.length) || starting || !loaded} title={picked.length || customHosts.length ? 'Start' : 'Pick at least one server.'} onclick={start}>
-          <Icon name="play" size={12} />Start
-        </button>
+        <!-- The monitor has its own switch. It keeps these controls, hidden, so the tabs stay put when the view changes. -->
+        <div class="runacts" style:visibility={view === 'monitor' ? 'hidden' : null} inert={view === 'monitor'}>
+          {#if running}
+            <button class="btn" onclick={stop}><Icon name="stop" size={12} />Stop</button>
+          {:else}
+            {#if app.boot?.caps.export && run?.results.length && run.status !== 'running'}
+              <button class="btn" onclick={() => download('csv')} title="One row per server, with a schema_version column and named failure reasons.">Export CSV</button>
+              <button class="btn" onclick={() => download('json')} title="The whole result, with a schema_version.">Export JSON</button>
+            {/if}
+            <button class="btn primary" disabled={!(picked.length || customHosts.length) || starting || !loaded} title={picked.length || customHosts.length ? 'Start' : 'Pick at least one server.'} onclick={start}>
+              <Icon name="play" size={12} />Start
+            </button>
+          {/if}
+        </div>
       {/if}
     {/snippet}
   </Toolbar>
@@ -956,6 +961,11 @@
 </div>
 
 <style>
+  .runacts {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
   .wrap > :global(*) {
     max-width: 1280px;
     min-width: 0;

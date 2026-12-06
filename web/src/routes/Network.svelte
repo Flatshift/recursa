@@ -30,7 +30,8 @@
       </div>
     {/snippet}
     {#snippet actions()}
-      {#if view === 'map'}
+      <!-- Over time keeps the map's controls, hidden, so the tabs stay put when the view changes. -->
+      <div class="mapacts" style:visibility={view !== 'map' ? 'hidden' : null} inert={view !== 'map'}>
         {#if nm.running}
           <span class="progress" role="status"
             >{prog ? `Mapping, ${prog.done} of ${prog.total}` : nm.data?.fetching ? 'Fetching the prefix tables' : 'Mapping'}</span
@@ -41,7 +42,7 @@
             <Icon name="play" size={12} />Map
           </button>
         {/if}
-      {/if}
+      </div>
     {/snippet}
   </Toolbar>
 
@@ -68,6 +69,11 @@
     font-size: var(--t-xs);
     color: var(--ink-3);
     letter-spacing: 0.02em;
+  }
+  .mapacts {
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }
   .progress {
     margin-right: 8px;

@@ -57,7 +57,18 @@ export function thumbs(root: HTMLElement): () => void {
         }
         seg.style.setProperty('--thumb-x', x);
         seg.style.setProperty('--thumb-w', `${b.width}px`);
-        if (glass && seg.closest('.toolbar')) lens(seg);
+        if (glass && seg.closest('.toolbar')) {
+          lens(seg);
+          // Each copy takes its tab's laid-out width, so the two stay in register when a tight bar squeezes the tabs.
+          const copies = seg.querySelectorAll<HTMLElement>(':scope > .lens > .lens-in > button');
+          [...seg.children]
+            .filter((c) => c.tagName === 'BUTTON')
+            .forEach((t, i) => {
+              copies[i]?.style.setProperty('width', `${t.getBoundingClientRect().width}px`);
+              copies[i]?.style.setProperty('min-width', '0');
+              copies[i]?.style.setProperty('flex', 'none');
+            });
+        }
       }
       seg.classList.toggle('thumb', shown);
       sizes.observe(seg);

@@ -206,9 +206,10 @@
       transition: none;
     }
   }
+  /* In a tight bar the title gives way first (it ellipsizes); the tabs and buttons shrink only once it is gone. */
   .title {
     min-width: 0;
-    flex: 0 1 auto;
+    flex: 0 1000 auto;
   }
   h1 {
     font-size: 1.125rem;

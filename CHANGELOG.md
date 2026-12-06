@@ -2,6 +2,12 @@
 
 Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- macOS: the picked toolbar tab no longer shows its label twice when the tabs are squeezed.
+- Peering and Time: the tabs stay in place when Over time hides the page's Map or Start button.
+- In a tight window the page title gives way before the toolbar tabs, so their labels are no longer cut off.
+
 ## 0.6.8 (2026-12-05)
 
 - Windows 11: the main window and Settings open straight onto Acrylic, without a flash of the accent-coloured title bar.
