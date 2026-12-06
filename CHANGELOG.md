@@ -2,7 +2,7 @@
 
 Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.7.1 (2026-12-06)
 
 - A resolver dropped for timeouts, or answering under 98%, is never ranked as a pick; timeouts shared with other resolvers at the same moment no longer drop one.
 - Accurate mode keeps every resolver within two rounds of the slowest, so all are measured over the same stretch of time.
