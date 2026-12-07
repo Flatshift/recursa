@@ -56,7 +56,7 @@ Or build it yourself (Rust 1.90+, Node 22.12+, Python 3):
 | **Peering** (beta) | A map of where your ISP hands traffic off. Recursa traces the way to about thirty sites (nine CDNs, public DNS and an NTP server) with its own echo probes, names each router's network from a local copy of CAIDA's prefix table, and draws the networks in path order with the hand-off between them. With your permission it adds exchange and facility names from PeeringDB, and names address space that no network announces for the holder its regional registry lists (one RDAP query per block, kept a month). Every sentence shows its evidence: seen in the trace, read from a list, or inferred. A table view carries the same findings. Over time, a light background probe of the two routers either side of your ISP's border towards each CDN; when only the far one slows at the same hours each day, the queue is on the link between them. |
 | **NTP over time** | Optional background monitoring of up to eight time servers, one light query per server every 15 minutes or more while Recursa runs, kept for weeks: each server's uptime, offset and delay (all servers' offsets on one chart, plus an answered-share strip per server), and how your own clock drifts. |
 
-![An Extended test of four resolvers: a practical tie for first, each resolver's median, spread and lost queries, and the gap to the lowest with its range](docs/images/extended.png)
+![An Extended test of four resolvers: cold-lookup medians with the gap to the lowest, and each resolver's response time over the six-minute run](docs/images/extended.png)
 
 Results are labeled by provenance: **●** measured from your network, **○** published by the operator, **–** unknown.
 
