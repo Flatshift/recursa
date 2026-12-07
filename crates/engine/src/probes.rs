@@ -107,17 +107,22 @@ pub fn check_zones(baseline: &mut dyn Exchanger, timeout: Duration) -> ZoneCheck
 }
 
 /// Of `names`, those `baseline` answered but not with a normal address: a test name that no longer resolves anywhere
-/// would read as every resolver blocking it. A name it didn't answer at all is kept.
-pub fn dead_names(baseline: &mut dyn Exchanger, names: &[String], timeout: Duration) -> Vec<String> {
+/// would read as every resolver blocking it. A name it didn't answer at all is kept, and so are the rest once `stop`
+/// is true or one name gets no answer (the baseline is then likely unreachable, and each ask would wait out a timeout).
+pub fn dead_names(baseline: &mut dyn Exchanger, names: &[String], timeout: Duration, stop: &dyn Fn() -> bool) -> Vec<String> {
     let mut c = Ctx::new(baseline, timeout);
-    names
-        .iter()
-        .filter(|d| match c.ask(&QuerySpec::new(d.as_str(), dns::TYPE_A)) {
-            Ok(m) => m.rcode != dns::RCODE_NOERROR || block_signal(&m).is_some() || m.ipv4_answers().is_empty(),
-            Err(_) => false,
-        })
-        .cloned()
-        .collect()
+    let mut dead = Vec::new();
+    for d in names {
+        if stop() {
+            break;
+        }
+        match c.ask(&QuerySpec::new(d.as_str(), dns::TYPE_A)) {
+            Ok(m) if m.rcode != dns::RCODE_NOERROR || block_signal(&m).is_some() || m.ipv4_answers().is_empty() => dead.push(d.clone()),
+            Ok(_) => {}
+            Err(_) => break,
+        }
+    }
+    dead
 }
 
 pub const ADS: &[&str] = &[
@@ -1062,13 +1067,44 @@ mod tests {
     #[test]
     fn a_test_name_is_dead_only_when_the_baseline_answers_it_abnormally() {
         let names = ["t.example".to_string()];
-        let dead = |mut ex: Fixed| dead_names(&mut ex, &names, Duration::from_millis(50));
+        let dead = |mut ex: Fixed| dead_names(&mut ex, &names, Duration::from_millis(50), &|| false);
         assert_eq!(dead(Fixed(dns::RCODE_NXDOMAIN as u8, None)), names);
         assert_eq!(dead(Fixed(dns::RCODE_NOERROR as u8, None)), names);
         assert_eq!(dead(Fixed(dns::RCODE_NOERROR as u8, Some([0, 0, 0, 0]))), names);
         assert!(dead(Fixed(dns::RCODE_NOERROR as u8, Some([203, 0, 113, 9]))).is_empty());
         let zones = check_zones(&mut Fixed(dns::RCODE_SERVFAIL as u8, None), Duration::from_millis(50));
         assert_eq!((zones.bogus_fails, zones.loopback, zones.sslip), (Some(true), Some(false), Some(false)));
+    }
+
+    /// Answers every query with a normal address, or times out, and counts the queries.
+    struct Counting(std::sync::Arc<std::sync::atomic::AtomicUsize>, bool);
+
+    impl Exchanger for Counting {
+        fn exchange(&mut self, query: &[u8], timeout: Duration) -> Result<crate::net::Reply, XErr> {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if self.1 {
+                return Err(XErr::Timeout);
+            }
+            Fixed(dns::RCODE_NOERROR as u8, Some([203, 0, 113, 9])).exchange(query, timeout)
+        }
+    }
+
+    #[test]
+    fn the_name_checks_stop_when_told_to_or_when_the_baseline_stops_answering() {
+        let names: Vec<String> = (0..5).map(|i| format!("t{i}.example")).collect();
+        let asked = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let ask = |timeout: bool, stop_after: usize| {
+            asked.store(0, std::sync::atomic::Ordering::Relaxed);
+            let seen = asked.clone();
+            let dead = dead_names(&mut Counting(asked.clone(), timeout), &names, Duration::from_millis(50), &|| {
+                seen.load(std::sync::atomic::Ordering::Relaxed) >= stop_after
+            });
+            (dead, asked.load(std::sync::atomic::Ordering::Relaxed))
+        };
+        assert_eq!(ask(false, 1), (vec![], 1));
+        assert_eq!(ask(false, 99), (vec![], 5));
+        // A timeout on the first name ends the checks; the names are kept.
+        assert_eq!(ask(true, 99), (vec![], 1));
     }
 
     #[test]

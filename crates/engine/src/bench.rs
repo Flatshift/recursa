@@ -860,10 +860,13 @@ fn prepare_filter_sets(set: Setup, cfg: &RunConfig, h: &RunHandle) -> probes::Fi
         h.note("warn", "Couldn't reach an unfiltered resolver (8.8.8.8 or 1.1.1.1 over DoT) to check the third-party test names, so the capability results assume they still behave as designed.".to_string(), None);
         return sets;
     };
-    sets.zones = probes::check_zones(base.as_mut(), timeout);
+    // Each check can wait out a timeout, so a cancelled or over-budget run stops asking; unchecked names are kept.
+    if !set.over(h) {
+        sets.zones = probes::check_zones(base.as_mut(), timeout);
+    }
     let mut gone = Vec::new();
     sets.categories.retain_mut(|(cat, names, _)| {
-        let dead = probes::dead_names(base.as_mut(), names, timeout);
+        let dead = probes::dead_names(base.as_mut(), names, timeout, &|| set.over(h));
         names.retain(|n| !dead.contains(n));
         gone.extend(dead);
         if names.is_empty() {
@@ -1889,7 +1892,53 @@ struct PhaseCtx<'a> {
     timeout: Duration,
     t0: Instant,
     cancel: &'a AtomicBool,
+    board: &'a Board,
     tx: mpsc::Sender<Sample>,
+}
+
+/// How long after a streak of two or more ends it still counts as network-wide timing out, for a target whose own
+/// streak reaches [`DROP_AFTER`] a little later (its queries were sent later in the same stall).
+const BOARD_RECENT: Duration = Duration::from_secs(5);
+
+/// Every active target's current timeout streak, shared by a phase's threads: a streak that reaches [`DROP_AFTER`]
+/// while enough other resolvers are timing out too is the network's (see [`blip_need`]), so that target keeps asking.
+struct Board {
+    /// Each target's current streak, and when it was last on a streak of two or more.
+    streaks: Mutex<Vec<(u32, Option<Instant>)>>,
+    /// Each target's resolver, as an index.
+    resolver: Vec<usize>,
+    /// How many distinct resolvers measure in this phase.
+    resolvers: usize,
+}
+
+impl Board {
+    fn new(resolver_ids: &[String], active: &[usize]) -> Self {
+        let mut ids: Vec<&str> = resolver_ids.iter().map(String::as_str).collect();
+        ids.sort();
+        ids.dedup();
+        let resolver = resolver_ids.iter().map(|r| ids.binary_search(&r.as_str()).unwrap_or(0)).collect();
+        let resolvers = active.iter().map(|&i| resolver_ids[i].as_str()).collect::<BTreeSet<_>>().len();
+        Board { streaks: Mutex::new(vec![(0, None); resolver_ids.len()]), resolver, resolvers }
+    }
+
+    /// Records target `ti`'s streak and says whether it should stop asking: it has reached [`DROP_AFTER`] and either
+    /// the timeouts are not network-wide (at least [`blip_need`] distinct resolvers, its own included, on a streak of two
+    /// or more now or within [`BOARD_RECENT`], so one that recovered a moment earlier still counts) or the streak has
+    /// reached three times that, so a link down for good still ends the phase.
+    fn dead(&self, ti: usize, streak: u32) -> bool {
+        let mut streaks = self.streaks.lock().unwrap_or_else(|e| e.into_inner());
+        let now = Instant::now();
+        streaks[ti].0 = streak;
+        if streak >= 2 {
+            streaks[ti].1 = Some(now);
+        }
+        if streak < DROP_AFTER {
+            return false;
+        }
+        let recent = |(n, at): &(u32, Option<Instant>)| *n >= 2 || at.is_some_and(|t| now - t <= BOARD_RECENT);
+        let timing_out: BTreeSet<usize> = (0..streaks.len()).filter(|&j| recent(&streaks[j])).map(|j| self.resolver[j]).collect();
+        streak >= 3 * DROP_AFTER || timing_out.len() < blip_need(self.resolvers)
+    }
 }
 
 fn run_phase(h: &RunHandle, test: TestKind, xs: &mut [Option<Box<dyn Exchanger>>], cfg: &RunConfig, inputs: &PhaseInputs) {
@@ -1933,11 +1982,13 @@ fn run_phase(h: &RunHandle, test: TestKind, xs: &mut [Option<Box<dyn Exchanger>>
     let per_target = &per_target;
     let gate = RoundGate::new(xs.len(), &active);
     let gate = &gate;
+    let board = Board::new(&resolver_ids, &active);
+    let board = &board;
     let dropped: Vec<usize> = std::thread::scope(|sc| {
         let workers: Vec<_> = groups
             .iter_mut()
             .map(|g| {
-                let ctx = PhaseCtx { test, samples, cached, fresh, timeout, t0, cancel, tx: stx.clone() };
+                let ctx = PhaseCtx { test, samples, cached, fresh, timeout, t0, cancel, board, tx: stx.clone() };
                 sc.spawn(move || {
                     if accurate {
                         let (ti, x) = &mut g[0];
@@ -2017,27 +2068,27 @@ fn sort_drops(s: &mut RunState, test: TestKind, hit: &[usize]) -> (Vec<usize>, V
 /// One measured query: encode, exchange, classify, update the target's timeout streak and send the sample.
 /// Returns whether the target is now dead (`DROP_AFTER` consecutive timeouts).
 fn query_once(x: &mut dyn Exchanger, ti: usize, round: u32, ctx: &PhaseCtx, streak: &mut u32) -> bool {
-    let PhaseCtx { test, cached, fresh, timeout, t0, tx, .. } = ctx;
+    let PhaseCtx { test, cached, fresh, timeout, t0, board, tx, .. } = ctx;
     let (test, timeout) = (*test, *timeout);
     // Encoding happens before the send stamp, outside the measured interval.
     let Ok(q) = dns::encode_query(dns::new_id(), &QuerySpec::new(query_name_in(test, round, cached, fresh), dns::TYPE_A)) else {
         return false;
     };
     let sent = t0.elapsed().as_millis() as u32;
-    let mut res = x.exchange(&q, timeout);
-    // A query re-sent after a reset may find its random name already resolved: a cache hit, not a fresh lookup.
-    if x.retried() && res.is_ok() && test != TestKind::Cached {
-        res = Err(XErr::Io("retried after connection reset".into()));
+    let res = x.exchange(&q, timeout);
+    let (mut o, us, d) = classify(test, &res);
+    // A query re-sent after a reset may find its random name already resolved: a cache hit, not a fresh lookup, so
+    // it is left out of the stats rather than timed or charged.
+    if x.retried() && o == Outcome::Ok && test != TestKind::Cached {
+        o = Outcome::FromCache;
     }
-    let (o, us, d) = classify(test, &res);
     let h = res.as_ref().ok().and_then(|r| r.ttl).unwrap_or(0);
-    let mut dead = false;
     if o == Outcome::Timeout {
         *streak += 1;
-        dead = *streak >= DROP_AFTER;
     } else {
         *streak = 0;
     }
+    let dead = board.dead(ti, *streak);
     let _ = tx.send(Sample { t: ti as u16, k: test, i: round, us, o, at: sent, h, d, x: false });
     dead
 }
@@ -3519,6 +3570,7 @@ mod tests {
             timeout: Duration::from_secs(1),
             t0: Instant::now(),
             cancel: &cancel,
+            board: &solo_board(1),
             tx,
         };
         query_once(&mut x, 0, 0, &ctx, &mut 0);
@@ -3563,7 +3615,7 @@ mod tests {
     }
 
     #[test]
-    fn a_retried_answer_is_a_failure_unless_cached() {
+    fn a_retried_answer_is_left_out_unless_cached() {
         crate::install_crypto_provider();
         let outcome = |test: TestKind, retried: bool| {
             let stub = PaceStub { id: 0, delay: Duration::ZERO, timeout: false, sends: Arc::new(Mutex::new(Vec::new())) };
@@ -3580,13 +3632,16 @@ mod tests {
                 timeout: Duration::from_secs(1),
                 t0: Instant::now(),
                 cancel: &cancel,
+                board: &solo_board(1),
                 tx,
             };
             query_once(&mut x, 0, 0, &ctx, &mut 0);
             rx.try_recv().unwrap().o
         };
-        assert_eq!(outcome(TestKind::Uncached, true), Outcome::Neterr);
-        assert_eq!(outcome(TestKind::Tld, true), Outcome::Neterr);
+        assert_eq!(outcome(TestKind::Uncached, true), Outcome::FromCache);
+        // Only an answer that would have been timed is left out: this stub's TLD reply reads as a hijack either way.
+        assert_eq!(outcome(TestKind::Tld, true), Outcome::Hijack);
+        assert!(!Outcome::FromCache.costs());
         assert_eq!(outcome(TestKind::Cached, true), Outcome::Ok);
         assert_eq!(outcome(TestKind::Uncached, false), Outcome::Ok);
     }
@@ -4030,6 +4085,96 @@ mod tests {
     }
 
     /// Answers (or times out) after `delay`, recording each send instant.
+    /// A board for `n` targets, each its own resolver.
+    fn solo_board(n: usize) -> Board {
+        Board::new(&(0..n).map(|i| format!("r{i}")).collect::<Vec<_>>(), &(0..n).collect::<Vec<_>>())
+    }
+
+    /// Answers like a [`PaceStub`] except that its queries numbered in `lost` time out. With a barrier, its first
+    /// answer waits until every target has reached that point, so the stretch ends for all of them together.
+    struct BlipStub(PaceStub, std::ops::Range<u32>, u32, Option<Arc<std::sync::Barrier>>);
+
+    impl Exchanger for BlipStub {
+        fn exchange(&mut self, query: &[u8], timeout: Duration) -> Result<net::Reply, XErr> {
+            self.2 += 1;
+            if self.2 - 1 == self.1.end
+                && let Some(b) = &self.3
+            {
+                b.wait();
+            }
+            if self.1.contains(&(self.2 - 1)) {
+                return Err(XErr::Timeout);
+            }
+            self.0.exchange(query, timeout)
+        }
+    }
+
+    /// Runs `measure` or `measure_paced` over targets whose queries in `lost[t]` time out, 20 rounds each; returns
+    /// the number of samples each target got and the targets that ended dead.
+    fn run_blip(paced: bool, lost: &[std::ops::Range<u32>]) -> (Vec<usize>, Vec<usize>) {
+        crate::install_crypto_provider();
+        let n = lost.len();
+        let sends = Arc::new(Mutex::new(Vec::new()));
+        let together = paced && lost.iter().all(|l| l.end == lost[0].end && l.end < 20);
+        let barrier = Arc::new(std::sync::Barrier::new(n));
+        let mut xs: Vec<(usize, Box<dyn Exchanger>)> = lost
+            .iter()
+            .enumerate()
+            .map(|(id, l)| {
+                let stub = PaceStub { id, delay: Duration::ZERO, timeout: false, sends: sends.clone() };
+                (id, Box::new(BlipStub(stub, l.clone(), 0, together.then(|| barrier.clone()))) as Box<dyn Exchanger>)
+            })
+            .collect();
+        let (board, fresh, cancel) = (solo_board(n), Fresh::defaults(), AtomicBool::new(false));
+        let (pacer, gate) = (Pacer::new(Duration::ZERO), RoundGate::new(n, &(0..n).collect::<Vec<_>>()));
+        let (tx, rx) = mpsc::channel();
+        let ctx = |tx| PhaseCtx {
+            test: TestKind::Cached,
+            samples: 20,
+            cached: &[],
+            fresh: &fresh,
+            timeout: Duration::from_secs(1),
+            t0: Instant::now(),
+            cancel: &cancel,
+            board: &board,
+            tx,
+        };
+        let mut dead: Vec<usize> = if paced {
+            std::thread::scope(|sc| {
+                let workers: Vec<_> = xs
+                    .iter_mut()
+                    .map(|(ti, x)| {
+                        let c = ctx(tx.clone());
+                        let (pacer, gate) = (&pacer, &gate);
+                        sc.spawn(move || measure_paced(*ti, x.as_mut(), pacer, None, gate, &c))
+                    })
+                    .collect();
+                workers.into_iter().filter_map(|w| w.join().unwrap()).collect()
+            })
+        } else {
+            measure(&mut xs, &vec![None; n], Duration::ZERO, &ctx(tx.clone()))
+        };
+        drop(tx);
+        dead.sort();
+        let out: Vec<Sample> = rx.try_iter().collect();
+        ((0..n as u16).map(|t| out.iter().filter(|s| s.t == t).count()).collect(), dead)
+    }
+
+    #[test]
+    fn a_network_wide_timeout_streak_does_not_end_a_targets_test() {
+        for paced in [false, true] {
+            // Every target times out for eight queries, longer than DROP_AFTER, then answers: nobody stops early.
+            let (counts, dead) = run_blip(paced, &[2..10, 2..10, 2..10, 2..10]);
+            assert_eq!((counts, dead), (vec![20; 4], vec![]), "paced {paced}");
+            // One target alone: it stops at DROP_AFTER, the others are unaffected.
+            let (counts, dead) = run_blip(paced, &[0..100, 100..100, 100..100, 100..100]);
+            assert_eq!((counts, dead), (vec![DROP_AFTER as usize, 20, 20, 20], vec![0]), "paced {paced}");
+            // A link down for good still ends the phase, at three times DROP_AFTER.
+            let (counts, dead) = run_blip(paced, &[0..100, 0..100, 0..100, 0..100]);
+            assert_eq!((counts, dead), (vec![3 * DROP_AFTER as usize; 4], vec![0, 1, 2, 3]), "paced {paced}");
+        }
+    }
+
     struct PaceStub {
         id: usize,
         delay: Duration,
@@ -4075,6 +4220,8 @@ mod tests {
         let pacer = &pacer;
         let gate = RoundGate::new(stubs.len(), &(0..stubs.len()).collect::<Vec<_>>());
         let gate = &gate;
+        let board = solo_board(stubs.len());
+        let board = &board;
         let fresh = Fresh::defaults();
         let fresh = &fresh;
         let (tx, rx) = mpsc::channel();
@@ -4094,6 +4241,7 @@ mod tests {
                             timeout: Duration::from_secs(1),
                             t0,
                             cancel,
+                            board,
                             tx,
                         };
                         measure_paced(ti, x.as_mut(), pacer, None, gate, &ctx)
@@ -4124,12 +4272,13 @@ mod tests {
             let t0 = Instant::now();
             let cancel = AtomicBool::new(false);
             let gate = RoundGate::new(2, &[0, 1]);
-            let (global, per, fresh, cancel, gate) = (&global, per.as_ref(), &fresh, &cancel, &gate);
+            let board = solo_board(2);
+            let (global, per, fresh, cancel, gate, board) = (&global, per.as_ref(), &fresh, &cancel, &gate, &board);
             std::thread::scope(|sc| {
                 for (ti, x) in xs.iter_mut().enumerate() {
                     let tx = tx.clone();
                     sc.spawn(move || {
-                        let ctx = PhaseCtx { test, samples: 5, cached: &[], fresh, timeout: Duration::from_secs(1), t0, cancel, tx };
+                        let ctx = PhaseCtx { test, samples: 5, cached: &[], fresh, timeout: Duration::from_secs(1), t0, cancel, board, tx };
                         measure_paced(ti, x, global, per, gate, &ctx)
                     });
                 }
@@ -4214,6 +4363,8 @@ mod tests {
         let (tx, rx) = mpsc::channel();
         let t0 = Instant::now();
         let (pacer, fresh, cancel) = (&pacer, &fresh, &cancel);
+        let board = solo_board(xs.len());
+        let board = &board;
         let gate = RoundGate::new(xs.len(), &(0..xs.len()).collect::<Vec<_>>());
         let gate = &gate;
         let count = std::thread::scope(|sc| {
@@ -4228,6 +4379,7 @@ mod tests {
                         timeout: Duration::from_secs(1),
                         t0,
                         cancel,
+                        board,
                         tx,
                     };
                     measure_paced(ti, x, pacer, None, gate, &ctx)
