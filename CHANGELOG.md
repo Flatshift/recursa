@@ -2,7 +2,7 @@
 
 Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](https://semver.org/).
 
-## 0.7.2 (unreleased)
+## 0.7.2 (2026-12-07)
 
 - Plain DNS: a reply the system stamped after the timeout counts as a timeout, not as a slow answer.
 - The run list names the same fastest pick as the run itself for runs made before forwarder detection.
