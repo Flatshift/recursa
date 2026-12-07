@@ -4,6 +4,8 @@ A recursive DNS resolver benchmark that measures from **your** computer. It comp
 Quad9, OpenDNS, Control D, NextDNS, DNS4EU, …), your system or ISP resolver, and any custom server. It
 covers latency, what each resolver actually does, how well it maps you onto CDNs, and how reliable it is.
 
+![A finished benchmark in Recursa: the pick for this network and why, with fastest answers, cache, fresh lookups, CDN edges, protection, privacy and steadiness](docs/images/overview.png)
+
 It comes two ways, built from the same engine and interface:
 
 * **The Recursa app** for macOS and Windows. It keeps a menu-bar (tray) item, so monitoring continues with the window
@@ -53,6 +55,8 @@ Or build it yourself (Rust 1.90+, Node 22.12+, Python 3):
 | **Time (NTP)** | How accurate and how fast about 60 public time servers are from your network: offset, an error bound, latency, jitter, stratum and source, and each server's distance from the consensus of all of them (which is also how far your clock is off). Queries go out eight seconds apart, a server is left alone for ten minutes after it is asked, and a Kiss-o'-Death is obeyed and remembered; a Features view sets leap-second handling, anycast, policy, IPv6 and a live NTS key-exchange check side by side. |
 | **Peering** (beta) | A map of where your ISP hands traffic off. Recursa traces the way to about thirty sites (nine CDNs, public DNS and an NTP server) with its own echo probes, names each router's network from a local copy of CAIDA's prefix table, and draws the networks in path order with the hand-off between them. With your permission it adds exchange and facility names from PeeringDB, and names address space that no network announces for the holder its regional registry lists (one RDAP query per block, kept a month). Every sentence shows its evidence: seen in the trace, read from a list, or inferred. A table view carries the same findings. Over time, a light background probe of the two routers either side of your ISP's border towards each CDN; when only the far one slows at the same hours each day, the queue is on the link between them. |
 | **NTP over time** | Optional background monitoring of up to eight time servers, one light query per server every 15 minutes or more while Recursa runs, kept for weeks: each server's uptime, offset and delay (all servers' offsets on one chart, plus an answered-share strip per server), and how your own clock drifts. |
+
+![An Extended test of four resolvers: a practical tie for first, each resolver's median, spread and lost queries, and the gap to the lowest with its range](docs/images/extended.png)
 
 Results are labeled by provenance: **●** measured from your network, **○** published by the operator, **–** unknown.
 
