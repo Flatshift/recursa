@@ -124,6 +124,8 @@ class AppState {
   monitorRev = $state(0);
 
   #stream: RunStream | null = null;
+  /** The wait before the next reconnect of the event stream: 1 s, doubling to 30 s, reset by any event. */
+  #retryMs = 1000;
   #toastTimer: ReturnType<typeof setTimeout> | undefined;
   /** An Extended run's chart and count updates while the window is hidden: the latest of each, by event type. */
   #held = new Map<string, { ev: any; id: string }>();
@@ -543,14 +545,24 @@ class AppState {
 
   #connect(id: string) {
     this.#close();
-    this.#stream = streamRun(
+    const stream: RunStream = streamRun(
       id,
-      (ev) => this.#apply(ev, id),
+      (ev) => {
+        this.#retryMs = 1000;
+        this.#apply(ev, id);
+      },
       () => {
-        // The stream ended on its own (the run left memory); fall back to a fetch.
-        if (this.run?.status === 'running') this.openRun(id);
+        // The stream ended on its own (the run left memory); fall back to a fetch, after a growing pause
+        // so a server that keeps dropping the stream isn't hammered.
+        if (this.run?.status !== 'running') return;
+        const wait = this.#retryMs;
+        this.#retryMs = Math.min(wait * 2, 30000);
+        setTimeout(() => {
+          if (this.#stream === stream && this.run?.status === 'running') this.openRun(id);
+        }, wait);
       },
     );
+    this.#stream = stream;
   }
 
   #apply(ev: any, id: string, held = false) {

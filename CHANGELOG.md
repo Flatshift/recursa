@@ -31,6 +31,11 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 - Keyboard: tooltips show on focus, menus return focus when they close, and arrow keys, Home and End move through the run list. Tooltips also show on tap.
 - Reliability: a live outage's length matches the chart, and the outages table and live group headings fit on a phone.
 - Animations follow a change to the system's reduce-motion setting without a restart.
+- A gateway or Pi-hole added by hand no longer wins runs saved before forwarders were detected.
+- DoH and DoT to an IPv6 address work; a late ICMP error no longer fails the next query; a question-less NOERROR reply is no longer taken as an answer.
+- Time: a malformed reply is reported as a bad reply, not a timeout; NTS key exchange accepts warnings and long cookie lists.
+- Multicast and 0.0.0.0/8 addresses count as private, so they are never looked up with Team Cymru.
+- The live run stream backs off when it keeps dropping.
 
 ## 0.7.0 (2026-12-06)
 

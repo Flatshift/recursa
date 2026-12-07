@@ -177,8 +177,12 @@ pub fn is_response_to(resp: &[u8], query: &[u8]) -> bool {
     }
     let qd = u16::from_be_bytes([resp[4], resp[5]]);
     if qd == 0 {
-        // Some servers omit the question on errors (e.g. FORMERR); accept on ID match.
-        return true;
+        // Some servers omit the question on errors (e.g. FORMERR); accept those on ID match, but a
+        // NOERROR reply without a question is not an answer to ours.
+        return resp[3] & 0x0F != 0;
+    }
+    if qd != 1 {
+        return false;
     }
     let qlen = question_len(query);
     match qlen {
@@ -609,6 +613,14 @@ mod tests {
         r[13..20].copy_from_slice(b"example");
         assert!(is_response_to(&r, &q));
         r[1] = 8;
+        assert!(!is_response_to(&r, &q));
+        r[1] = 7;
+        // No question: only an error rcode (FORMERR) is accepted.
+        r[4..6].copy_from_slice(&0u16.to_be_bytes());
+        assert!(!is_response_to(&r, &q));
+        r[3] |= 1;
+        assert!(is_response_to(&r, &q));
+        r[4..6].copy_from_slice(&2u16.to_be_bytes());
         assert!(!is_response_to(&r, &q));
     }
 }

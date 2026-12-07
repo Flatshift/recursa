@@ -217,8 +217,15 @@ pub fn is_local_or_special_but_cgnat(ip: &IpAddr) -> bool {
 
 pub fn is_private(ip: &IpAddr) -> bool {
     match ip.to_canonical() {
-        IpAddr::V4(v) => v.is_private() || v.is_loopback() || v.is_link_local() || v.octets()[0] == 100 && (v.octets()[1] & 0xC0) == 64,
-        IpAddr::V6(v) => v.is_loopback() || v.is_unique_local() || v.is_unicast_link_local(),
+        IpAddr::V4(v) => {
+            v.is_private()
+                || v.is_loopback()
+                || v.is_link_local()
+                || v.is_multicast()
+                || v.octets()[0] == 0
+                || v.octets()[0] == 100 && (v.octets()[1] & 0xC0) == 64
+        }
+        IpAddr::V6(v) => v.is_loopback() || v.is_unique_local() || v.is_unicast_link_local() || v.is_multicast(),
     }
 }
 
@@ -236,6 +243,15 @@ mod tests {
         assert!(!is_local_or_special(&ip("::ffff:1.1.1.1")));
         assert!(is_local_or_special(&ip("100.100.100.100")) && !is_local_or_special_but_cgnat(&ip("100.100.100.100")));
         assert!(is_local_or_special_but_cgnat(&ip("fe80::1")) && !is_local_or_special_but_cgnat(&ip("fd7a:115c:a1e0::53")));
+    }
+
+    #[test]
+    fn private_covers_this_network_and_multicast() {
+        let ip = |s: &str| s.parse::<IpAddr>().unwrap();
+        for p in ["0.0.0.0", "0.1.2.3", "224.0.0.251", "239.255.255.250", "ff02::fb", "::ffff:224.0.0.1", "::ffff:0.0.0.1"] {
+            assert!(is_private(&ip(p)), "{p}");
+        }
+        assert!(!is_private(&ip("1.1.1.1")) && !is_private(&ip("2606:4700::1111")));
     }
 
     #[test]
