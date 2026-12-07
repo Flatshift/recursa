@@ -149,9 +149,18 @@ fn gateway_platform() -> Option<IpAddr> {
     text.lines().find_map(|l| l.trim().strip_prefix("gateway:")).and_then(parse_addr)
 }
 
+/// iproute2's `ip` by absolute path, never through PATH: distributions keep it in sbin or bin.
+#[cfg(target_os = "linux")]
+fn ip_command() -> Option<std::process::Command> {
+    ["/usr/sbin/ip", "/sbin/ip", "/usr/bin/ip", "/bin/ip"]
+        .into_iter()
+        .find(|p| std::path::Path::new(p).is_file())
+        .map(std::process::Command::new)
+}
+
 #[cfg(target_os = "linux")]
 fn gateway_platform() -> Option<IpAddr> {
-    let out = std::process::Command::new("ip").args(["route", "show", "default"]).output().ok()?;
+    let out = ip_command()?.args(["route", "show", "default"]).output().ok()?;
     let text = String::from_utf8_lossy(&out.stdout);
     let mut words = text.split_whitespace();
     words.by_ref().skip_while(|w| *w != "via").nth(1).and_then(parse_addr)
@@ -186,7 +195,7 @@ fn link_platform() -> Option<(String, bool)> {
 
 #[cfg(target_os = "linux")]
 fn link_platform() -> Option<(String, bool)> {
-    let out = std::process::Command::new("ip").args(["route", "get", "1.1.1.1"]).output().ok()?;
+    let out = ip_command()?.args(["route", "get", "1.1.1.1"]).output().ok()?;
     let text = String::from_utf8_lossy(&out.stdout);
     let mut words = text.split_whitespace();
     let iface = words.by_ref().skip_while(|w| *w != "dev").nth(1)?.to_string();

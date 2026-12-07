@@ -1287,7 +1287,14 @@ impl AppState {
             return self.export_ntp(id, csv);
         }
         if !csv {
-            let body = self.run_json(id)?;
+            let mut body = self.run_json(id)?;
+            // The database path names the user's home folder; an export is made to be shared.
+            if let Ok(mut v) = serde_json::from_str::<Value>(&body)
+                && let Some(env) = v.get_mut("env").and_then(Value::as_object_mut)
+                && env.remove("db").is_some()
+            {
+                body = v.to_string();
+            }
             return Some(Export { filename: format!("recursa-{id}.json"), mime: "application/json", body });
         }
         let v: Value = match self.run_handle(id) {
@@ -1738,6 +1745,18 @@ pub(crate) mod tests {
         a.store.save_run("r1", bench::now_ms(), None, "done", &json!({}), &body.to_string()).unwrap();
         let csv = a.export("r1", true).unwrap().body;
         assert_eq!(csv.lines().nth(1), Some("custom-1,\"'=HYPERLINK(\"\"x\"\")\",\"'@home, v2\",udp,v4,192.0.2.1,cached,0,ok,1.500,10,0"));
+        for ext in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{ext}", a.store.path.display()));
+        }
+    }
+
+    #[tokio::test]
+    async fn the_run_json_leaves_out_the_database_path() {
+        let a = app();
+        let body = json!({ "env": { "platform": "macos", "db": "/Users/someone/Library/recursa.db" }, "samples": [] });
+        a.store.save_run("r1", bench::now_ms(), None, "done", &json!({}), &body.to_string()).unwrap();
+        let out: Value = serde_json::from_str(&a.export("r1", false).unwrap().body).unwrap();
+        assert_eq!(out["env"], json!({ "platform": "macos" }));
         for ext in ["", "-wal", "-shm"] {
             let _ = std::fs::remove_file(format!("{}{ext}", a.store.path.display()));
         }
