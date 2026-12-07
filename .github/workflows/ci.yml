@@ -57,10 +57,41 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo clippy -p recursa-engine --all-targets --release -- -D warnings
 
+  # Dependabot bumps the lockfiles without regenerating the notices, so on its pull requests this job commits the
+  # regenerated file to the branch. It is the only job with write access, and it runs no dependency code: npm installs
+  # without scripts, cargo only reads metadata, and the token is used for the push alone. GitHub holds the run for the
+  # pushed commit until someone approves it.
+  notices:
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Commit regenerated notices
+        env:
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          REPO: ${{ github.repository }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          (cd web && npm ci --ignore-scripts --no-audit --no-fund)
+          python3 -I tools/notices.py
+          git diff --quiet -- web/src/legal && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -s -m 'Update third-party notices' -- web/src/legal
+          git push "https://x-access-token:$TOKEN@github.com/$REPO.git" "HEAD:refs/heads/$BRANCH"
+
   macos:
     runs-on: macos-latest
-    permissions:
-      contents: write # the notices step commits to Dependabot branches
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -91,30 +122,18 @@ jobs:
           npx svelte-check --tsconfig ./tsconfig.json --tsgo
           npm test
           npm run build
-      # Dependabot bumps the lockfiles without regenerating the notices, so on its pull requests the step commits the
-      # regenerated file to the branch instead of failing; the rest of the job then runs on that tree. GitHub holds the
-      # run for the pushed commit until someone approves it. Everywhere else a stale file fails the run.
+      # A stale file fails the run, except on Dependabot's pull requests, where the notices job commits the fix and the
+      # pushed commit gets a run of its own.
       - name: Third-party notices are current
         env:
           DEPENDABOT: >-
             ${{ github.event.pull_request.user.login == 'dependabot[bot]'
             && github.event.pull_request.head.repo.full_name == github.repository }}
-          BRANCH: ${{ github.event.pull_request.head.ref }}
         run: |
-          if [ "$DEPENDABOT" = true ]; then
-            git fetch --depth=1 origin "refs/heads/$BRANCH"
-            git checkout --detach FETCH_HEAD
-          fi
           python3 -I tools/notices.py
           git diff --quiet -- web/src/legal && exit 0
-          if [ "$DEPENDABOT" != true ]; then
-            git diff -- web/src/legal
-            exit 1
-          fi
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -s -m 'Update third-party notices' -- web/src/legal
-          git push origin "HEAD:refs/heads/$BRANCH"
+          git diff -- web/src/legal
+          [ "$DEPENDABOT" = true ] || exit 1
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets --release -- -D warnings
       - run: cargo test --workspace --release
