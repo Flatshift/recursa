@@ -1,7 +1,7 @@
 // The UI's scoring functions mirror bench.rs; these port the engine's tests step for step, with the same numbers.
 
 import { describe, it, expect } from 'vitest';
-import { CONNECTION_SHARE, CDN_ROUND_TRIPS, HIT_SHARE, PART_WEIGHTS, TESTS, TIMEOUT_COST_MS, WEIGHTS, buildRows, blipNeed, compositeOf, excused, failureCost, perLookupOf, rank, tiedWith, verdict, winsorMean, type Dist } from './verdict';
+import { CONNECTION_SHARE, CDN_ROUND_TRIPS, HIT_SHARE, PART_WEIGHTS, TESTS, TIMEOUT_COST_MS, WEIGHTS, buildRows, blipNeed, compositeOf, excused, failureCost, listBest, perLookupOf, rank, tiedWith, verdict, winsorMean, type Dist } from './verdict';
 import { ms } from './format';
 import type { Outcome, RunState, TestKind } from './types';
 
@@ -476,6 +476,18 @@ describe('verdict: the resolver you already use', () => {
     expect(verdict(r, buildRows(r, [])).best!.target.resolver_id).toBe('s');
     const today = [{ ...r.resolvers[0], forwarder: 'your default gateway' }];
     expect(verdict(r, buildRows(r, today)).best!.target.resolver_id).toBe('b');
+  });
+
+  it('gives the run list the pick the run’s own verdict names', () => {
+    const r = fakeRun([{ id: 's', provider: 'S', ms: { cached: same(30, 2), uncached: same(30, 4), tld: same(30, 4) } }, ...others]);
+    Object.assign(r.resolvers[0], { group: 'custom', ipv4: ['192.168.1.1'], ipv6: [] });
+    Object.assign(r.targets[0], { ip: '192.168.1.1' });
+    const today = [{ ...r.resolvers[0], forwarder: 'your default gateway' }];
+    const best = listBest(r, today)!;
+    const v = verdict(r, buildRows(r, today));
+    expect(best.resolver_id).toBe('b');
+    expect(best.composite_ms).toBe(v.best!.composite);
+    expect(best.tied_with).toBe(v.tied.length ? v.tied.map((t) => t.target.provider).join(' or ') : null);
   });
 
   it('leaves the wording alone when another resolver is faster', () => {
