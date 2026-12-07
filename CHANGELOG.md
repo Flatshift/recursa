@@ -4,6 +4,7 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 
 ## 0.7.1 (2026-12-06)
 
+- A simpler app icon, drawn the same at every size.
 - A DoH or DoT answer re-asked after a dropped connection no longer counts as a fast uncached or TLD answer.
 - Plain DNS: a reply that arrives just before the timeout is read instead of counted as lost, and a bad kernel timestamp falls back to the app's own clock.
 - The network-blip rule scales with the number of resolvers, so a flaky resolver's own timeouts aren't excused in large runs; warm-up queries are paced like the measured ones.
