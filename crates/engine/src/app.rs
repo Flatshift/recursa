@@ -617,13 +617,17 @@ impl AppState {
                 drop(measure);
             }),
         };
+        // Held across the spawn: a run that ends at once waits in `on_finish` until its id is recorded here, so
+        // the clear can't come first and leave a stale id behind.
+        let mut active = self.active_run.lock().unwrap();
         let h = bench::spawn(cfg, deps);
+        *active = Some(h.id.clone());
+        drop(active);
         if no_v6 {
             h.note("info", "This network has no IPv6, so the run used IPv4.".into(), None);
         }
         // The run's thread clears the flag when it ends.
         claim.hand_off();
-        *self.active_run.lock().unwrap() = Some(h.id.clone());
         let mut runs = self.runs.lock().unwrap();
         runs.insert(h.id.clone(), h.clone());
         // Keep only a few runs in memory; the store has the rest. Ids sort by time.

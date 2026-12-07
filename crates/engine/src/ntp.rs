@@ -221,10 +221,12 @@ fn exchange(sock: &UdpSocket, timeout: Duration, make: &dyn Fn(u64) -> Vec<u8>, 
     sock.send(&make(sent)).map_err(|e| NtpError::Io(e.to_string()))?;
     let mut buf = [0u8; 2048];
     let mut rejected = None;
+    // The last datagram that wasn't an answer: if nothing better turns up, that is the outcome, not a timeout.
+    let mut stray = None;
     loop {
         let left = timeout.saturating_sub(started.elapsed());
         if left.is_zero() {
-            return Err(rejected.unwrap_or(NtpError::Timeout));
+            return Err(rejected.or(stray).unwrap_or(NtpError::Timeout));
         }
         sock.set_read_timeout(Some(left)).map_err(|e| NtpError::Io(e.to_string()))?;
         match net::recv_stamped(sock, &mut buf) {
@@ -243,7 +245,7 @@ fn exchange(sock: &UdpSocket, timeout: Duration, make: &dyn Fn(u64) -> Vec<u8>, 
                 };
                 match r {
                     // Not an answer to this request: keep waiting for the real one.
-                    Err(NtpError::Bad(_)) if left > Duration::from_millis(5) => continue,
+                    Err(e @ NtpError::Bad(_)) if left > Duration::from_millis(5) => stray = Some(e),
                     Err(e @ NtpError::Nts(..)) if left > Duration::from_millis(5) => rejected = Some(e),
                     // A stray at the very end says less than a reply that didn't verify.
                     Err(NtpError::Bad(_)) if rejected.is_some() => return Err(rejected.unwrap()),
@@ -251,7 +253,7 @@ fn exchange(sock: &UdpSocket, timeout: Duration, make: &dyn Fn(u64) -> Vec<u8>, 
                 }
             }
             Err(e) if e.kind() == std::io::ErrorKind::WouldBlock || e.kind() == std::io::ErrorKind::TimedOut => {
-                return Err(rejected.unwrap_or(NtpError::Timeout));
+                return Err(rejected.or(stray).unwrap_or(NtpError::Timeout));
             }
             Err(e) => return Err(NtpError::Io(e.to_string())),
         }
@@ -432,6 +434,8 @@ fn nts_request() -> Vec<u8> {
 /// The whole record stream must arrive within this, and stay within this many records and bytes.
 const KE_DEADLINE: Duration = Duration::from_secs(10);
 const KE_MAX_RECORDS: usize = 256;
+/// Cookies kept from a key exchange; the rest are read and dropped.
+const MAX_COOKIES: u32 = 64;
 const KE_MAX_BYTES: usize = 64 * 1024;
 
 /// Reads the server's records up to End of Message. The error carries its kind.
@@ -469,7 +473,10 @@ fn read_nts(stream: &mut impl Read) -> Result<NtsKe, (&'static str, String)> {
                 ));
             }
             4 if len >= 2 => out.aead = Some(u16::from_be_bytes([body[0], body[1]])),
-            5 => {
+            // RFC 8915 §4.1.5: a warning isn't fatal, and nothing here acts on it.
+            3 => {}
+            // Past the cap the records are still read, so the exchange ends at End of Message.
+            5 if out.cookies < MAX_COOKIES => {
                 out.cookies += 1;
                 out.jar.push(body);
             }
@@ -480,9 +487,6 @@ fn read_nts(stream: &mut impl Read) -> Result<NtsKe, (&'static str, String)> {
                 return Err(("ke_handshake_failed", format!("the server sent a critical record we don't understand (type {t})")));
             }
             _ => {}
-        }
-        if out.cookies > 64 {
-            break;
         }
     }
     if proto != Some(0) {
@@ -2140,6 +2144,18 @@ mod tests {
         x.extend(record(99, true, &[1, 2]));
         x.extend(record(0, true, &[]));
         assert!(read_nts(&mut &x[..]).unwrap_err().1.contains("critical"));
+        // A warning doesn't fail the exchange, and cookies past the cap are read, not left unread before End of Message.
+        let mut c = record(1, true, &0u16.to_be_bytes());
+        c.extend(record(3, true, &1u16.to_be_bytes()));
+        c.extend(record(4, false, &15u16.to_be_bytes()));
+        for _ in 0..70 {
+            c.extend(record(5, false, &[7u8; 100]));
+        }
+        c.extend(record(0, true, &[]));
+        let mut rd = &c[..];
+        let c = read_nts(&mut rd).unwrap();
+        assert!(c.ok && c.cookies == MAX_COOKIES && c.jar.len() == MAX_COOKIES as usize);
+        assert!(rd.is_empty(), "read through End of Message");
         // A stream that never ends is cut off.
         let endless: Vec<u8> = (0..KE_MAX_RECORDS + 2).flat_map(|_| record(99, false, &[0u8; 8])).collect();
         assert!(read_nts(&mut &endless[..]).unwrap_err().1.contains("too many"));

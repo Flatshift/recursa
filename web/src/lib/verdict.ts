@@ -113,11 +113,11 @@ export interface Dist {
 /** A local forwarder among the resolvers this computer uses or that you added (dnsmasq, Pi-hole, the gateway's DNS
  *  proxy; mirrors `is_baseline` in bench.rs): ranked as a reference line, never named the best pick, since it isn't an
  *  alternative to choose and its cache answers from your own network. An ISP's resolver is no such thing and competes.
- *  A run records this; only for a system resolver in a run made before detection does the same address, as the app
- *  knows it now, stand in. */
+ *  A run records this; for a system or hand-added resolver in a run made before detection, the same address, as the app
+ *  knows it now, stands in. */
 function forwarderOf(resolver: Resolver | undefined, ip: string, current: Resolver[], checked: boolean): string | null {
   if (!resolver || (resolver.group !== 'system' && resolver.group !== 'custom')) return null;
-  if (resolver.forwarder || resolver.group !== 'system' || checked) return resolver.forwarder || null;
+  if (resolver.forwarder || checked) return resolver.forwarder || null;
   return current.find((c) => c.forwarder && (c.ipv4[0] ?? c.ipv6[0] ?? c.name) === ip)?.forwarder || null;
 }
 

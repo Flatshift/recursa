@@ -9,7 +9,7 @@ use crate::{clock, dns};
 use bytes::Bytes;
 use serde::{Deserialize, Serialize};
 use std::io::{self, Read, Write};
-use std::net::{SocketAddr, TcpStream};
+use std::net::{IpAddr, SocketAddr, TcpStream};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -222,8 +222,12 @@ impl UdpX {
     }
 
     /// Discard late answers to earlier, timed-out queries.
+    /// A pending ICMP error (late port unreachable) is consumed too, so it cannot fail the next query.
     fn drain(&mut self) {
-        while self.recv().is_ok() {}
+        while match self.recv() {
+            Ok(_) => true,
+            Err(e) => matches!(e.kind(), io::ErrorKind::ConnectionRefused | io::ErrorKind::ConnectionReset | io::ErrorKind::Interrupted),
+        } {}
     }
 }
 
@@ -581,7 +585,11 @@ impl UdpX {
     /// Discard late answers to earlier, timed-out queries.
     fn drain(&mut self) {
         let _ = self.sock.set_nonblocking(true);
-        while self.sock.recv(&mut self.buf).is_ok() {}
+        // A pending ICMP error (reported as a reset) is consumed too, so it cannot fail the next query.
+        while match self.sock.recv(&mut self.buf) {
+            Ok(_) => true,
+            Err(e) => matches!(e.kind(), io::ErrorKind::ConnectionRefused | io::ErrorKind::ConnectionReset | io::ErrorKind::Interrupted),
+        } {}
         let _ = self.sock.set_nonblocking(false);
     }
 }
@@ -847,6 +855,16 @@ pub(crate) fn ntske_tls_config() -> Arc<rustls::ClientConfig> {
         .clone()
 }
 
+/// The TLS server name for a host as written in a URL: an IP literal (IPv6 in brackets) becomes an IP
+/// name, for which rustls sends no SNI.
+fn server_name(host: &str) -> Result<rustls::pki_types::ServerName<'static>, XErr> {
+    let bare = host.strip_prefix('[').and_then(|h| h.strip_suffix(']')).unwrap_or(host);
+    match bare.parse::<IpAddr>() {
+        Ok(ip) => Ok(rustls::pki_types::ServerName::IpAddress(ip.into())),
+        Err(_) => rustls::pki_types::ServerName::try_from(host.to_string()).map_err(|e| XErr::Tls(e.to_string())),
+    }
+}
+
 pub(crate) struct DotX {
     addr: SocketAddr,
     name: rustls::pki_types::ServerName<'static>,
@@ -858,7 +876,7 @@ pub(crate) struct DotX {
 
 impl DotX {
     fn new(addr: SocketAddr, host: &str) -> Result<Self, XErr> {
-        let name = rustls::pki_types::ServerName::try_from(host.to_string()).map_err(|e| XErr::Tls(e.to_string()))?;
+        let name = server_name(host)?;
         Ok(DotX { addr, name, stream: None, setup_ns: None, buf: Vec::with_capacity(4096), retried: false })
     }
 }
@@ -929,7 +947,7 @@ impl DohX {
     fn new(addr: SocketAddr, url: &str) -> Result<Self, XErr> {
         let uri: http::Uri = url.parse().map_err(|e: http::uri::InvalidUri| XErr::Http(e.to_string()))?;
         let host = uri.host().ok_or_else(|| XErr::Http("DoH URL has no host".into()))?.to_string();
-        let name = rustls::pki_types::ServerName::try_from(host).map_err(|e| XErr::Tls(e.to_string()))?;
+        let name = server_name(&host)?;
         let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(io_err)?;
         Ok(DohX { addr, uri, name, rt, sender: None, conn: None, setup_ns: None, retried: false })
     }
@@ -1048,6 +1066,17 @@ mod tests {
     use super::*;
     use crate::dns::QuerySpec;
     use std::net::TcpListener;
+
+    #[test]
+    fn tls_server_names_take_ip_literals_with_or_without_brackets() {
+        use rustls::pki_types::ServerName;
+        assert!(matches!(server_name("[2606:4700::1111]").unwrap(), ServerName::IpAddress(_)));
+        assert!(matches!(server_name("2606:4700::1111").unwrap(), ServerName::IpAddress(_)));
+        assert!(matches!(server_name("1.1.1.1").unwrap(), ServerName::IpAddress(_)));
+        assert!(matches!(server_name("dns.example").unwrap(), ServerName::DnsName(_)));
+        let doh = DohX::new("[2606:4700::1111]:443".parse().unwrap(), "https://[2606:4700::1111]/dns-query").unwrap();
+        assert!(matches!(doh.name, ServerName::IpAddress(_)));
+    }
 
     /// A server that accepts, sends `head`, then one zero byte every 50 ms until the client goes away.
     fn dripping(head: &'static [u8]) -> SocketAddr {

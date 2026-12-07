@@ -469,6 +469,15 @@ describe('verdict: the resolver you already use', () => {
     expect(verdict(r, buildRows(r, today)).best!.target.resolver_id).toBe('s');
   });
 
+  it('treats a hand-added gateway in a run made before detection as the forwarder it is today', () => {
+    const r = fakeRun([{ id: 's', provider: 'S', ms: { cached: same(30, 2), uncached: same(30, 4), tld: same(30, 4) } }, ...others]);
+    Object.assign(r.resolvers[0], { group: 'custom', ipv4: ['192.168.1.1'], ipv6: [] });
+    Object.assign(r.targets[0], { ip: '192.168.1.1' });
+    expect(verdict(r, buildRows(r, [])).best!.target.resolver_id).toBe('s');
+    const today = [{ ...r.resolvers[0], forwarder: 'your default gateway' }];
+    expect(verdict(r, buildRows(r, today)).best!.target.resolver_id).toBe('b');
+  });
+
   it('leaves the wording alone when another resolver is faster', () => {
     const v = withOwn(30, 50);
     expect(v.sentence).toBe('B answers fastest from this network.');
