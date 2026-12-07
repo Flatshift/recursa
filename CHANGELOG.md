@@ -6,6 +6,7 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 
 - Plain DNS: a reply the system stamped after the timeout counts as a timeout, not as a slow answer.
 - The run list names the same fastest pick as the run itself for runs made before forwarder detection.
+- serde_json 1.0.157 fixes two RustSec advisories (RUSTSEC-2026-0649, -0650).
 
 ## 0.7.1 (2026-12-06)
 
