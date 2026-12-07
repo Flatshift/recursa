@@ -21,7 +21,9 @@
   ] as const;
 
   const stored = $derived(app.boot?.runs ?? []);
-  const runs = $derived(app.live && !stored.some((r) => r.id === app.live!.id) ? [app.live, ...stored] : stored);
+  const listed = $derived(app.live && !stored.some((r) => r.id === app.live!.id) ? [app.live, ...stored] : stored);
+  const runs = $derived(listed.map((r) => (app.revised.has(r.id) ? { ...r, summary: { ...r.summary, best: app.revised.get(r.id) } } : r)));
+  $effect(() => app.reviseOldRuns(stored));
   const liveId = $derived(app.liveId);
   const current = $derived(app.route.name === 'run' ? app.route.id : null);
   const monitoring = $derived(app.boot?.monitor ?? null);

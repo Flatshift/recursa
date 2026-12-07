@@ -2,7 +2,7 @@
 // The rules here are deliberately simple and are restated in the UI so the
 // ranking can always be explained in one sentence.
 
-import type { Check, Outcome, Resolver, RunState, Target, TestKind } from './types';
+import type { Check, Outcome, Resolver, RunRow, RunState, Target, TestKind } from './types';
 import { TRANSPORT_LABEL, label, list, ms, pct } from './format';
 
 export const TESTS: TestKind[] = ['cached', 'uncached', 'tld'];
@@ -606,6 +606,8 @@ interface Pick {
 export interface Verdict {
   /** The fastest pick: the lowest speed score among reliable resolvers that aren't your own forwarder. */
   best: Row | null;
+  /** The runners-up this run can't separate from `best`, in rank order. */
+  tied: Row[];
   sentence: string;
   detail: string;
   picks: Pick[];
@@ -655,6 +657,7 @@ export function verdict(run: RunState, rows: Row[], hitShare = HIT_SHARE.home): 
   if (!best) {
     return {
       best: null,
+      tied: [],
       sentence: rows.some((r) => r.measured) ? 'No resolver answered reliably enough to recommend.' : 'Nothing has been measured yet.',
       detail: rows.some((r) => r.measured)
         ? `Every measured resolver dropped more than ${pct(1 - RELIABLE, 0)} of queries or was intercepted. See the notes below.`
@@ -998,5 +1001,21 @@ export function verdict(run: RunState, rows: Row[], hitShare = HIT_SHARE.home): 
   const also = picks.slice(1).filter((p) => p.resolverId === best.target.resolver_id).map((p) => p.goal[0].toLowerCase() + p.goal.slice(1));
   if (also.length) detail += ` It is also the pick for ${list(also)}.`;
 
-  return { best, sentence, detail, picks, caveats };
+  return { best, tied: tiedRows, sentence, detail, picks, caveats };
+}
+
+/** The run list's fastest pick, worked out again from the run. A run from before forwarder detection stored a summary that
+ *  could name your own forwarder; its verdict, which looks the forwarder up among `current`, names the real pick. */
+export function listBest(run: RunState, current: Resolver[]): NonNullable<RunRow['summary']['best']> | null {
+  const { best, tied } = verdict(run, buildRows(run, current));
+  if (!best || best.composite == null) return null;
+  const name = (r: Row) => label(r.target.provider, r.target.variant);
+  return {
+    resolver_id: best.target.resolver_id,
+    label: name(best),
+    transport: best.target.transport,
+    composite_ms: best.composite,
+    success: best.success,
+    tied_with: tied.length ? tied.map(name).join(' or ') : null,
+  };
 }

@@ -1,10 +1,11 @@
 import { api, confirmAction, desktop, mac, mobile, notifyDone, onDesktop, saveExport, setCaps, streamRun, windowTheme, type RunStream } from './api';
 import { flushSync } from 'svelte';
+import { SvelteMap } from 'svelte/reactivity';
 import { MIN_PICK } from './extended';
 import { resolverCount } from './format';
 import { reduceMotion } from './motion';
 import { phaseTab } from './phases';
-import type { Mix } from './verdict';
+import { listBest, type Mix } from './verdict';
 import type { Bootstrap, Env, Outcome, Resolver, RunConfig, RunRow, RunState, Sample } from './types';
 
 type Route =
@@ -86,6 +87,9 @@ export function reloadOthers() {
 
 class AppState {
   boot = $state<Bootstrap | null>(null);
+  /** Fastest picks worked out again for runs whose stored summary names your own forwarder (see `reviseOldRuns`). */
+  revised = new SvelteMap<string, RunRow['summary']['best']>();
+  #reviewed = new Set<string>();
   bootError = $state<string | null>(null);
   route = $state<Route>(parse(location.pathname));
   theme = $state<Theme>(readLocal<Theme>('recursa.theme', 'system'));
@@ -263,6 +267,24 @@ class AppState {
 
   get resolvers(): Resolver[] {
     return this.boot?.resolvers ?? [];
+  }
+
+  /** A run from before forwarder detection stored the fastest pick without knowing your system or a custom resolver was a
+   *  forwarder, so the list could name it. For those runs the list takes the pick from the run's own verdict. */
+  reviseOldRuns(rows: RunRow[]) {
+    for (const r of rows) {
+      const id = r.summary.best?.resolver_id ?? '';
+      if (r.summary.mode === 'extended' || !/^(system|custom)-/.test(id) || this.#reviewed.has(r.id)) continue;
+      this.#reviewed.add(r.id);
+      api
+        .get<RunState>(`/api/runs/${r.id}`)
+        .then((run) => {
+          if (run.forwarders_checked === true) return;
+          const best = listBest(run, this.resolvers);
+          if (best?.resolver_id !== id) this.revised.set(r.id, best);
+        })
+        .catch(() => this.#reviewed.delete(r.id));
+    }
   }
 
   async init() {

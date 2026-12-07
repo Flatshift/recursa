@@ -130,6 +130,13 @@ pub trait Exchanger: Send {
 
 /// The receive time to use: the kernel's stamp when it lies between the send and the userspace read (it was taken
 /// before that read, in the same clock), otherwise the userspace time. Returns the time and whether it is the kernel's.
+/// A reply the kernel stamped after the deadline arrived too late, however soon it is read: it is a timeout,
+/// not an answer slower than the timeout. Without a kernel stamp the arrival time is unknown, so a reply already
+/// queued when the deadline passed is read.
+fn late(t_rx: u64, kernel_stamp: bool, deadline: u64) -> bool {
+    kernel_stamp && t_rx > deadline
+}
+
 fn rx_time(kstamp: Option<u64>, t0: u64, t_user: u64) -> (u64, bool) {
     match kstamp {
         Some(k) if (t0..=t_user).contains(&k) => (k, true),
@@ -374,7 +381,8 @@ impl Exchanger for UdpX {
 #[cfg(unix)]
 impl UdpX {
     /// Wait for the answer to `query`, sent at `t0`. Past `deadline` it still reads what is already queued, so a
-    /// reply that arrived in time is not lost to the clock check; only an empty socket is a timeout.
+    /// reply that arrived in time is not lost to the clock check; an empty socket, or a reply stamped after
+    /// the deadline, is a timeout.
     fn await_reply(&mut self, query: &[u8], t0: u64, deadline: u64) -> Result<Reply, XErr> {
         let fd = self.fd();
         loop {
@@ -403,6 +411,9 @@ impl UdpX {
                         continue;
                     }
                     let (t_rx, kernel_stamp) = rx_time(kstamp, t0, t_user);
+                    if late(t_rx, kernel_stamp, deadline) {
+                        return Err(XErr::Timeout);
+                    }
                     return Ok(Reply {
                         bytes: resp.to_vec(),
                         rtt_ns: t_rx.saturating_sub(t0),
@@ -605,7 +616,8 @@ impl Exchanger for UdpX {
         self.sock.send(query).map_err(io_err)?;
         loop {
             let now = clock::now_ns();
-            // Past the deadline, still read what is already queued: only an empty socket is a timeout.
+            // Past the deadline, still read what is already queued: only an empty socket, or a reply stamped after the
+            // deadline, is a timeout.
             // Poll rather than set a read timeout: Winsock leaves a socket that timed out in a receive in an
             // indeterminate state, and this one is reused for the next query. A socket that is readable or in error
             // makes the receive return at once.
@@ -627,6 +639,9 @@ impl Exchanger for UdpX {
                 continue;
             }
             let (t_rx, kernel_stamp) = rx_time(kstamp, t0, t_user);
+            if late(t_rx, kernel_stamp, deadline) {
+                return Err(XErr::Timeout);
+            }
             return Ok(Reply {
                 bytes: resp.to_vec(),
                 rtt_ns: t_rx.saturating_sub(t0),
@@ -1187,12 +1202,21 @@ mod tests {
         let mut answer = buf[..n].to_vec();
         answer[2] |= 0x80;
         server.send_to(&answer, from).unwrap();
-        // Let the reply land in the client's queue, then ask with a deadline that has already passed.
+        // Let the reply land in the client's queue, then ask with a deadline that has passed since it landed.
         let mut pfd = libc::pollfd { fd: x.fd(), events: libc::POLLIN, revents: 0 };
         assert_eq!(unsafe { libc::poll(&mut pfd, 1, 1000) }, 1);
-        let r = x.await_reply(&q, t0, t0);
+        let deadline = clock::now_ns();
+        let r = x.await_reply(&q, t0, deadline);
         assert!(r.is_ok(), "{r:?}");
         // With nothing queued, the same expired deadline is a timeout.
-        assert!(matches!(x.await_reply(&q, t0, t0), Err(XErr::Timeout)));
+        assert!(matches!(x.await_reply(&q, t0, deadline), Err(XErr::Timeout)));
+    }
+
+    #[test]
+    fn a_reply_stamped_after_the_deadline_is_a_timeout() {
+        assert!(late(2_001, true, 2_000));
+        assert!(!late(2_000, true, 2_000));
+        // With no kernel stamp, the read time says nothing about when it arrived.
+        assert!(!late(2_001, false, 2_000));
     }
 }

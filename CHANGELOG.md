@@ -2,6 +2,11 @@
 
 Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.7.2 (unreleased)
+
+- Plain DNS: a reply the system stamped after the timeout counts as a timeout, not as a slow answer.
+- The run list names the same fastest pick as the run itself for runs made before forwarder detection.
+
 ## 0.7.1 (2026-12-06)
 
 - A simpler app icon, drawn the same at every size.
@@ -14,7 +19,7 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 - Clearer wording on port 53 interception, DNS leaks, the timing floor, cacheable probe names and single-resolver runs.
 - The speed score caps each answer at four times its test's median, so a few more slow answers no longer make the score jump.
 - Timeouts and failed answers cost what their test is worth in the mix: a TLD timeout counts for less than a cached one.
-- A tie is judged on 2,000 redraws of the run's rounds, pairing the resolvers round by round, and every resolver within the run's variation of the fastest is named.
+- A tie is judged by redrawing the run's rounds, pairing the resolvers round by round, and every resolver within the run's variation of the fastest is named.
 - A resolver dropped for timeouts, or answering under 98%, is never ranked as a pick; timeouts shared with other resolvers at the same moment no longer drop one.
 - Accurate mode keeps every resolver within two rounds of the slowest, so all are measured over the same stretch of time.
 - Filter checks count a refusal as blocking only when the resolver still answers example.com, and mark a category untested when its test names stop resolving.
