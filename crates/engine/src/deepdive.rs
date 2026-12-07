@@ -611,6 +611,8 @@ pub struct TransportCost {
     pub transport: String,
     /// TCP connect, plus the TLS handshake for DoT and DoH. `None` for UDP, which has no setup.
     pub setup_ms: Option<f64>,
+    /// DoT and DoH: the TLS version and key exchange the handshake settled on.
+    pub tls: Option<crate::net::TlsInfo>,
     /// The first query on the new connection.
     pub first_ms: Option<f64>,
     /// Median of the later queries on the same connection.
@@ -781,6 +783,7 @@ fn transport_costs(r: &Resolver, timeout: Duration, cancel: &AtomicBool) -> Vec<
         let mut cost = TransportCost {
             transport: t.label().into(),
             setup_ms: None,
+            tls: None,
             first_ms: None,
             reused_ms: None,
             answered: 0,
@@ -791,6 +794,7 @@ fn transport_costs(r: &Resolver, timeout: Duration, cancel: &AtomicBool) -> Vec<
             Err(e) => cost.error = Some(e.to_string()),
             Ok(mut ex) => {
                 cost.setup_ms = ex.setup_ns().map(|n| n as f64 / 1e6);
+                cost.tls = ex.tls();
                 let mut later = Vec::new();
                 for i in 0..COST_ASKS {
                     if cancel.load(Ordering::Relaxed) {

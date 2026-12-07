@@ -87,6 +87,8 @@ export interface Target {
   state: 'pending' | 'ready' | 'failed' | 'unreachable' | 'dropped';
   reason: string | null;
   setup_ms: number | null;
+  /** DoT and DoH: what the handshake settled on. Absent in runs made before 0.7.2. */
+  tls?: TlsInfo | null;
   stats: Partial<Record<TestKind, Summary>>;
   intercepted: boolean;
   hops: number | null;
@@ -1089,9 +1091,17 @@ interface CacheCount {
   rounds: number;
 }
 
+/** The TLS version and key exchange a DoT or DoH handshake settled on; `pq` when the exchange includes ML-KEM. */
+export interface TlsInfo {
+  version: string;
+  kx: string;
+  pq: boolean;
+}
+
 interface TransportCost {
   transport: string;
   setup_ms: number | null;
+  tls?: TlsInfo | null;
   first_ms: number | null;
   reused_ms: number | null;
   answered: number;

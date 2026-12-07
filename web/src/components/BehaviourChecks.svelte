@@ -261,7 +261,7 @@
         <tbody>
           {#each res.transports as t}
             <tr>
-              <td>{t.transport}</td>
+              <td>{t.transport}{#if t.tls}<span class="muted"> · {t.tls.version}, {t.tls.kx}</span>{/if}</td>
               <td>
                 {#if t.error}<span class="muted">{t.error}</span>
                 {:else}<span class="stack" aria-hidden="true"

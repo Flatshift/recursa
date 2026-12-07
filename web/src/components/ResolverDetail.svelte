@@ -438,7 +438,10 @@
               {/each}
             </tbody>
           </table>
-          {#if r.target.setup_ms != null}<p class="muted small">Connection setup {ms(r.target.setup_ms)}, not counted in query times.</p>{/if}
+          {#if r.target.setup_ms != null}<p class="muted small">
+              Connection setup {ms(r.target.setup_ms)}, not counted in query times.{#if r.target.tls}
+                {r.target.tls.version}, key exchange {r.target.tls.kx}{r.target.tls.pq ? ' (post-quantum)' : ''}.{/if}
+            </p>{/if}
         </div>
       {/each}
     {:else}
