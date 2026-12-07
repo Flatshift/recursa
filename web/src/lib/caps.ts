@@ -144,6 +144,14 @@ export const CAPS: CapDef[] = [
     goodWhenPresent: true,
   },
   {
+    key: 'pq_tls',
+    label: 'Post-quantum TLS',
+    group: 'Transport',
+    explain: 'DoT or DoH whose key exchange includes ML-KEM (X25519MLKEM768), so queries recorded today stay private even against a future quantum computer.',
+    ref: 'draft-ietf-tls-ecdhe-mlkem',
+    goodWhenPresent: true,
+  },
+  {
     key: 'ipv6',
     label: 'IPv6 reachability',
     group: 'Transport',
@@ -171,7 +179,7 @@ export const CAP = Object.fromEntries(CAPS.map((c) => [c.key, c])) as Record<str
 export const CAP_KEYS = {
   privacy: ['dnssec', 'ecs', 'qmin', 'rebind'],
   blocking: ['filter_malware', 'filter_phishing', 'filter_ads'],
-  protocol: ['ede', 'edns_version', 'cookies', 'tcp', 'dot', 'doh'],
+  protocol: ['ede', 'edns_version', 'cookies', 'tcp', 'dot', 'doh', 'pq_tls'],
 };
 
 const liveExplain = (feed: string) =>

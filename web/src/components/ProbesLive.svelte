@@ -28,6 +28,7 @@
     tcp: 'TCP',
     dot: 'DoT',
     doh: 'DoH',
+    pq_tls: 'PQ TLS',
   };
   const GROUPS: BoardGroup[] = [
     { title: 'Privacy & security', tone: 'var(--s-cached)', checks: CAP_KEYS.privacy },

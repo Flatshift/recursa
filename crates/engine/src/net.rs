@@ -126,6 +126,32 @@ pub trait Exchanger: Send {
     fn retried(&self) -> bool {
         false
     }
+    /// The TLS version and key exchange of the most recent handshake, for DoT and DoH.
+    fn tls(&self) -> Option<TlsInfo> {
+        None
+    }
+}
+
+/// What a TLS handshake settled on. `pq` is true when the key exchange includes ML-KEM, so traffic recorded now stays
+/// private against a future quantum computer.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TlsInfo {
+    pub version: String,
+    pub kx: String,
+    pub pq: bool,
+}
+
+impl TlsInfo {
+    fn of(c: &rustls::CommonState) -> Option<TlsInfo> {
+        let version = match c.protocol_version()? {
+            rustls::ProtocolVersion::TLSv1_3 => "TLS 1.3".to_string(),
+            rustls::ProtocolVersion::TLSv1_2 => "TLS 1.2".to_string(),
+            v => format!("{v:?}"),
+        };
+        let kx = c.negotiated_key_exchange_group().map(|g| format!("{:?}", g.name())).unwrap_or_else(|| "unknown".into());
+        let pq = kx.contains("MLKEM");
+        Some(TlsInfo { version, kx, pq })
+    }
 }
 
 /// The receive time to use: the kernel's stamp when it lies between the send and the userspace read (it was taken
@@ -885,6 +911,7 @@ pub(crate) struct DotX {
     name: rustls::pki_types::ServerName<'static>,
     stream: Option<rustls::StreamOwned<rustls::ClientConnection, Bounded>>,
     setup_ns: Option<u64>,
+    tls: Option<TlsInfo>,
     buf: Vec<u8>,
     retried: bool,
 }
@@ -892,7 +919,7 @@ pub(crate) struct DotX {
 impl DotX {
     fn new(addr: SocketAddr, host: &str) -> Result<Self, XErr> {
         let name = server_name(host)?;
-        Ok(DotX { addr, name, stream: None, setup_ns: None, buf: Vec::with_capacity(4096), retried: false })
+        Ok(DotX { addr, name, stream: None, setup_ns: None, tls: None, buf: Vec::with_capacity(4096), retried: false })
     }
 }
 
@@ -912,6 +939,7 @@ impl StreamX for DotX {
             })?;
         }
         self.setup_ns = Some(clock::since(t));
+        self.tls = TlsInfo::of(&conn);
         self.stream = Some(rustls::StreamOwned::new(conn, sock));
         Ok(())
     }
@@ -940,6 +968,9 @@ impl Exchanger for DotX {
     fn setup_ns(&self) -> Option<u64> {
         self.setup_ns
     }
+    fn tls(&self) -> Option<TlsInfo> {
+        self.tls.clone()
+    }
 }
 
 // ---------------------------------------------------------------------------------------
@@ -955,6 +986,7 @@ pub(crate) struct DohX {
     /// The task driving the HTTP/2 connection behind `sender`.
     conn: Option<tokio::task::JoinHandle<()>>,
     setup_ns: Option<u64>,
+    tls: Option<TlsInfo>,
     retried: bool,
 }
 
@@ -964,7 +996,7 @@ impl DohX {
         let host = uri.host().ok_or_else(|| XErr::Http("DoH URL has no host".into()))?.to_string();
         let name = server_name(&host)?;
         let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(io_err)?;
-        Ok(DohX { addr, uri, name, rt, sender: None, conn: None, setup_ns: None, retried: false })
+        Ok(DohX { addr, uri, name, rt, sender: None, conn: None, setup_ns: None, tls: None, retried: false })
     }
 
     /// Forget the connection, so the next query opens a fresh one. Its task is stopped too:
@@ -985,7 +1017,7 @@ impl StreamX for DohX {
         let addr = self.addr;
         let name = self.name.clone();
         let t = clock::now_ns();
-        let (sender, conn) = self.rt.block_on(async move {
+        let (sender, conn, tls) = self.rt.block_on(async move {
             tokio::time::timeout(timeout, async move {
                 let tcp = tokio::net::TcpStream::connect(addr).await.map_err(io_err)?;
                 tcp.set_nodelay(true).map_err(io_err)?;
@@ -994,17 +1026,19 @@ impl StreamX for DohX {
                 if tls.get_ref().1.alpn_protocol() != Some(b"h2") {
                     return Err(XErr::Http("server did not negotiate HTTP/2".into()));
                 }
+                let info = TlsInfo::of(tls.get_ref().1);
                 let (send, conn) = h2::client::handshake(tls).await.map_err(|e| XErr::Http(e.to_string()))?;
                 let task = tokio::spawn(async move {
                     let _ = conn.await;
                 });
                 let send = send.ready().await.map_err(|e| XErr::Http(e.to_string()))?;
-                Ok((send, task))
+                Ok((send, task, info))
             })
             .await
             .map_err(|_| XErr::Timeout)?
         })?;
         self.setup_ns = Some(clock::since(t));
+        self.tls = tls;
         self.sender = Some(sender);
         self.conn = Some(conn);
         Ok(())
@@ -1073,6 +1107,9 @@ impl Exchanger for DohX {
     }
     fn setup_ns(&self) -> Option<u64> {
         self.setup_ns
+    }
+    fn tls(&self) -> Option<TlsInfo> {
+        self.tls.clone()
     }
 }
 

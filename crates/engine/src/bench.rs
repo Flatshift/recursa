@@ -314,6 +314,8 @@ pub struct TargetInfo {
     /// Why a target isn't ready.
     pub reason: Option<String>,
     pub setup_ms: Option<f64>,
+    /// DoT and DoH: the TLS version and key exchange the handshake settled on.
+    pub tls: Option<net::TlsInfo>,
     pub stats: BTreeMap<String, stats::Summary>,
     /// Plain-DNS answers arrived faster than the network path allows, or with a TTL
     /// showing they never crossed a router: a device on this network answered.
@@ -339,6 +341,7 @@ impl TargetInfo {
             state: "pending".into(),
             reason: None,
             setup_ms: None,
+            tls: None,
             stats: BTreeMap::new(),
             intercepted: false,
             hops: None,
@@ -913,9 +916,11 @@ pub(crate) fn open_targets(
             }
             Some(Ok(x)) => {
                 let setup = x.setup_ns().map(|n| n as f64 / 1e6);
+                let tls = x.tls();
                 h.set_target(i, |t| {
                     t.state = "ready".into();
                     t.setup_ms = setup;
+                    t.tls = tls;
                 });
                 Some(x)
             }
@@ -2381,10 +2386,14 @@ fn probe_resolver(r: &Resolver, targets: &[TargetInfo], avoid_udp: bool, ctx: &P
             .map(|x| x.stats.values().map(|s| s.p50).filter(|p| p.is_finite()).fold(f64::INFINITY, f64::min))
     };
     let quick = timeout.min(Duration::from_millis(2500));
-    let try_ep = |ep: &Endpoint| -> Result<f64, XErr> {
+    let try_ep_tls = |ep: &Endpoint| -> Result<(f64, Option<net::TlsInfo>), XErr> {
         let mut x = net::open(ep, quick)?;
-        Ok(dns::ask(x.as_mut(), &QuerySpec::new("example.com", dns::TYPE_A), quick)?.reply.rtt_ns as f64 / 1e6)
+        let ms = dns::ask(x.as_mut(), &QuerySpec::new("example.com", dns::TYPE_A), quick)?.reply.rtt_ns as f64 / 1e6;
+        Ok((ms, x.tls()))
     };
+    let try_ep = |ep: &Endpoint| -> Result<f64, XErr> { try_ep_tls(ep).map(|(ms, _)| ms) };
+    // The handshake a measured target already made, so the probe needs no extra connection for it.
+    let measured_tls = |t: Transport| targets.iter().find(|x| x.resolver_id == r.id && x.transport == t).and_then(|x| x.tls.clone());
 
     rep.checks.push(match (measured(Transport::Tcp), endpoints::plain(r, Transport::Tcp, false).filter(|_| r.udp)) {
         (Some(p50), _) => check("tcp", Pass, Some(true), "Yes", format!("measured in this run, median {p50:.1} ms")),
@@ -2396,18 +2405,29 @@ fn probe_resolver(r: &Resolver, targets: &[TargetInfo], avoid_udp: bool, ctx: &P
         (None, None) => check("tcp", Info, Some(false), "Not offered", "no plain DNS service"),
     });
 
+    let mut handshakes: Vec<(&str, net::TlsInfo)> = Vec::new();
     for (key, t) in [("dot", Transport::Dot), ("doh", Transport::Doh)] {
         let name = if t == Transport::Dot { r.dot.as_deref() } else { r.doh.as_deref() };
+        let label = if t == Transport::Dot { "DoT" } else { "DoH" };
         rep.checks.push(match (measured(t), name) {
-            (Some(p50), _) => check(key, Pass, Some(true), "Yes", format!("measured in this run, median {p50:.1} ms")),
+            (Some(p50), _) => {
+                let tls = measured_tls(t);
+                let note = tls.as_ref().map(tls_note).unwrap_or_default();
+                handshakes.extend(tls.map(|i| (label, i)));
+                check(key, Pass, Some(true), "Yes", format!("measured in this run, median {p50:.1} ms{note}"))
+            }
             (None, Some(name)) => {
                 let ep = planned
                     .iter()
                     .find(|e| e.transport == t)
                     .cloned()
                     .or_else(|| endpoints::encrypted(r, t, false, quick, plain).map(|(e, _)| e));
-                match ep.map(|ep| try_ep(&ep)) {
-                    Some(Ok(ms)) => check(key, Pass, Some(true), "Yes", format!("{name} answered in {ms:.1} ms (after handshake)")),
+                match ep.map(|ep| try_ep_tls(&ep)) {
+                    Some(Ok((ms, tls))) => {
+                        let note = tls.as_ref().map(tls_note).unwrap_or_default();
+                        handshakes.extend(tls.map(|i| (label, i)));
+                        check(key, Pass, Some(true), "Yes", format!("{name} answered in {ms:.1} ms (after handshake){note}"))
+                    }
                     Some(Err(e)) => check(key, Fail, Some(false), "Failed", format!("{name}: {e}")),
                     None => check(key, Unknown, None, "Couldn't resolve", format!("couldn't find an address for {name}")),
                 }
@@ -2420,6 +2440,7 @@ fn probe_resolver(r: &Resolver, targets: &[TargetInfo], avoid_udp: bool, ctx: &P
             (None, None) => check(key, Unknown, None, "Not offered", "the operator publishes no endpoint for it"),
         });
     }
+    rep.checks.push(pq_tls_check(&handshakes));
 
     rep.checks.push(match (endpoints::plain(r, Transport::Udp, true), client_v6, r.udp) {
         (None, _, _) => check("ipv6", Info, Some(false), "No IPv6 address", "none published"),
@@ -2432,6 +2453,25 @@ fn probe_resolver(r: &Resolver, targets: &[TargetInfo], avoid_udp: bool, ctx: &P
         (Some(ep), true, false) => check("ipv6", Info, Some(true), "Published", format!("{} (encrypted transports only)", ep.addr.ip())),
     });
     Some(rep)
+}
+
+/// ", TLS 1.3, X25519MLKEM768", appended to a DoT or DoH check's detail.
+fn tls_note(i: &net::TlsInfo) -> String {
+    format!(", {}, {}", i.version, i.kx)
+}
+
+/// Whether the resolver's encrypted transports agreed a post-quantum key exchange, from this run's handshakes.
+fn pq_tls_check(handshakes: &[(&str, net::TlsInfo)]) -> probes::Check {
+    use probes::Status::{Fail, Pass, Unknown};
+    if handshakes.is_empty() {
+        return probes::check("pq_tls", Unknown, None, "Untested", "no DoT or DoH handshake completed in this run");
+    }
+    let detail = handshakes.iter().map(|(t, i)| format!("{t}: {} {}", i.version, i.kx)).collect::<Vec<_>>().join(" · ");
+    match handshakes.iter().filter(|(_, i)| i.pq).count() {
+        0 => probes::check("pq_tls", Fail, Some(false), "Classical", detail),
+        n if n == handshakes.len() => probes::check("pq_tls", Pass, Some(true), "Yes", detail),
+        _ => probes::check("pq_tls", Pass, Some(true), "Partly", detail),
+    }
 }
 
 /// True when well-known public resolvers stop answering plain DNS while TCP 53 still
@@ -3222,6 +3262,21 @@ pub(crate) fn summary(s: &RunState) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn post_quantum_tls_is_judged_from_the_handshakes() {
+        use probes::Status::{Fail, Pass, Unknown};
+        let hs = |kx: &str| net::TlsInfo { version: "TLS 1.3".into(), kx: kx.into(), pq: kx.contains("MLKEM") };
+        let c = pq_tls_check(&[]);
+        assert_eq!((c.status, c.value.as_str()), (Unknown, "Untested"));
+        let c = pq_tls_check(&[("DoT", hs("X25519MLKEM768")), ("DoH", hs("X25519MLKEM768"))]);
+        assert_eq!((c.status, c.present, c.value.as_str()), (Pass, Some(true), "Yes"));
+        assert_eq!(c.evidence, "DoT: TLS 1.3 X25519MLKEM768 · DoH: TLS 1.3 X25519MLKEM768");
+        let c = pq_tls_check(&[("DoT", hs("X25519")), ("DoH", hs("X25519MLKEM768"))]);
+        assert_eq!((c.status, c.value.as_str()), (Pass, "Partly"));
+        let c = pq_tls_check(&[("DoT", hs("secp256r1"))]);
+        assert_eq!((c.status, c.present, c.value.as_str()), (Fail, Some(false), "Classical"));
+    }
 
     #[test]
     fn an_encrypted_only_run_never_opens_plain_dns() {
