@@ -468,7 +468,9 @@
         </li>
         <li>
           <b>Networks and holders:</b> IP-to-ASN mapping by <a href="https://team-cymru.com/community-services/ip-asn-mapping/" target="_blank" rel="noreferrer">Team Cymru</a>,
-          over DNS: the origin AS and prefix of an address, and the AS name.
+          over DNS: the origin AS and prefix of an address, and the AS name. These are plain DNS queries through this computer's own
+          resolvers, and the name asked contains the address, so your resolver and Team Cymru see your public address when Recursa
+          looks up your network.
         </li>
         <li>
           <b>Trace route:</b> ICMP probes with rising TTL, four rounds, sent by <a href="https://trippy.rs" target="_blank" rel="noreferrer">Trippy</a>, a Rust tracer

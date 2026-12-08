@@ -221,6 +221,34 @@ fn remove_leftovers(dir: &Path, shared: bool) -> u64 {
     if std::fs::remove_dir_all(&isp).is_ok() { n } else { 0 }
 }
 
+/// An export is made to be shared, so it leaves out what identifies this network: the database path (it names the home
+/// folder), the public address with its network and country, this computer's resolvers, what the leak and interception
+/// checks saw, and the trace hops inside the local network or this network's own AS. Hops keep their place and timings.
+fn leave_out_network(run: &mut Value) {
+    let asn = run.pointer("/env/vantage/network/asn").and_then(Value::as_u64);
+    if let Some(env) = run.get_mut("env").and_then(Value::as_object_mut) {
+        env.remove("db");
+        env.remove("system");
+        if let Some(v) = env.get_mut("vantage") {
+            *v = json!({ "ipv6_reachable": v["ipv6_reachable"] });
+        }
+        for k in ["leak", "interception"] {
+            if let Some(v) = env.get_mut(k) {
+                *v = json!({ "verdict": v["verdict"] });
+            }
+        }
+    }
+    if let Some(routes) = run.get_mut("routes").and_then(Value::as_object_mut) {
+        for hop in routes.values_mut().filter_map(|r| r.get_mut("hops")?.as_array_mut()).flatten() {
+            if hop["private"].as_bool() == Some(true) || (asn.is_some() && hop["asn"].as_u64() == asn) {
+                hop["addrs"] = json!([]);
+                hop["asn"] = Value::Null;
+                hop["holder"] = Value::Null;
+            }
+        }
+    }
+}
+
 impl AppState {
     /// Open the database and build the state. `calibrate` measures the timing floor first;
     /// otherwise [`AppState::start_background`] does it. `caps` is the host's row of [`crate::caps::BUILDS`].
@@ -1288,11 +1316,8 @@ impl AppState {
         }
         if !csv {
             let mut body = self.run_json(id)?;
-            // The database path names the user's home folder; an export is made to be shared.
-            if let Ok(mut v) = serde_json::from_str::<Value>(&body)
-                && let Some(env) = v.get_mut("env").and_then(Value::as_object_mut)
-                && env.remove("db").is_some()
-            {
+            if let Ok(mut v) = serde_json::from_str::<Value>(&body) {
+                leave_out_network(&mut v);
                 body = v.to_string();
             }
             return Some(Export { filename: format!("recursa-{id}.json"), mime: "application/json", body });
@@ -1751,12 +1776,34 @@ pub(crate) mod tests {
     }
 
     #[tokio::test]
-    async fn the_run_json_leaves_out_the_database_path() {
+    async fn the_run_json_leaves_out_this_network() {
         let a = app();
-        let body = json!({ "env": { "platform": "macos", "db": "/Users/someone/Library/recursa.db" }, "samples": [] });
+        let hop = |private: bool, asn: Option<u32>| json!({ "ttl": 1, "addrs": ["198.51.100.7"], "private": private, "asn": asn, "holder": "Someone", "best_ms": 4.0 });
+        let body = json!({
+            "env": {
+                "platform": "macos",
+                "db": "/Users/someone/Library/recursa.db",
+                "system": ["192.168.1.2"],
+                "vantage": { "ipv4": "203.0.113.9", "ipv6_reachable": true, "geo": { "country": "US" },
+                             "network": { "ip": "203.0.113.9", "asn": 64500, "holder": "Example", "prefix": "203.0.113.0/24" } },
+                "leak": { "verdict": "ok", "configured": [{ "ip": "192.168.1.2" }] },
+                "interception": { "verdict": "direct", "results": [{ "ip": "192.168.1.2", "on_lan": true }] }
+            },
+            "routes": { "quad9": { "hops": [hop(true, None), hop(false, Some(64500)), hop(false, Some(19281))] } },
+            "samples": []
+        });
         a.store.save_run("r1", bench::now_ms(), None, "done", &json!({}), &body.to_string()).unwrap();
         let out: Value = serde_json::from_str(&a.export("r1", false).unwrap().body).unwrap();
-        assert_eq!(out["env"], json!({ "platform": "macos" }));
+        assert_eq!(
+            out["env"],
+            json!({ "platform": "macos", "vantage": { "ipv6_reachable": true }, "leak": { "verdict": "ok" }, "interception": { "verdict": "direct" } })
+        );
+        let hops = &out["routes"]["quad9"]["hops"];
+        for own in [0, 1] {
+            assert_eq!((&hops[own]["addrs"], &hops[own]["asn"], &hops[own]["holder"]), (&json!([]), &Value::Null, &Value::Null));
+            assert_eq!(hops[own]["best_ms"], 4.0);
+        }
+        assert_eq!(hops[2], hop(false, Some(19281)));
         for ext in ["", "-wal", "-shm"] {
             let _ = std::fs::remove_file(format!("{}{ext}", a.store.path.display()));
         }

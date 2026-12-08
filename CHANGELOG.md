@@ -7,7 +7,8 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 - Plain DNS: a reply the system stamped after the timeout counts as a timeout, not as a slow answer.
 - The run list names the same fastest pick as the run itself for runs made before forwarder detection.
 - serde_json 1.0.157 fixes two RustSec advisories (RUSTSEC-2026-0649, -0650).
-- A run exported as JSON leaves out the database path, which named your home folder.
+- A run exported as JSON leaves out the database path, your public address, network and country, this computer's resolvers, and the trace hops inside your own network.
+- Method says that looking up your network sends your public address to Team Cymru over plain DNS.
 - Capabilities shows whether each resolver's DoT and DoH use a post-quantum key exchange, with the TLS version and group in the resolver panel.
 
 ## 0.7.1 (2026-12-06)
