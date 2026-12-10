@@ -181,6 +181,11 @@ export function holder(h: string | null | undefined): string {
   return i > 0 ? h.slice(i + 3) : h;
 }
 
+/** A network by the name it goes by: PeeringDB's when there is one, else the registry's without its prefix. */
+export function netName(n: { brand?: string | null; holder?: string | null } | null | undefined): string {
+  return n?.brand || holder(n?.holder);
+}
+
 /** The time of day: "9:48 PM". */
 export const timeOfDay = (ts: number) => new Date(ts).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 

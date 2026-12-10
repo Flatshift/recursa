@@ -285,6 +285,8 @@ impl Store {
              CREATE TABLE IF NOT EXISTS pdb_fac(
                id INTEGER PRIMARY KEY, name TEXT, address1 TEXT, city TEXT, country TEXT, updated TEXT);
              CREATE TABLE IF NOT EXISTS pdb_netfac(id INTEGER PRIMARY KEY, fac_id INTEGER, asn INTEGER, updated TEXT);
+             CREATE TABLE IF NOT EXISTS pdb_net(id INTEGER PRIMARY KEY, asn INTEGER, name TEXT, aka TEXT, updated TEXT);
+             CREATE INDEX IF NOT EXISTS pdb_net_asn ON pdb_net(asn);
              CREATE TABLE IF NOT EXISTS rdap_block(
                start BLOB PRIMARY KEY, end BLOB NOT NULL, body TEXT NOT NULL, fetched_at INTEGER NOT NULL);",
         )?;
@@ -747,8 +749,20 @@ impl Store {
 }
 
 /// The tables Clear Cache empties: the lookup cache and downloaded reference data.
-pub(crate) const DOWNLOADED: [&str; 11] =
-    ["cache", "pfx2as", "pfx2as6", "asrel", "pdb_sync", "pdb_ix", "pdb_ixpfx", "pdb_netixlan", "pdb_fac", "pdb_netfac", "rdap_block"];
+pub(crate) const DOWNLOADED: [&str; 12] = [
+    "cache",
+    "pfx2as",
+    "pfx2as6",
+    "asrel",
+    "pdb_sync",
+    "pdb_ix",
+    "pdb_ixpfx",
+    "pdb_netixlan",
+    "pdb_fac",
+    "pdb_netfac",
+    "pdb_net",
+    "rdap_block",
+];
 /// The tables Clear All empties as well. Every table but `settings` is in one list or the other.
 pub(crate) const HISTORY: [&str; 11] = [
     "runs",
@@ -1591,7 +1605,7 @@ pub(crate) mod tests {
         store.netmap_put(20, "{\"a\":2}");
         assert_eq!(store.netmap_last(), Some((20, "{\"a\":2}".to_string())));
         // The PeeringDB tables exist and start empty.
-        for t in ["ix", "ixpfx", "netixlan", "fac", "netfac"] {
+        for t in ["ix", "ixpfx", "netixlan", "fac", "netfac", "net"] {
             let n: i64 = store.with_conn(|c| c.query_row(&format!("SELECT COUNT(*) FROM pdb_{t}"), [], |r| r.get(0)).unwrap());
             assert_eq!(n, 0, "{t}");
         }

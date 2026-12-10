@@ -2939,10 +2939,18 @@ fn list(items: &[String]) -> String {
 fn infer_forwarder(h: &RunHandle) {
     let (sys_asn, sys_net, client_asn, others) = h.with(|s| {
         let asn = |id: &str| s.intel.get(id).and_then(|v| v.pointer("/egress/asn")).and_then(Value::as_u64);
-        let system = s.resolvers.iter().find(|r| r.group == "system");
+        let system = s.resolvers.iter().find(|r| r.group == "system" && asn(&r.id).is_some());
         let sys = system.and_then(|r| asn(&r.id));
-        // "AS2495 (KANREN - Kansas Research and Education Network)" when the holder is known.
-        let holder = system.and_then(|r| s.intel.get(&r.id)?.pointer("/egress/holder")?.as_str().map(str::to_owned));
+        // "AS2495 (Kansas Research and Education Network)" when the name is known: PeeringDB's, else the registry's
+        // without its "KANREN - " prefix.
+        let holder = system.and_then(|r| {
+            let egress = s.intel.get(&r.id)?.get("egress")?;
+            let name = egress
+                .get("brand")
+                .and_then(Value::as_str)
+                .or_else(|| egress.get("holder")?.as_str().map(crate::netmap::attr::short_holder));
+            name.map(str::to_owned)
+        });
         let net = sys.map(|a| holder.map_or_else(|| format!("AS{a}"), |h| format!("AS{a} ({h})")));
         let client = s.env.pointer("/vantage/network/asn").and_then(Value::as_u64);
         let others: Vec<(String, Option<u64>)> = other_operators(&s.resolvers).map(|r| (r.provider.clone(), asn(&r.id))).collect();

@@ -267,7 +267,7 @@ impl Intel {
             Some(json!({ "ip": ip.to_string(), "asn": asn, "prefix": prefix, "holder": holder }))
         })
         .await
-        .map(|(v, _)| v)
+        .map(|(v, _)| with_brand(&self.store, v))
         .unwrap_or(Value::Null)
     }
 
@@ -438,6 +438,18 @@ impl Intel {
         ];
         Some(Value::Array(feeds))
     }
+}
+
+/// `v` (an `asn_of` value) with the name PeeringDB gives its network as `brand`, once the user has allowed PeeringDB.
+/// Added on the way out and never cached with the lookup, so turning PeeringDB off takes effect at once.
+fn with_brand(store: &Store, mut v: Value) -> Value {
+    if let Some(asn) = v["asn"].as_u64().and_then(|a| u32::try_from(a).ok())
+        && store.get::<bool>(crate::netmap::pdb::ACCEPTED) == Some(true)
+        && let Some(brand) = crate::netmap::pdb::net_name(store, asn)
+    {
+        v["brand"] = json!(brand);
+    }
+    v
 }
 
 fn worst(states: impl Iterator<Item = String>) -> String {
@@ -673,6 +685,24 @@ pub fn curated_incidents() -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_network_gets_its_brand_only_once_peeringdb_is_allowed() {
+        let path = std::env::temp_dir().join(format!("recursa-intel-{:x}.db", fastrand::u64(..)));
+        let store = Store::open(path.clone()).unwrap();
+        store.with_conn(|c| c.execute("INSERT INTO pdb_net(id, asn, name) VALUES(1, 64510, 'Example Fiber')", []).unwrap());
+        let v = json!({ "ip": "192.0.2.1", "asn": 64510, "holder": "AS-EXAMPLE - Example Networks LLC" });
+        assert_eq!(with_brand(&store, v.clone()), v);
+        store.put(crate::netmap::pdb::ACCEPTED, &true);
+        assert_eq!(with_brand(&store, v.clone())["brand"], "Example Fiber");
+        assert_eq!(with_brand(&store, v.clone())["holder"], v["holder"]);
+        assert_eq!(with_brand(&store, json!({ "asn": 64500 })), json!({ "asn": 64500 }));
+        assert_eq!(with_brand(&store, Value::Null), Value::Null);
+        drop(store);
+        for ext in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{ext}", path.display()));
+        }
+    }
 
     #[test]
     fn the_v6_state_sets_the_reachable_flag() {
