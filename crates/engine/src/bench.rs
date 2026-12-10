@@ -2492,6 +2492,11 @@ fn answered_on_lan(hops: Option<u8>, system: bool, port53_intercepted: bool) -> 
     hops.is_some_and(|h| h <= 1) && !(system && !port53_intercepted)
 }
 
+/// Whether a target's address is of the same family (IPv4 or IPv6) as `path`. An address that doesn't parse is not.
+fn same_family(target: &str, path: IpAddr) -> bool {
+    target.parse::<IpAddr>().is_ok_and(|ip| ip.is_ipv6() == path.is_ipv6())
+}
+
 /// Time TCP handshakes to each public resolver's address (DoT port first, then HTTPS,
 /// then 53), interleaved over five rounds. Then flag plain-DNS targets whose answers
 /// beat that floor: a device on this network answered them. Meanwhile, trace the route to each address.
@@ -2591,7 +2596,9 @@ fn check_paths(set: Setup, h: &RunHandle, selected: &[Resolver], deps: &Deps) ->
             }
             let on_lan = answered_on_lan(t.hops, system.contains(t.resolver_id.as_str()), port53_intercepted);
             let ok = &ok_us[t.idx];
-            let too_fast = paths.get(&t.resolver_id).and_then(|p| p.rtt_ms).is_some_and(|rtt| {
+            // The floor was timed to one address: a target of the other family took another path and isn't judged by it.
+            let floor = jobs.iter().find(|(id, _, _)| *id == t.resolver_id).filter(|(_, ip, _)| same_family(&t.ip, *ip));
+            let too_fast = floor.and_then(|_| paths.get(&t.resolver_id)).and_then(|p| p.rtt_ms).is_some_and(|rtt| {
                 rtt >= 4.0 && !ok.is_empty() && ok.iter().filter(|us| (**us as f64 / 1000.0) < rtt * 0.5).count() * 5 >= ok.len()
             });
             if on_lan || too_fast {
@@ -3887,6 +3894,14 @@ mod tests {
         assert_eq!(ranked(&s)[0].target.resolver_id, "system-0");
         assert!(is_baseline(&s, &s.targets[0]) && !is_baseline(&s, &s.targets[1]) && !is_baseline(&s, &s.targets[2]));
         assert_eq!(summary(&s)["best"]["resolver_id"], "system-1");
+    }
+
+    #[test]
+    fn the_handshake_floor_judges_only_its_own_family() {
+        let v4: IpAddr = "1.1.1.1".parse().unwrap();
+        let v6: IpAddr = "2606:4700:4700::1111".parse().unwrap();
+        assert!(same_family("1.0.0.1", v4) && same_family("2606:4700:4700::1001", v6));
+        assert!(!same_family("2606:4700:4700::1111", v4) && !same_family("1.1.1.1", v6) && !same_family("", v4));
     }
 
     #[test]
