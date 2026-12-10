@@ -482,6 +482,8 @@ interface Vantage {
   ipv6: string | null;
   /** Null when the public-address lookup found nothing, so it isn't known. */
   ipv6_reachable: boolean | null;
+  /** Whether IPv6 carries traffic: an address and a route can still pass nothing. Absent in stored runs. */
+  v6?: 'works' | 'dead' | 'none';
   network?: IpInfo;
   geo?: { country?: string } | null;
 }

@@ -9,7 +9,7 @@ use crate::bench::{self, RunConfig, RunHandle};
 use crate::border::{self, BorderMonitorConfig};
 use crate::calibrate::Calibration;
 use crate::catalog::{self, Resolver};
-use crate::intel::{self, Intel};
+use crate::intel::{self, Intel, V6State};
 use crate::lock;
 use crate::monitor::{self, MonitorConfig};
 use crate::ntp_monitor::{self, NtpMonitorConfig};
@@ -430,8 +430,13 @@ impl AppState {
         })
     }
 
-    fn client_v6(&self) -> bool {
-        self.vantage.read().unwrap()["ipv6_reachable"].as_bool().unwrap_or(false)
+    /// Whether IPv6 carries traffic from here: the vantage's state, or a fresh check while the vantage is still unknown.
+    pub(crate) async fn v6_works(&self) -> bool {
+        let known = self.vantage.read().unwrap()["v6"].as_str().and_then(V6State::parse);
+        match known {
+            Some(state) => state == V6State::Works,
+            None => self.intel.v6_state().await == V6State::Works,
+        }
     }
 
     /// The NTP run in memory, else the last finished one from the store.
@@ -487,6 +492,8 @@ impl AppState {
         let (entries, added) = crate::ntp::with_references(entries);
         let samples = req.samples.clamp(1, crate::ntp::MAX_SAMPLES);
         let held = self.claim_measuring().await?;
+        // IPv6 addresses are only asked where IPv6 works: elsewhere each send just times out.
+        let v6_works = self.v6_works().await;
         // Servers asked a few minutes ago, or that said stop, are left alone; if that is all of them, there is nothing to do.
         let (entries, skipped) = self.ntp_guard(&entries);
         if entries.is_empty() {
@@ -521,7 +528,7 @@ impl AppState {
         std::thread::spawn(move || {
             // Held until the run ends, however it ends.
             let _held = held;
-            let plan = crate::ntp::Plan { samples, ..Default::default() };
+            let plan = crate::ntp::Plan { samples, ipv6: v6_works, ..Default::default() };
             let app2 = app.clone();
             let outcome = catch_unwind(AssertUnwindSafe(|| {
                 let (results, consensus) = crate::ntp::run(&entries, &plan, req.nts, &cancel, &move |r| {
@@ -593,7 +600,7 @@ impl AppState {
         {
             self.netwatch.lock().unwrap().mark_applied(bench::now_ms(), &fp);
             self.network_changed(fp.resolvers);
-            for _ in 0..150 {
+            for _ in 0..80 {
                 if !self.vantage.read().unwrap().is_null() && !self.interception.read().unwrap().is_null() {
                     break;
                 }
@@ -633,12 +640,11 @@ impl AppState {
         if cfg.mode == bench::Mode::Extended {
             crate::extended::check(&cfg, &resolvers).map_err(|e| ApiError::new(400, e))?;
         }
-        // A saved or stored IPv6 choice doesn't apply on a network found to have none: no public IPv6 address was
-        // seen, and there is no route to one either (the lookup alone can fail on a network that has IPv6).
-        let no_v6 = cfg.family != bench::Family::V4 && self.vantage.read().unwrap()["ipv6_reachable"] == false && !v6_route();
-        if no_v6 {
-            cfg.family = bench::Family::V4;
-        }
+        // A saved or stored IPv6 choice doesn't apply on a network where IPv6 doesn't work: no address or route, or an
+        // active check that nothing answered over it (an address and a route alone prove nothing).
+        let v6_works = self.v6_works().await;
+        let (family, no_v6) = v6_family(cfg.family, v6_works);
+        cfg.family = family;
         // The run's thread sets `measuring` itself, only while it times.
         let (claim, measure) = self.claim_run().await?;
         let app = self.clone();
@@ -654,7 +660,7 @@ impl AppState {
             intel: self.intel.clone(),
             rt: tokio::runtime::Handle::current(),
             env,
-            client_v6: self.client_v6(),
+            client_v6: v6_works,
             measuring: self.measuring.clone(),
             store: self.store.clone(),
             run_active: self.run_active.clone(),
@@ -1481,9 +1487,9 @@ pub async fn detect_vantage(app: Arc<AppState>) {
     *app.vantage.write().unwrap() = v;
 }
 
-/// Whether this computer has a route to the IPv6 internet: a UDP socket pointed there, which sends nothing.
-fn v6_route() -> bool {
-    std::net::UdpSocket::bind("[::]:0").and_then(|s| s.connect("[2001:4860:4860::8888]:53")).is_ok()
+/// The family a run uses given whether IPv6 works, and whether it was coerced to IPv4.
+fn v6_family(family: bench::Family, v6_works: bool) -> (bench::Family, bool) {
+    if family != bench::Family::V4 && !v6_works { (bench::Family::V4, true) } else { (family, false) }
 }
 
 /// Identify the local resolvers that aren't known yet, the system's and those added by hand: dnsmasq and Pi-hole by what
@@ -1796,6 +1802,16 @@ pub(crate) mod tests {
         for ext in ["", "-wal", "-shm"] {
             let _ = std::fs::remove_file(format!("{}{ext}", a.store.path.display()));
         }
+    }
+
+    #[test]
+    fn a_family_with_ipv6_falls_back_to_ipv4_only_where_ipv6_does_not_work() {
+        use bench::Family::{Both, V4, V6};
+        assert_eq!(v6_family(Both, false), (V4, true));
+        assert_eq!(v6_family(V6, false), (V4, true));
+        assert_eq!(v6_family(V4, false), (V4, false));
+        assert_eq!(v6_family(Both, true), (Both, false));
+        assert_eq!(v6_family(V6, true), (V6, false));
     }
 
     #[tokio::test]
