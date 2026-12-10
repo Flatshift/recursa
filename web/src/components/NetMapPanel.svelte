@@ -5,7 +5,7 @@
   import { app } from '../lib/store.svelte';
   import type { netmap } from '../lib/netmap.svelte';
   import { ago, duration, holder } from '../lib/format';
-  import { asrelMonth as monthOf } from '../lib/netview';
+  import { asrelMonth as monthOf, netLabel, otherNetwork } from '../lib/netview';
   import Icon from './Icon.svelte';
   import NetMap from './NetMap.svelte';
   import NetMapTable from './NetMapTable.svelte';
@@ -26,11 +26,15 @@
   const needsAdmin = $derived(cap === 'needs_admin');
   const unsupported = $derived(cap === 'unsupported');
 
+  // The finished map was made on another network than the one this computer is on now.
+  const now = $derived(app.env?.vantage?.network);
+  const moved = $derived(!running && !!run && otherNetwork(run.you, now));
+  const movedNote = $derived(moved && run && now ? `This map was made on ${netLabel(run.you)}. You're now on ${netLabel(now)}. Run it again to map this connection.` : '');
   const you = $derived.by(() => {
     const y = run?.you ?? d?.last?.you;
     if (!y) return '';
     const net = y.holder ? `${holder(y.holder)}${y.asn ? ` (AS${y.asn})` : ''}` : y.asn ? `AS${y.asn}` : 'an unknown network';
-    return `Your connection: ${net}${y.owner ? `, owned by ${y.owner}` : ''}${y.city ? `, near ${y.city}` : ''}, per Cloudflare's geo-IP.`;
+    return `${moved ? 'Mapped connection' : 'Your connection'}: ${net}${y.owner ? `, owned by ${y.owner}` : ''}${y.city ? `, near ${y.city}` : ''}, per Cloudflare's geo-IP.`;
   });
   const headline = $derived(run?.headline?.text ?? (run && !running ? WITHHELD : ''));
   const label = $derived(running ? 'Mapping the way to each destination' : (headline || 'No map yet'));
@@ -105,6 +109,7 @@
     <p class="err"><Icon name="warn" size={14} />{nm.error}{run ? ' Showing the last map.' : ''}</p>
   {/if}
   {#if headline}<p class="headline" class:withheld={!run?.headline}>{headline}</p>{/if}
+  {#if movedNote}<p class="moved"><Icon name="info" size={13} />{movedNote}</p>{/if}
   {#if you}
     <p class="you">
       <span>{you}</span>
@@ -290,6 +295,14 @@
     gap: 6px;
     margin: 0 0 10px;
     color: var(--critical);
+    font-size: var(--t-sm);
+  }
+  .moved {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 10px;
+    color: var(--ink-2);
     font-size: var(--t-sm);
   }
   .fine {

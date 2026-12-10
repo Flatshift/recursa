@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asrelMonth, clouds, linkLabel } from './netview';
+import { asrelMonth, clouds, linkLabel, netLabel, otherNetwork } from './netview';
 import type { MapRun, NetGroup, NetLink } from './types';
 
 const g = (id: number, role: NetGroup['role'], extra: Partial<NetGroup> = {}): NetGroup =>
@@ -54,5 +54,20 @@ describe('clouds', () => {
   it('finds nothing when every box is past the exchange, or there is none', () => {
     expect(clouds(run(groups, [e(0, 1, 'unknown'), e(1, 3), e(1, 4, 'via_transit'), e(4, 5)]))).toEqual([]);
     expect(clouds(run([], []))).toEqual([]);
+  });
+});
+
+describe('otherNetwork', () => {
+  it('is true only when both networks are known and differ', () => {
+    expect(otherNetwork({ asn: 64500 }, { asn: 64501 })).toBe(true);
+    expect(otherNetwork({ asn: 64500 }, { asn: 64500 })).toBe(false);
+    expect(otherNetwork({ asn: null }, { asn: 64501 })).toBe(false);
+    expect(otherNetwork({ asn: 64500 }, undefined)).toBe(false);
+    expect(otherNetwork(undefined, { asn: 64501 })).toBe(false);
+  });
+  it('names a network by brand, else registry holder, else number', () => {
+    expect(netLabel({ asn: 64500, brand: 'Example Fiber', holder: 'AS-EX - Example Networks LLC' })).toBe('Example Fiber (AS64500)');
+    expect(netLabel({ asn: 64500, holder: 'AS-EX - Example Networks LLC' })).toBe('Example Networks LLC (AS64500)');
+    expect(netLabel({ asn: 64500 })).toBe('AS64500');
   });
 });

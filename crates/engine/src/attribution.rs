@@ -56,6 +56,7 @@ impl Cause {
 pub enum GapCause {
     Sleep,
     Stall,
+    Network,
 }
 
 impl GapCause {
@@ -63,6 +64,7 @@ impl GapCause {
         match self {
             GapCause::Sleep => "sleep",
             GapCause::Stall => "stall",
+            GapCause::Network => "network",
         }
     }
 }
@@ -208,9 +210,17 @@ impl GapWatch {
         }
     }
 
+    /// The machine moved to another network: a gap from the last reading until the first counted cycle, held like a
+    /// stall. Nothing to record before the first reading.
+    pub(crate) fn network_changed(&mut self, now: Reading) {
+        if let Some(prev) = self.prev {
+            self.start_gap(GapCause::Network, prev.total, now.total);
+        }
+    }
+
     fn start_gap(&mut self, cause: GapCause, since: u64, hold_from: u64) {
         let g = self.gap.get_or_insert(Gap { cause, since });
-        if cause == GapCause::Sleep {
+        if cause == GapCause::Sleep || cause == GapCause::Network && g.cause == GapCause::Stall {
             g.cause = cause;
         }
         g.since = g.since.min(since);
@@ -408,6 +418,41 @@ mod tests {
         assert!(w.tick(Reading { awake: secs(120), total: secs(120), ..t }));
         let after = Reading { awake: secs(121), total: secs(121), ..t };
         assert_eq!(w.end_cycle(after, true), Verdict::Keep(Some(Gap { cause: GapCause::Sleep, since: secs(102) })));
+    }
+
+    #[test]
+    fn a_network_change_is_a_gap_held_until_a_cycle_counts() {
+        let mut w = GapWatch::default();
+        // Nothing seen yet: no gap.
+        w.network_changed(at(90, 90));
+        assert!(!w.in_gap());
+        assert!(w.tick(at(100, 100)));
+        assert!(w.tick(at(110, 110)));
+        w.network_changed(at(115, 115));
+        assert!(w.in_gap());
+        assert!(!w.tick(at(120, 120)));
+        assert!(w.tick(at(131, 131)));
+        assert_eq!(w.end_cycle(at(132, 132), true), Verdict::Keep(Some(Gap { cause: GapCause::Network, since: secs(110) })));
+        assert!(!w.in_gap());
+        assert_eq!(w.end_cycle(at(142, 142), true), Verdict::Keep(None));
+    }
+
+    #[test]
+    fn a_network_change_outranks_a_stall_but_not_a_sleep() {
+        let mut w = GapWatch::default();
+        assert!(w.tick(at(100, 100)));
+        assert!(!w.tick(at(150, 150)));
+        w.network_changed(at(150, 150));
+        assert!(!w.tick(at(160, 160)));
+        assert!(w.tick(at(170, 170)));
+        assert_eq!(w.end_cycle(at(171, 171), true), Verdict::Keep(Some(Gap { cause: GapCause::Network, since: secs(100) })));
+        let mut w = GapWatch::default();
+        assert!(w.tick(at(100, 100)));
+        w.network_changed(at(105, 105));
+        assert!(!w.tick(at(105, 705)));
+        assert!(!w.tick(at(115, 715)));
+        assert!(w.tick(at(125, 725)));
+        assert_eq!(w.end_cycle(at(126, 726), true), Verdict::Keep(Some(Gap { cause: GapCause::Sleep, since: secs(100) })));
     }
 
     #[test]

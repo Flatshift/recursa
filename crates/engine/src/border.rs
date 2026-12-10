@@ -91,6 +91,9 @@ pub struct Pair {
     pub far_ttl: u8,
     pub far_asn: Option<u32>,
     pub far_holder: Option<String>,
+    /// The network `near` is in, as found: pairs from before this was recorded have none.
+    pub home_asn: Option<u32>,
+    pub home_holder: Option<String>,
     pub kind: Kind,
     pub found_at: i64,
     pub retired_at: Option<i64>,
@@ -125,6 +128,8 @@ fn pair_from(trace: &Trace, cdn: &str, target_asn: Option<u32>, home_asn: Option
         far_ttl: far.ttl,
         far_asn: far.asn,
         far_holder: far.holder.clone(),
+        home_asn: Some(home),
+        home_holder: near.holder.clone(),
         kind: if far.asn.is_some() && far.asn == target_asn { Kind::Direct } else { Kind::Via },
         found_at: now,
         retired_at: None,
@@ -222,8 +227,9 @@ fn probe(pair: &Pair, id: u16, ts: i64) -> Sample {
 // ---------------------------------------------------------------------------------------------
 
 /// Find the pair for each target of the roll call and make the stored pairs match: a changed pair retires the old one.
-/// A target that yields nothing keeps the pair it had. Returns the pairs now in use.
-async fn rediscover(app: &AppState, roll: &RollCall, now: i64) -> Vec<Pair> {
+/// A target that yields nothing keeps the pair it had, unless the machine moved to another network: then every pair of
+/// the old one is retired. Returns the pairs now in use.
+async fn rediscover(app: &AppState, roll: &RollCall, now: i64, moved: bool) -> Vec<Pair> {
     let res = Resolve::new(app.system.read().unwrap().clone());
     let home = roll.you.asn;
     // A network map run under a week old already traced to each edge: use its trace and skip tracing again.
@@ -243,7 +249,16 @@ async fn rediscover(app: &AppState, roll: &RollCall, now: i64) -> Vec<Pair> {
     }
     found.extend(futures_util::future::join_all(jobs).await.into_iter().filter_map(|r| r.ok().flatten()));
     let current = app.store.border_pairs(now);
-    for new in found {
+    if moved {
+        current.iter().filter(|p| p.retired_at.is_none()).for_each(|p| app.store.border_retire(p.id, now));
+    }
+    let current = if moved { Vec::new() } else { current };
+    for mut new in found {
+        // The network's own name where PeeringDB gives one (once allowed), else its registry holder without the registry's tag.
+        let brand = new.home_asn.filter(|_| app.store.get::<bool>(crate::netmap::pdb::ACCEPTED) == Some(true));
+        new.home_holder = brand
+            .and_then(|a| crate::netmap::pdb::net_name(&app.store, a))
+            .or_else(|| new.home_holder.take().map(|h| crate::netmap::attr::short_holder(&h).to_string()));
         match current.iter().find(|p| p.retired_at.is_none() && p.cdn == new.cdn) {
             Some(old) if old.near == new.near && old.far == new.far => {}
             old => {
@@ -303,7 +318,8 @@ pub fn spawn(app: Arc<AppState>) -> JoinHandle<()> {
             let Some(_measuring) = lock::try_lock(&lock::measure_path()) else { continue };
             last_cycle = now;
             let mut pairs: Vec<Pair> = app.store.border_pairs(now).into_iter().filter(|p| p.retired_at.is_none()).collect();
-            let want = std::mem::take(&mut moved)
+            let moved_now = std::mem::take(&mut moved);
+            let want = moved_now
                 || last_discovery == 0
                 || now - last_discovery >= DAY_MS
                 || misses.values().any(|&m| m >= MAX_MISSES)
@@ -315,7 +331,7 @@ pub fn spawn(app: Arc<AppState>) -> JoinHandle<()> {
                     Some(r) => r,
                     None => app.run_roll_call().await,
                 };
-                pairs = rediscover(&app, &roll, now).await.into_iter().filter(|p| p.retired_at.is_none()).collect();
+                pairs = rediscover(&app, &roll, now, moved_now).await.into_iter().filter(|p| p.retired_at.is_none()).collect();
                 misses.clear();
             }
             let jobs = pairs.iter().enumerate().map(|(i, p)| {
@@ -614,6 +630,8 @@ mod tests {
             far_ttl: 4,
             far_asn: Some(64501),
             far_holder: None,
+            home_asn: Some(64500),
+            home_holder: Some("HOME".into()),
             kind: Kind::Via,
             found_at: 0,
             retired_at: None,

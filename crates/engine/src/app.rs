@@ -226,8 +226,92 @@ fn remove_leftovers(dir: &Path, shared: bool) -> u64 {
     if std::fs::remove_dir_all(&isp).is_ok() { n } else { 0 }
 }
 
-/// An export is made to be shared, so it leaves out the database path (it names the home folder) and the public address.
+/// The first 56 bits of a global IPv6 address, as its top seven bytes.
+fn prefix56(a: std::net::Ipv6Addr) -> Option<[u8; 7]> {
+    let o = a.octets();
+    (o[0] & 0xe0 == 0x20).then(|| o[..7].try_into().unwrap())
+}
+
+/// Each IPv6 address in `text` that lies in `net`, as (start, end) byte offsets. Addresses are found by trying the
+/// runs of hex digits, colons and dots, so one written after a word ("via 2001:db8::1") or in brackets is found too.
+fn v6_in(text: &str, net: [u8; 7]) -> Vec<(usize, usize)> {
+    let mut found = Vec::new();
+    let mut i = 0;
+    while i < text.len() {
+        let rest = &text[i..];
+        let start = rest.find(|c: char| c.is_ascii_hexdigit() || c == ':').map_or(text.len(), |k| i + k);
+        let run = text[start..].find(|c: char| !(c.is_ascii_hexdigit() || c == ':' || c == '.')).map_or(text.len(), |k| start + k);
+        i = run.max(start + 1);
+        let tok = &text[start..run];
+        if tok.matches(':').count() < 2 {
+            continue;
+        }
+        'scan: for a in 0..tok.len() {
+            for b in (a + 2..=tok.len()).rev() {
+                if let Ok(ip) = tok[a..b].parse::<std::net::Ipv6Addr>() {
+                    if ip.octets()[..7] == net {
+                        found.push((start + a, start + b));
+                    }
+                    i = start + b;
+                    break 'scan;
+                }
+            }
+        }
+    }
+    found
+}
+
+/// What stands in for an address of this network's own prefix: a system resolver, a trace hop, or the network.
+fn scrub_v6(v: &mut Value, net: [u8; 7], role: &str) {
+    match v {
+        Value::String(s) => {
+            let spans = v6_in(s, net);
+            if spans.is_empty() {
+                return;
+            }
+            if spans.len() == 1 && spans[0] == (0, s.len()) {
+                *s = role.to_string();
+                return;
+            }
+            let mut out = String::new();
+            let mut at = 0;
+            for (a, b) in spans {
+                out.push_str(&s[at..a]);
+                out.push_str("this network");
+                at = b;
+            }
+            out.push_str(&s[at..]);
+            *s = out;
+        }
+        Value::Array(a) => a.iter_mut().for_each(|x| scrub_v6(x, net, role)),
+        Value::Object(o) => {
+            let own = if o.get("group").and_then(Value::as_str) == Some("system") {
+                "system resolver".to_string()
+            } else if let (Some(ttl), true) = (o.get("ttl").and_then(Value::as_u64), o.contains_key("addrs")) {
+                format!("hop {ttl}")
+            } else {
+                role.to_string()
+            };
+            o.values_mut().for_each(|x| scrub_v6(x, net, &own));
+        }
+        _ => {}
+    }
+}
+
+/// Replaces every address inside this network's own IPv6 /56 (the run's `env.vantage.ipv6`) with what it was: a system
+/// resolver, a trace hop or just "this network". Public addresses and IPv4 stay. Nothing to do without a global address.
+fn scrub_own_prefix(run: &mut Value) {
+    let net =
+        run.pointer("/env/vantage/ipv6").and_then(Value::as_str).and_then(|a| a.parse::<std::net::Ipv6Addr>().ok()).and_then(prefix56);
+    if let Some(net) = net {
+        scrub_v6(run, net, "this network");
+    }
+}
+
+/// An export is made to be shared, so it leaves out the database path (it names the home folder), the public address
+/// and any other address of this network's IPv6 prefix.
 fn leave_out_network(run: &mut Value) {
+    scrub_own_prefix(run);
     if let Some(env) = run.get_mut("env").and_then(Value::as_object_mut) {
         env.remove("db");
         if let Some(v) = env.get_mut("vantage").and_then(Value::as_object_mut) {
@@ -1550,6 +1634,58 @@ pub(crate) mod tests {
         crate::install_crypto_provider();
         let db = std::env::temp_dir().join(format!("recursa-test-{:x}.db", fastrand::u64(..)));
         AppState::open(Some(db), false, crate::caps::Caps::BROWSER).unwrap()
+    }
+
+    fn export_of(run: Value) -> Value {
+        let mut run = run;
+        leave_out_network(&mut run);
+        run
+    }
+
+    #[test]
+    fn an_export_names_the_roles_of_its_own_ipv6_prefix() {
+        let run = json!({
+            "env": { "db": "/x", "vantage": { "ipv4": "198.51.100.7", "ipv6": "2001:db8:aa:bb01::7", "network": { "ip": "2001:db8:aa:bb01::7", "asn": 64500 } } },
+            "resolvers": [
+                { "id": "system-1", "group": "system", "label": "2001:db8:aa:bb02::1", "ipv4": ["192.168.1.1"], "ipv6": ["2001:db8:aa:bb02::1", "fe80::1"] },
+                { "id": "cloudflare", "group": "public", "ipv6": ["2606:4700:4700::1111"] }
+            ],
+            "routes": { "x": { "hops": [
+                { "ttl": 1, "addrs": ["2001:db8:aa:bb09::1"], "private": false },
+                { "ttl": 2, "addrs": ["2001:db8:ab::1"], "private": false },
+                { "ttl": 3, "addrs": ["10.0.0.1"], "private": true }
+            ] } },
+            "notes": [{ "text": "Lookups reached us from 2001:db8:aa:bb01::53 and [2001:db8:aa:bb11::2]:53, not 2606:4700:4700::1111 or 192.168.1.1." }]
+        });
+        let got = export_of(run);
+        assert_eq!(got["env"], json!({ "vantage": { "network": { "asn": 64500 } } }));
+        assert_eq!(got["resolvers"][0]["label"], "system resolver");
+        assert_eq!(got["resolvers"][0]["ipv6"], json!(["system resolver", "fe80::1"]));
+        assert_eq!(got["resolvers"][0]["ipv4"], json!(["192.168.1.1"]));
+        assert_eq!(got["resolvers"][1]["ipv6"], json!(["2606:4700:4700::1111"]));
+        assert_eq!(got["routes"]["x"]["hops"][0]["addrs"], json!(["hop 1"]));
+        // Outside the /56: kept. IPv4, private or not, is kept.
+        assert_eq!(got["routes"]["x"]["hops"][1]["addrs"], json!(["2001:db8:ab::1"]));
+        assert_eq!(got["routes"]["x"]["hops"][2]["addrs"], json!(["10.0.0.1"]));
+        assert_eq!(
+            got["notes"][0]["text"],
+            "Lookups reached us from this network and [this network]:53, not 2606:4700:4700::1111 or 192.168.1.1."
+        );
+    }
+
+    #[test]
+    fn an_export_without_an_ipv6_address_only_loses_the_usual() {
+        let run = json!({
+            "env": { "db": "/x", "vantage": { "ipv4": "198.51.100.7", "ipv6": null } },
+            "resolvers": [{ "group": "system", "ipv6": ["2001:db8:aa:bb02::1"] }]
+        });
+        assert_eq!(
+            export_of(run),
+            json!({ "env": { "vantage": {} }, "resolvers": [{ "group": "system", "ipv6": ["2001:db8:aa:bb02::1"] }] })
+        );
+        // A unique-local or link-local address isn't a prefix to scrub.
+        let run = json!({ "env": { "vantage": { "ipv6": "fd00::7" } }, "a": "fd00::1" });
+        assert_eq!(export_of(run)["a"], "fd00::1");
     }
 
     #[tokio::test]

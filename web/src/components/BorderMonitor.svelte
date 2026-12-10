@@ -31,7 +31,11 @@
   const needsAdmin = $derived(cap === 'needs_admin');
   const unsupported = $derived(cap === 'unsupported');
   const h = $derived(mon.data?.history);
-  const home = $derived(h?.home.holder ? holder(h.home.holder) : h?.home.asn ? `AS${h.home.asn}` : 'your ISP');
+  /** The network a pair was found on; rows from before that was recorded take today's. */
+  const homeOf = (p: BorderPairHistory['pair']) => {
+    if (p.home_holder || p.home_asn) return p.home_holder ? holder(p.home_holder) : `AS${p.home_asn}`;
+    return h?.home.holder ? holder(h.home.holder) : h?.home.asn ? `AS${h.home.asn}` : 'your ISP';
+  };
 
   function chart(ph: BorderPairHistory, since: number, until: number) {
     const vals = ph.points.flatMap((p) => [p.near_ms, p.far_ms]).filter((v): v is number => v != null);
@@ -65,6 +69,7 @@
   function verdict(ph: BorderPairHistory): { text: string; tone: 'wait' | 'ok' | 'warn' } {
     const v = ph.verdict;
     const far = ph.pair.far_holder ? holder(ph.pair.far_holder) : ph.pair.far_asn ? `AS${ph.pair.far_asn}` : 'the next network';
+    const home = homeOf(ph.pair);
     switch (v.kind) {
       case 'collecting':
         return { text: `Collecting, ${v.hours} of 24 h. A verdict needs a full day of hourly samples.`, tone: 'wait' };
@@ -78,6 +83,7 @@
   }
   const kindText = (ph: BorderPairHistory) => {
     const far = ph.pair.far_holder ? holder(ph.pair.far_holder) : ph.pair.far_asn ? `AS${ph.pair.far_asn}` : 'an unnamed network';
+    const home = homeOf(ph.pair);
     return ph.pair.kind === 'direct' ? `${home} to ${far}, reached directly` : `${home} to ${far}, on the way to ${name(ph.pair.cdn)}`;
   };
   /** The CDN as the roll call names it; the benchmark's own labels ("anycast control") are about steering, not this. */
@@ -124,6 +130,7 @@
         {#each h.pairs as ph (ph.pair.id)}
           {@const c = chart(ph, h.since, h.until)}
           {@const v = verdict(ph)}
+          {@const home = homeOf(ph.pair)}
           <section class="card panel">
             <div class="ch">
               <span class="cdn"><CdnLogo id={ph.pair.cdn} name={name(ph.pair.cdn)} />{name(ph.pair.cdn)}</span>
