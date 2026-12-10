@@ -47,6 +47,8 @@ const FRESH_MS: i64 = 7 * 86_400_000;
 const NAME_MAX_AGE_MS: i64 = 30 * 86_400_000;
 /// The biggest download taken, compressed or unpacked.
 pub(super) const BODY_MAX: usize = 256 << 20;
+/// Minutes to wait before each new try of a PeeringDB sync that failed.
+const PDB_RETRY_MIN: [u64; 3] = [2, 10, 60];
 pub(crate) const RDNS: &str = "netmap.rdns";
 
 enum Via {
@@ -410,13 +412,25 @@ pub(crate) fn refresh_in_background(app: &Arc<AppState>) {
         }
         // A database synced before the network names were added has everything else: the sync asks only that table in full.
         if app.store.get::<bool>(pdb::ACCEPTED) == Some(true) && (stale(Pdb::last_sync(&app.store)) || !Pdb::net_synced(&app.store)) {
-            let Some(_fetching) = FlagGuard::claim(&app.netmap.fetching) else { return };
             let fetch = |url: String| {
                 let app = app.clone();
                 async move { get(&app, url, true).await }
             };
-            if let Err(e) = pdb::sync(&app.store, fetch, pdb::PAUSE).await {
-                eprintln!("PeeringDB sync stopped: {e}");
+            // A sync that fails (a rate limit, a dropped link) is tried again: the tables already stored are asked
+            // only for what changed, so a retry costs little.
+            for wait in PDB_RETRY_MIN.iter().map(Some).chain([None]) {
+                {
+                    let Some(_fetching) = FlagGuard::claim(&app.netmap.fetching) else { return };
+                    match pdb::sync(&app.store, fetch, pdb::PAUSE).await {
+                        Ok(()) => return,
+                        Err(e) => eprintln!("PeeringDB sync stopped: {e}"),
+                    }
+                }
+                let Some(min) = wait else { return };
+                tokio::time::sleep(Duration::from_secs(min * 60)).await;
+                if app.store.get::<bool>(pdb::ACCEPTED) != Some(true) {
+                    return;
+                }
             }
         }
     });
