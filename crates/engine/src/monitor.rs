@@ -76,6 +76,7 @@ pub fn spawn(app: Arc<AppState>) -> JoinHandle<()> {
         let mut owner: Option<lock::Guard> = None;
         let mut seen = None;
         let mut watch = GapWatch::default();
+        let mut seen_gen = *app.network.borrow();
         // When every monitored resolver's egress was last looked up.
         let mut egress_at = 0i64;
         let mut egress_tried = 0i64;
@@ -91,6 +92,13 @@ pub fn spawn(app: Arc<AppState>) -> JoinHandle<()> {
                 app.reload_monitors();
             }
             let cfg = app.monitor.borrow().clone();
+            // Another network: nothing is attributed across the change, so start as if switched on again.
+            if std::mem::replace(&mut seen_gen, *app.network.borrow()) != seen_gen {
+                spread = Spread::default();
+                watch = GapWatch::default();
+                (egress_at, egress_tried) = (0, 0);
+                app.monitor_egress_asked.store(false, Ordering::Relaxed);
+            }
             if !cfg.enabled {
                 // Let another Recursa process monitor this database instead; switched on again, start afresh.
                 owner = None;

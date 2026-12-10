@@ -219,7 +219,7 @@ export async function confirmAction(message: string, ok: string): Promise<boolea
 }
 
 /** Desktop only: app menu commands (`go:/path`, `export:csv`, …) and monitoring toggled from the menu bar. */
-export function onDesktop(event: 'recursa:menu' | 'recursa:monitor', f: (payload: string) => void) {
+export function onDesktop(event: 'recursa:menu' | 'recursa:monitor' | 'recursa:network', f: (payload: string) => void) {
   if (desktop) listen<string>(event, (e) => f(e.payload));
 }
 

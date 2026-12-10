@@ -531,6 +531,10 @@ export interface Env {
   kernel_rx: boolean;
   calibration: Calibration | null;
   vantage: Vantage | null;
+  /** Bumped by the engine when it read the network again after a change. */
+  net_gen?: number;
+  /** False when the last look found no gateway and no resolver. */
+  online?: boolean;
   system: string[];
   db: string;
   /** Whether a trace route can run here: as the user on macOS and Windows, with CAP_NET_RAW or root on Linux. */

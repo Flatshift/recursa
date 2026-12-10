@@ -142,6 +142,39 @@ pub(crate) fn default_gateway() -> Option<IpAddr> {
     gateway_platform()
 }
 
+/// The default route's gateway and interface. One command on macOS, where this is read every few seconds.
+#[cfg(target_os = "macos")]
+pub(crate) fn default_route() -> (Option<IpAddr>, Option<String>) {
+    let Ok(out) = std::process::Command::new("/sbin/route").args(["-n", "get", "default"]).output() else { return (None, None) };
+    let text = String::from_utf8_lossy(&out.stdout);
+    let field = |name: &str| text.lines().find_map(|l| l.trim().strip_prefix(name)).map(str::trim);
+    (field("gateway:").and_then(parse_addr), field("interface:").map(str::to_string))
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn default_route() -> (Option<IpAddr>, Option<String>) {
+    (default_gateway(), link().and_then(|l| l["interface"].as_str().map(str::to_string)))
+}
+
+/// The gateway's link-layer address as the ARP table has it, `None` when there is no entry (often just after a change) or
+/// this platform isn't read yet.
+pub(crate) fn gateway_link_address(gateway: IpAddr) -> Option<String> {
+    link_address_platform(gateway)
+}
+
+#[cfg(target_os = "macos")]
+fn link_address_platform(gateway: IpAddr) -> Option<String> {
+    let out = std::process::Command::new("/usr/sbin/arp").args(["-n", &gateway.to_string()]).output().ok()?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    let mac = text.split_once(" at ")?.1.split_whitespace().next()?;
+    (mac != "(incomplete)").then(|| mac.to_string())
+}
+
+#[cfg(not(target_os = "macos"))]
+fn link_address_platform(_gateway: IpAddr) -> Option<String> {
+    None
+}
+
 #[cfg(target_os = "macos")]
 fn gateway_platform() -> Option<IpAddr> {
     let out = std::process::Command::new("/sbin/route").args(["-n", "get", "default"]).output().ok()?;

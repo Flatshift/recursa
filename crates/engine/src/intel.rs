@@ -280,6 +280,11 @@ impl Intel {
         out
     }
 
+    /// The network part of [`Intel::vantage`] for an address already known, for asking again when it came back without an AS.
+    pub async fn network_of(&self, ip: IpAddr) -> Value {
+        self.ip_info(ip).await
+    }
+
     async fn vantage_dns(&self) -> (Option<IpAddr>, Option<IpAddr>) {
         let ask = |server: &'static str, qtype: u16| {
             tokio::task::spawn_blocking(move || -> Option<IpAddr> {

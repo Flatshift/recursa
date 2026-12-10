@@ -131,6 +131,14 @@ pub fn install(app: &AppHandle, hidden: bool) -> tauri::Result<()> {
             let _ = handle.emit("recursa:monitor", ());
         }
     });
+    // The network changed: the UI reads the environment again.
+    let mut network = state.network.subscribe();
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        while network.changed().await.is_ok() {
+            let _ = handle.emit("recursa:network", ());
+        }
+    });
     app.on_menu_event(|app, event| on_menu(app, event.id().as_ref()));
     #[cfg(target_os = "macos")]
     watch_system_appearance(app);
