@@ -261,7 +261,8 @@ impl Store {
              CREATE TABLE IF NOT EXISTS border_pair(
                id INTEGER PRIMARY KEY, cdn TEXT NOT NULL, target TEXT NOT NULL,
                near TEXT NOT NULL, near_ttl INTEGER NOT NULL, far TEXT NOT NULL, far_ttl INTEGER NOT NULL,
-               far_asn INTEGER, far_holder TEXT, kind TEXT NOT NULL, found_at INTEGER NOT NULL, retired_at INTEGER);
+               far_asn INTEGER, far_holder TEXT, kind TEXT NOT NULL, found_at INTEGER NOT NULL, retired_at INTEGER,
+               home_asn INTEGER, home_holder TEXT);
              CREATE TABLE IF NOT EXISTS border_sample(
                ts INTEGER NOT NULL, pair INTEGER NOT NULL, near_ms REAL, far_ms REAL);
              CREATE INDEX IF NOT EXISTS border_sample_ts ON border_sample(ts);
@@ -307,6 +308,14 @@ impl Store {
             }
             // Another process may add the column between the check and this.
             if let Err(e) = conn.execute_batch("ALTER TABLE runs ADD COLUMN saved INTEGER NOT NULL DEFAULT 0")
+                && !e.to_string().contains("duplicate column")
+            {
+                return Err(e);
+            }
+        }
+        // The network a border pair was found on; pairs from before have none. Another process may add the columns.
+        for sql in ["ALTER TABLE border_pair ADD COLUMN home_asn INTEGER", "ALTER TABLE border_pair ADD COLUMN home_holder TEXT"] {
+            if let Err(e) = conn.execute_batch(sql)
                 && !e.to_string().contains("duplicate column")
             {
                 return Err(e);
@@ -870,8 +879,8 @@ impl Store {
     pub fn border_insert_pair(&self, p: &Pair) -> i64 {
         let c = self.conn.lock().unwrap();
         let r = c.execute(
-            "INSERT INTO border_pair(cdn, target, near, near_ttl, far, far_ttl, far_asn, far_holder, kind, found_at, retired_at)
-             VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
+            "INSERT INTO border_pair(cdn, target, near, near_ttl, far, far_ttl, far_asn, far_holder, kind, found_at, retired_at, home_asn, home_holder)
+             VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)",
             params![
                 p.cdn,
                 p.target.to_string(),
@@ -883,7 +892,9 @@ impl Store {
                 p.far_holder,
                 p.kind.as_str(),
                 p.found_at,
-                p.retired_at
+                p.retired_at,
+                p.home_asn,
+                p.home_holder
             ],
         );
         match r {
@@ -905,7 +916,7 @@ impl Store {
     pub fn border_pairs(&self, since: i64) -> Vec<Pair> {
         let c = self.rd();
         c.prepare(
-            "SELECT id, cdn, target, near, near_ttl, far, far_ttl, far_asn, far_holder, kind, found_at, retired_at
+            "SELECT id, cdn, target, near, near_ttl, far, far_ttl, far_asn, far_holder, kind, found_at, retired_at, home_asn, home_holder
              FROM border_pair WHERE retired_at IS NULL OR retired_at >= ?1 ORDER BY id",
         )
         .and_then(|mut q| {
@@ -924,6 +935,8 @@ impl Store {
                     kind: Kind::parse(&r.get::<_, String>(9)?),
                     found_at: r.get(10)?,
                     retired_at: r.get(11)?,
+                    home_asn: r.get(12)?,
+                    home_holder: r.get(13)?,
                 }))
             })
             .map(|it| it.filter_map(Result::ok).flatten().collect::<Vec<_>>())
@@ -1389,6 +1402,8 @@ pub(crate) mod tests {
             far_ttl: 4,
             far_asn: Some(64501),
             far_holder: Some("TRANSIT".into()),
+            home_asn: Some(64500),
+            home_holder: Some("HOME".into()),
             kind: Kind::Via,
             found_at: 1_000,
             retired_at: None,
@@ -1402,6 +1417,11 @@ pub(crate) mod tests {
         let all = store.border_pairs(0);
         assert_eq!(all.iter().map(|p| (p.id, p.retired_at)).collect::<Vec<_>>(), [(a, Some(2_000)), (b, None)]);
         assert_eq!((all[0].far.to_string(), all[0].kind, all[0].far_holder.as_deref()), ("203.0.113.5".into(), Kind::Via, Some("TRANSIT")));
+        assert_eq!((all[0].home_asn, all[0].home_holder.as_deref()), (Some(64500), Some("HOME")));
+        // A row from before the columns existed reads back with none.
+        store.conn.lock().unwrap().execute("UPDATE border_pair SET home_asn = NULL, home_holder = NULL WHERE id = ?1", params![b]).unwrap();
+        let old = &store.border_pairs(0)[1];
+        assert_eq!((old.home_asn, old.home_holder.as_deref()), (None, None));
         // Only the pair in use, past the retirement.
         assert_eq!(store.border_pairs(3_000).iter().map(|p| p.id).collect::<Vec<_>>(), [b]);
 

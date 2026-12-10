@@ -1,4 +1,5 @@
 // What the map says in words, shared by the graph, the table and the claim cards so the three never disagree.
+import { netName } from './format';
 import type { MapRun, NetEvidence, NetGroup, NetLink, NetClaim, NetTarget, Trace } from './types';
 
 /** How a hand-off crossed, as the edge label and the table cell read it. */
@@ -125,3 +126,13 @@ export function leavesAt(near: NetGroup | null): string {
   const last = [...near.members].sort((a, b) => b.ttl - a.ttl)[0];
   return last?.addr ?? '';
 }
+
+/** A network as the map or the vantage names it. */
+type Net = { asn?: number | null; holder?: string | null; brand?: string | null };
+
+/** The map was made on another network than this one: both are known and differ. */
+export const otherNetwork = (made: Net | null | undefined, now: Net | null | undefined): boolean =>
+  made?.asn != null && now?.asn != null && made.asn !== now.asn;
+
+/** "Name (ASn)" for a network, or just "ASn" when it has no name. */
+export const netLabel = (n: Net): string => (netName(n) ? `${netName(n)} (AS${n.asn})` : `AS${n.asn}`);

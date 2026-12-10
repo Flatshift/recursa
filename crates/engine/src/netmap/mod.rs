@@ -142,6 +142,8 @@ pub struct Skipped {
 pub struct You {
     pub asn: Option<u32>,
     pub holder: Option<String>,
+    /// The name PeeringDB gives the network, once the user has allowed it. Runs from before this was kept have none.
+    pub brand: Option<String>,
     /// Who the number is registered to, when that is another organisation than the name (see `Group::owner`).
     pub owner: Option<String>,
     pub city: Option<String>,
@@ -233,9 +235,17 @@ pub fn datasets(store: &crate::store::Store) -> Datasets {
     }
 }
 
-/// The stored run as JSON, as it was saved.
+/// The stored run as JSON, as it was saved. A run kept before the network's PeeringDB name was, or before the names
+/// arrived, is given the name as it reads now.
 pub fn last(store: &crate::store::Store) -> Option<serde_json::Value> {
-    serde_json::from_str(&store.netmap_last()?.1).ok()
+    let mut run: serde_json::Value = serde_json::from_str(&store.netmap_last()?.1).ok()?;
+    if run["you"]["brand"].is_null()
+        && store.get::<bool>(pdb::ACCEPTED) == Some(true)
+        && let Some(name) = run["you"]["asn"].as_u64().and_then(|a| pdb::net_name(store, a as u32))
+    {
+        run["you"]["brand"] = name.into();
+    }
+    Some(run)
 }
 
 /// The traces of the stored run, when it is under a week old: the border monitor finds its pairs in them rather than
@@ -690,7 +700,8 @@ pub(crate) async fn run(app: &Arc<AppState>) -> Result<MapRun, String> {
     *app.netmap.progress.lock().unwrap() = None;
     ensure_pfx2as(app).await?;
     let roll = app.run_roll_call().await;
-    let you = You { asn: roll.you.asn, holder: roll.you.holder.clone(), owner: None, city: roll.you.city.clone() };
+    let brand = roll.you.asn.filter(|_| app.store.get::<bool>(pdb::ACCEPTED) == Some(true)).and_then(|a| pdb::net_name(&app.store, a));
+    let you = You { asn: roll.you.asn, holder: roll.you.holder.clone(), brand, owner: None, city: roll.you.city.clone() };
     let coords = roll.you.lat.zip(roll.you.lon);
     let ipv6 = app.v6_works().await;
     let a = app.clone();

@@ -698,8 +698,8 @@ export interface MonitorOutage {
   cut: boolean;
 }
 
-/** A stretch with no counted cycle: the machine slept, or Recursa stalled. */
-export type MonitorGap = [number, number, 'sleep' | 'stall'];
+/** A stretch with no counted cycle: the machine slept, Recursa stalled, or the machine moved to another network. */
+export type MonitorGap = [number, number, 'sleep' | 'stall' | 'network'];
 
 export interface MonitorHist {
   resolver_id: string;
@@ -1235,7 +1235,7 @@ export interface NetDatasets {
 export interface MapRun {
   ts: number;
   elapsed_ms: number;
-  you: { asn: number | null; holder: string | null; owner: string | null; city: string | null };
+  you: { asn: number | null; holder: string | null; brand?: string | null; owner: string | null; city: string | null };
   /** An IPv6 trace says whether its route crosses the same networks as the IPv4 one; null for IPv4. */
   traces: { target: NetTarget; trace: Trace; same_route: boolean | null }[];
   /** The run traced over IPv6 too. */
@@ -1282,6 +1282,9 @@ interface BorderPair {
   far_ttl: number;
   far_asn: number | null;
   far_holder: string | null;
+  /** The network the pair was found on; null for pairs recorded before this was kept. */
+  home_asn: number | null;
+  home_holder: string | null;
   kind: 'direct' | 'via';
   found_at: number;
   retired_at: number | null;

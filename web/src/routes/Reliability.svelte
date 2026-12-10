@@ -82,8 +82,8 @@
   });
 
   // ---- The record, as the over-time chart takes it: one cell per column of the window, up to now. ----
-  const GAP_LABEL = { sleep: 'Computer asleep', stall: 'Recursa stalled' };
-  const GAP_MOSTLY = { sleep: 'Computer mostly asleep', stall: 'Recursa mostly stalled' };
+  const GAP_LABEL = { sleep: 'Computer asleep', stall: 'Recursa stalled', network: 'Network changed' };
+  const GAP_MOSTLY = { sleep: 'Computer mostly asleep', stall: 'Recursa mostly stalled', network: 'Network changed' };
   const record = $derived.by(() => {
     const h = mon.data?.history;
     if (!h || !watched.length) return null;
@@ -184,11 +184,12 @@
     // A cell mostly slept through counts too, though a brief wake left a check or two in it.
     const why = Array.from({ length: elapsed }, (_, i) => gapCause(h.gaps, h.since + i * h.cell, Math.min(Date.now(), h.since + (i + 1) * h.cell)) ?? (seen.has(i) ? null : 'off'));
     const hoursOf = (cause: string) => Math.round((why.filter((w) => w === cause).length * h.cell) / 3_600_000);
-    const [asleepH, stalledH, offH] = [hoursOf('sleep'), hoursOf('stall'), hoursOf('off')];
-    const blankH = asleepH + stalledH + offH;
+    const [asleepH, stalledH, movedH, offH] = [hoursOf('sleep'), hoursOf('stall'), hoursOf('network'), hoursOf('off')];
+    const blankH = asleepH + stalledH + movedH + offH;
     const reasons = [
       asleepH ? ['this computer was asleep', asleepH] as const : null,
       stalledH ? ['Recursa was stalled', stalledH] as const : null,
+      movedH ? ['this computer was between networks', movedH] as const : null,
       offH ? ["Recursa wasn't running", offH] as const : null,
     ].filter((r) => r != null);
     const blankWhy = reasons.length === 1 ? reasons[0][0] : list(reasons.map(([what, n]) => `${what} for about ${plural(n, 'hour')}`));
@@ -385,7 +386,7 @@
             <span><i class="sw-band"></i>Variation: half, nine in ten</span>
             <span><i class="sw-loss"><b class="w"></b><b class="s"></b><b class="c"></b></i>Unanswered: some, most, all</span>
             <span><i class="sw-out"></i>Down</span>
-            <span><i class="sw-gap"></i>No checks, asleep or stalled</span>
+            <span><i class="sw-gap"></i>No checks, asleep, stalled or network changed</span>
             <span><i class="sw-gap brief"></i>The same, briefly</span>
             <span><i class="sw-shared"></i>Not counted: several operators failed at once</span>
             <span><i class="sw-thin"></i>Mostly unmeasured</span>

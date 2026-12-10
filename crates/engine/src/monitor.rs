@@ -77,6 +77,8 @@ pub fn spawn(app: Arc<AppState>) -> JoinHandle<()> {
         let mut seen = None;
         let mut watch = GapWatch::default();
         let mut seen_gen = *app.network.borrow();
+        // A cycle has been counted since switched on: only then does a network change leave a gap.
+        let mut cycled = false;
         // When every monitored resolver's egress was last looked up.
         let mut egress_at = 0i64;
         let mut egress_tried = 0i64;
@@ -95,11 +97,17 @@ pub fn spawn(app: Arc<AppState>) -> JoinHandle<()> {
             // Another network: nothing is attributed across the change, so start as if switched on again.
             if std::mem::replace(&mut seen_gen, *app.network.borrow()) != seen_gen {
                 spread = Spread::default();
-                watch = GapWatch::default();
+                if cfg.enabled && cycled {
+                    // Failures around the move aren't an outage: the gap runs to the first cycle on the new network.
+                    watch.network_changed(reading());
+                } else {
+                    watch = GapWatch::default();
+                }
                 (egress_at, egress_tried) = (0, 0);
                 app.monitor_egress_asked.store(false, Ordering::Relaxed);
             }
             if !cfg.enabled {
+                cycled = false;
                 // Let another Recursa process monitor this database instead; switched on again, start afresh.
                 owner = None;
                 spread = Spread::default();
@@ -193,6 +201,7 @@ pub fn spawn(app: Arc<AppState>) -> JoinHandle<()> {
             });
             spread.done(now, resolvers.len(), every, all);
             app.store.monitor_record(&rows);
+            cycled = true;
             if let Some(gap) = gap {
                 let ended = rows.first().map_or_else(bench::now_ms, |r| r.ts);
                 let started = bench::now_ms() - (after.total.saturating_sub(gap.since) / 1_000_000) as i64;
@@ -1345,13 +1354,17 @@ mod tests {
         store.monitor_record(&rows_of("alpha", t0, true, None));
         store.monitor_gap(t0 - 2 * HOUR_MS, t0 - HOUR_MS, GapCause::Sleep);
         store.monitor_gap(t0 + 1000, t0 + 2000, GapCause::Stall);
+        store.monitor_gap(t0 + 3000, t0 + 4000, GapCause::Network);
         let got = from_store(&store, 3, t0 + HOUR_MS);
-        assert_eq!(got["gaps"], json!([[t0 - 2 * HOUR_MS, t0 - HOUR_MS, "sleep"], [t0 + 1000, t0 + 2000, "stall"]]));
+        assert_eq!(
+            got["gaps"],
+            json!([[t0 - 2 * HOUR_MS, t0 - HOUR_MS, "sleep"], [t0 + 1000, t0 + 2000, "stall"], [t0 + 3000, t0 + 4000, "network"]])
+        );
         // A gap that ended before the window isn't listed.
         let (since, _) = window(1, t0 + HOUR_MS - 1);
-        assert_eq!(store.monitor_gaps(since), [(t0 + 1000, t0 + 2000, "stall".to_owned())]);
+        assert_eq!(store.monitor_gaps(since), [(t0 + 1000, t0 + 2000, "stall".to_owned()), (t0 + 3000, t0 + 4000, "network".to_owned())]);
         store.monitor_prune(0, t0);
-        assert_eq!(store.monitor_gaps(0).len(), 1);
+        assert_eq!(store.monitor_gaps(0).len(), 2);
         store.monitor_clear();
         assert!(store.monitor_gaps(0).is_empty());
         drop(store);

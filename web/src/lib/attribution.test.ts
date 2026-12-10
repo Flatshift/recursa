@@ -49,6 +49,10 @@ describe('gapCause', () => {
     const gaps: MonitorGap[] = [[0, HOUR / 4, 'sleep'], [HOUR / 4, HOUR, 'stall']];
     expect(gapCause(gaps, 0, HOUR)).toBe('stall');
   });
+  it('names a network change', () => {
+    expect(gapCause([[0, HOUR / 4, 'network']], 0, HOUR)).toBeNull();
+    expect(gapCause([[0, HOUR * 0.75, 'network']], 0, HOUR)).toBe('network');
+  });
 });
 
 describe('ownSuccess', () => {

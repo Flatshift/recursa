@@ -22,9 +22,10 @@ export function cellClass(c: MonitorCell | undefined, cellMs: number, from = -In
 /** Why most of a cell went unmeasured: the cause with more of the gap time, when gaps fill at least half of `[start, end)`. */
 export function gapCause(gaps: MonitorGap[], start: number, end: number): MonitorGap[2] | null {
   const lost = (cause: MonitorGap[2]) => gaps.reduce((ms, g) => (g[2] === cause ? ms + Math.max(0, Math.min(g[1], end) - Math.max(g[0], start)) : ms), 0);
-  const [sleep, stall] = [lost('sleep'), lost('stall')];
-  if (sleep + stall <= 0 || sleep + stall < (end - start) / 2) return null;
-  return sleep >= stall ? 'sleep' : 'stall';
+  const by = (['sleep', 'stall', 'network'] as const).map((c) => [c, lost(c)] as const);
+  const total = by.reduce((ms, [, t]) => ms + t, 0);
+  if (total <= 0 || total < (end - start) / 2) return null;
+  return by.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
 }
 
 /** The headline answered share: outside shared cycles, falling back to the raw one. */
