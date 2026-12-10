@@ -24,6 +24,49 @@ const HOUR: i64 = 3_600_000;
 /// Largest response body we accept from any source.
 const MAX_BODY: usize = 16 << 20;
 
+/// Whether IPv6 carries traffic from this computer, as `vantage["v6"]` says it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum V6State {
+    /// An address and a route, and something answered over IPv6.
+    Works,
+    /// An address and a route, but nothing answered over IPv6.
+    Dead,
+    /// No global IPv6 address or route.
+    Missing,
+}
+
+impl V6State {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            V6State::Works => "works",
+            V6State::Dead => "dead",
+            V6State::Missing => "none",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        Some(match s {
+            "works" => V6State::Works,
+            "dead" => V6State::Dead,
+            "none" => V6State::Missing,
+            _ => return None,
+        })
+    }
+
+    /// The `ipv6_reachable` flag stored runs and the UI read.
+    pub fn reachable(self) -> bool {
+        self == V6State::Works
+    }
+}
+
+/// The system resolvers to use given the IPv6 state. Where IPv6 doesn't work the IPv6 ones are dropped: they can't be
+/// reached and each costs its timeouts before an IPv4 one is tried. An all-IPv6 list stays as it is, since nothing else
+/// would be left to ask.
+fn usable_system(state: V6State, system: &[IpAddr]) -> Vec<IpAddr> {
+    let v4: Vec<IpAddr> = system.iter().copied().filter(IpAddr::is_ipv4).collect();
+    if state == V6State::Works || v4.is_empty() { system.to_vec() } else { v4 }
+}
+
 pub struct Intel {
     http: reqwest::Client,
     /// HTTP/1.1 only, for the Check My DNS websocket ([`crate::rov`]).
@@ -108,7 +151,12 @@ fn feed_hosts(text: &str) -> impl Iterator<Item = String> + '_ {
 
 impl Intel {
     pub fn new(store: Arc<Store>, measuring: Arc<AtomicBool>, system: Arc<RwLock<Vec<IpAddr>>>) -> Self {
-        let http = reqwest::Client::builder().user_agent(crate::USER_AGENT).timeout(Duration::from_secs(12)).build().expect("http client");
+        let http = reqwest::Client::builder()
+            .user_agent(crate::USER_AGENT)
+            .timeout(Duration::from_secs(12))
+            .connect_timeout(Duration::from_secs(3))
+            .build()
+            .expect("http client");
         let fetches = Arc::new(tokio::sync::RwLock::new(()));
         Intel { http, ws: crate::rov::client(), store, measuring, system, permits: Semaphore::new(8), fetches }
     }
@@ -257,7 +305,14 @@ impl Intel {
     /// The client's public addresses plus their networks. HTTPS first; OpenDNS's
     /// myip over plain DNS as a fallback.
     pub async fn vantage(&self) -> Value {
-        let (v4, v6) = tokio::join!(self.trace_ip("https://1.1.1.1"), self.trace_ip("https://[2606:4700:4700::1111]"));
+        let (v4, state) = tokio::join!(self.trace_ip("https://1.1.1.1"), self.v6_state());
+        // The IPv6 address is only worth a fetch where IPv6 carries traffic; a failed fetch leaves the state as it is.
+        let v6 = if state == V6State::Works { self.trace_ip("https://[2606:4700:4700::1111]").await } else { None };
+        // The system list is trimmed before the Team Cymru lookups below, which go through it.
+        {
+            let mut system = self.system.write().unwrap();
+            *system = usable_system(state, &system);
+        }
         let (v4, v6, country) = match (v4, v6) {
             (None, None) => {
                 let (v4, v6) = self.vantage_dns().await;
@@ -268,9 +323,7 @@ impl Intel {
                 (v4.map(|t| t.0), v6.map(|t| t.0), country)
             }
         };
-        // With no address found at all the lookup failed, which says nothing about IPv6: unknown, not absent.
-        let v6_reachable = (v4.is_some() || v6.is_some()).then_some(v6.is_some());
-        let mut out = json!({ "ipv4": v4.map(|i| i.to_string()), "ipv6": v6.map(|i| i.to_string()), "ipv6_reachable": v6_reachable });
+        let mut out = json!({ "ipv4": v4.map(|i| i.to_string()), "ipv6": v6.map(|i| i.to_string()), "ipv6_reachable": state.reachable(), "v6": state.as_str() });
         if let Some(ip) = v4.or(v6) {
             out["network"] = self.ip_info(ip).await;
         }
@@ -283,6 +336,36 @@ impl Intel {
     /// The network part of [`Intel::vantage`] for an address already known, for asking again when it came back without an AS.
     pub async fn network_of(&self, ip: IpAddr) -> Value {
         self.ip_info(ip).await
+    }
+
+    /// Whether IPv6 works from here. With an address and a route, four attempts run at once, each capped at 1.5 s: a DNS
+    /// query to each of two public resolvers and a TCP connect to each one's port 443 (some networks block outbound UDP 53).
+    /// Any success is `Works`; a link that has the address but passes nothing is `Dead`.
+    pub async fn v6_state(&self) -> V6State {
+        if !tokio::task::spawn_blocking(crate::net::ipv6_route).await.unwrap_or(false) {
+            return V6State::Missing;
+        }
+        const WAIT: Duration = Duration::from_millis(1500);
+        let udp = |server: &'static str| {
+            tokio::task::spawn_blocking(move || -> Option<()> {
+                let addr: SocketAddr = server.parse().ok()?;
+                let mut x = UdpX::connect(addr).ok()?;
+                dns::ask_msg(&mut x, &QuerySpec::new("example.com", dns::TYPE_A), WAIT).ok().map(drop)
+            })
+        };
+        let tcp = |server: &'static str| {
+            tokio::task::spawn_blocking(move || -> Option<()> {
+                let addr: SocketAddr = server.parse().ok()?;
+                std::net::TcpStream::connect_timeout(&addr, WAIT).ok().map(drop)
+            })
+        };
+        let (a, b, c, d) = tokio::join!(
+            udp("[2606:4700:4700::1111]:53"),
+            udp("[2001:4860:4860::8888]:53"),
+            tcp("[2606:4700:4700::1111]:443"),
+            tcp("[2001:4860:4860::8888]:443")
+        );
+        if [a, b, c, d].into_iter().any(|r| r.ok().flatten().is_some()) { V6State::Works } else { V6State::Dead }
     }
 
     async fn vantage_dns(&self) -> (Option<IpAddr>, Option<IpAddr>) {
@@ -590,6 +673,26 @@ pub fn curated_incidents() -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_v6_state_sets_the_reachable_flag() {
+        assert!(V6State::Works.reachable());
+        assert!(!V6State::Dead.reachable());
+        assert!(!V6State::Missing.reachable());
+        for s in [V6State::Works, V6State::Dead, V6State::Missing] {
+            assert_eq!(V6State::parse(s.as_str()), Some(s));
+        }
+        assert_eq!(V6State::parse("maybe"), None);
+    }
+
+    #[test]
+    fn a_link_without_ipv6_drops_ipv6_resolvers_unless_none_is_left() {
+        let ips: Vec<IpAddr> = ["fe80::1", "192.168.1.1", "2001:db8::53"].iter().map(|s| s.parse().unwrap()).collect();
+        assert_eq!(usable_system(V6State::Dead, &ips), [ips[1]]);
+        assert_eq!(usable_system(V6State::Missing, &ips), [ips[1]]);
+        assert_eq!(usable_system(V6State::Dead, &[ips[0], ips[2]]), [ips[0], ips[2]]);
+        assert_eq!(usable_system(V6State::Works, &ips), ips);
+    }
 
     #[test]
     fn feed_lines_give_usable_hosts() {

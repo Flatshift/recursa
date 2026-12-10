@@ -425,22 +425,6 @@ pub(crate) fn refresh_in_background(app: &Arc<AppState>) {
 // A run
 // ---------------------------------------------------------------------------------------------
 
-/// Whether this computer has a global IPv6 route. Connecting a UDP socket only picks the route and the source address:
-/// no packet is sent.
-fn ipv6_route() -> bool {
-    let Ok(sock) = std::net::UdpSocket::bind("[::]:0") else { return false };
-    if sock.connect("[2001:4860:4860::8888]:53").is_err() {
-        return false;
-    }
-    match sock.local_addr() {
-        Ok(std::net::SocketAddr::V6(a)) => {
-            let ip = a.ip();
-            !(ip.is_unspecified() || ip.is_loopback() || ip.is_unique_local() || ip.is_unicast_link_local())
-        }
-        _ => false,
-    }
-}
-
 /// The first IPv4 address of `host`.
 fn first_a(res: &Resolve, host: &str) -> Result<IpAddr, String> {
     let m = res.query(host, dns::TYPE_A)?;
@@ -689,11 +673,11 @@ pub(crate) async fn run(app: &Arc<AppState>) -> Result<MapRun, String> {
     let roll = app.run_roll_call().await;
     let you = You { asn: roll.you.asn, holder: roll.you.holder.clone(), owner: None, city: roll.you.city.clone() };
     let coords = roll.you.lat.zip(roll.you.lon);
+    let ipv6 = app.v6_works().await;
     let a = app.clone();
     let res = Resolve::new(app.system.read().unwrap().clone());
     let (targets, mut skipped, pfx, pdb, ipv6) = tokio::task::spawn_blocking(move || {
         let system = a.system.read().unwrap().clone();
-        let ipv6 = ipv6_route();
         let (targets, skipped) = resolve_targets(&Resolve::new(system.clone()), &system, &roll, ipv6);
         // PeeringDB tables already on disk stay unused while the user has it off.
         let pdb = if a.store.get::<bool>(pdb::ACCEPTED) == Some(true) { Pdb::load(&a.store) } else { Pdb::default() };

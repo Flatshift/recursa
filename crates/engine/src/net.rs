@@ -13,6 +13,22 @@ use std::net::{IpAddr, SocketAddr, TcpStream};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
+/// Whether this computer has a global IPv6 route and source address. Connecting a UDP socket only picks the route and the
+/// source address: no packet is sent.
+pub(crate) fn ipv6_route() -> bool {
+    let Ok(sock) = std::net::UdpSocket::bind("[::]:0") else { return false };
+    if sock.connect("[2001:4860:4860::8888]:53").is_err() {
+        return false;
+    }
+    match sock.local_addr() {
+        Ok(SocketAddr::V6(a)) => {
+            let ip = a.ip();
+            !(ip.is_unspecified() || ip.is_loopback() || ip.is_unique_local() || ip.is_unicast_link_local())
+        }
+        _ => false,
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Transport {
