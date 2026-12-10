@@ -331,10 +331,12 @@
       <p>
         Some routers, firewalls and Wi-Fi access points answer outbound port-53 traffic themselves and do not tell you (DNAT
         rules, or AP features such as UniFi DNS Assistance). Recursa uses two independent signals. First, it times TCP handshakes
-        to the address of each resolver. This gives the real network round trip, and no real answer can be faster. Second, it
+        to the address of each resolver. This gives the real network round trip, and no real answer can be faster. In the check before a run, an answer
+        that beats the handshake counts only if it does so again on a second measurement, and a single resolver doing so is not
+        reported when TCP port 53 reaches it and no device on your network names itself. Second, it
         reads the IP TTL of each answer. A public resolver is many router hops away. An answer that crossed zero or one hop came
         from your local network, whatever its source address is. The system resolver is the one exception: an ISP's own
-        resolver can be that near. When the port-53 check finds that DNS reaches resolvers directly, Recursa does not flag the
+        resolver can be that near. Unless the port-53 check finds DNS intercepted, Recursa does not flag the
         system resolver on its hop count.
       </p>
       <p>
@@ -478,8 +480,8 @@
         </li>
         <li>
           <b>Peering map:</b> each router's network is read on this computer from <a href="https://www.caida.org/catalog/datasets/routeviews-prefix2as/" target="_blank" rel="noreferrer">CAIDA's prefix-to-AS table</a>,
-          fetched once a day. The IPv6 table (routeviews6-prefix2as) is fetched alongside it. Destinations are traced over IPv6 as well when this computer
-          has an IPv6 route. A route that crosses the same networks as the IPv4 one is listed but not drawn. Links are named transit, peering or customer from
+          fetched once a day. The IPv6 table (routeviews6-prefix2as) is fetched alongside it. Destinations are traced over IPv6 as well when IPv6 works
+          from this computer. A route that crosses the same networks as the IPv4 one is listed but not drawn. Links are named transit, peering or customer from
           <a href="https://www.caida.org/catalog/datasets/as-relationships/" target="_blank" rel="noreferrer">CAIDA's AS relationships</a>, fetched monthly.
           By default no router address is sent to any service. The last map run is kept on this computer, and a new run replaces it.
         </li>
@@ -493,7 +495,8 @@
         </li>
         <li>
           <b>Exchanges and facilities:</b> only if you allow it, the map syncs <a href="https://www.peeringdb.com" target="_blank" rel="noreferrer">PeeringDB</a>'s
-          exchange, prefix, facility and membership tables and reads them locally to name the exchange or facility where two networks meet.
+          exchange, prefix, facility and membership tables and reads them locally to name the exchange or facility where two networks meet. Its network names are also used for your ISP
+          and the networks in results, beside the registry name.
         </li>
         <li>
           <b>Router names and registry records:</b> only if you turn them on. Reverse names come from your resolver, so it sees each router's address, and are
@@ -519,7 +522,7 @@
         answers nothing is checked again at once together with every other monitored resolver. When resolvers of several operators go
         unanswered in that check and none answers, the cause is taken to be this network or the path, and the cycle is not counted against
         any of them. Time this computer was
-        asleep is shown as no checks.
+        asleep, or moving to another network, is shown as no checks.
       </p>
       <p>
         <b>What operators publish.</b> Google applies rate limits per client address (an IPv4 address or an IPv6 /64). Its
