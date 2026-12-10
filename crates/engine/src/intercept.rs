@@ -3,7 +3,8 @@
 //! For a few anycast resolvers, compare the true network round trip (TCP handshake to
 //! the DoT port on the same address) with how fast a cached plain-DNS answer arrives.
 //! An answer that beats the handshake by a wide margin can't have come from the
-//! resolver: something on the local network answered it.
+//! resolver: something on the local network answered it. That signal has to hold twice, and a lone
+//! too-fast hit with TCP 53 direct and no box identifying itself is not reported.
 
 use crate::dns::{self, QuerySpec};
 use crate::net::{self, Endpoint, Transport, UdpX};
@@ -166,52 +167,97 @@ fn attribute(
     (who.0.to_string(), format!("{}{ca}{wh}{tc}", who.1))
 }
 
-pub fn check() -> Value {
-    let results: Vec<Value> = PROBES
-        .iter()
-        .map(|(ip, name)| {
-            let rtt = handshake_ms(ip);
-            let (udp, hops) = udp_probe(ip);
-            // Either signal is enough: an answer faster than the path allows, or one that
-            // crossed no router although the resolver is several networks away.
-            let too_fast = matches!((rtt, udp), (Some(r), Some(u)) if r >= 4.0 && u < r * 0.5);
-            let on_lan = hops.is_some_and(|h| h <= 1);
-            json!({ "ip": ip, "name": name, "path_ms": rtt, "udp_ms": udp, "hops": hops, "intercepted": too_fast || on_lan, "on_lan": on_lan })
-        })
-        .collect();
-    let decided: Vec<&Value> =
-        results.iter().filter(|r| r["udp_ms"].is_number() && (r["path_ms"].is_number() || r["hops"].is_number())).collect();
-    let hits = decided.iter().filter(|r| r["intercepted"] == true).count();
-    let verdict = if decided.is_empty() {
+/// An answer faster than the path allows: the path takes at least 4 ms and the answer under half of it.
+fn too_fast(path_ms: Option<f64>, udp_ms: Option<f64>) -> bool {
+    matches!((path_ms, udp_ms), (Some(p), Some(u)) if p >= 4.0 && u < p * 0.5)
+}
+
+/// One measurement of a probe address: path time, fastest cached answer, fewest hops.
+fn measure(ip: &str) -> (Option<f64>, Option<f64>, Option<u8>) {
+    let path = handshake_ms(ip);
+    let (udp, hops) = udp_probe(ip);
+    (path, udp, hops)
+}
+
+/// "intercepted" when most decided probes were answered locally, "partial" when some were.
+fn verdict(decided: usize, hits: usize) -> &'static str {
+    if decided == 0 {
         "unknown"
-    } else if hits * 2 > decided.len() {
+    } else if hits * 2 > decided {
         "intercepted"
     } else if hits > 0 {
         "partial"
     } else {
         "direct"
-    };
+    }
+}
+
+/// TCP port 53 against the real path: "closed", "intercepted", "direct" or "unknown".
+fn tcp_state(t53: Option<f64>, path_ms: Option<f64>) -> &'static str {
+    match (t53, path_ms) {
+        (None, _) => "closed",
+        (Some(_), None) => "unknown",
+        (Some(t), p) if too_fast(p, Some(t)) => "intercepted",
+        (Some(_), Some(_)) => "direct",
+    }
+}
+
+/// A lone too-fast hit is dropped when TCP 53 reaches the real resolver and no box identified itself.
+fn demote(too_fast_only: bool, tcp: &str, version: Option<&str>) -> bool {
+    too_fast_only && tcp == "direct" && version.is_none()
+}
+
+pub fn check() -> Value {
+    let mut results: Vec<Value> = PROBES
+        .iter()
+        .map(|(ip, name)| {
+            let (mut rtt, mut udp, mut hops) = measure(ip);
+            // Either signal is enough: an answer faster than the path allows, or one that
+            // crossed no router although the resolver is several networks away. The
+            // too-fast signal has to hold twice; a jittery link can fake it once.
+            let mut fast = too_fast(rtt, udp);
+            if fast && !hops.is_some_and(|h| h <= 1) {
+                let (r2, u2, h2) = measure(ip);
+                fast = too_fast(r2, u2);
+                (rtt, udp) = (r2, u2);
+                hops = match (hops, h2) {
+                    (Some(a), Some(b)) => Some(a.min(b)),
+                    (a, b) => a.or(b),
+                };
+            }
+            let on_lan = hops.is_some_and(|h| h <= 1);
+            json!({ "ip": ip, "name": name, "path_ms": rtt, "udp_ms": udp, "hops": hops, "intercepted": fast || on_lan, "on_lan": on_lan })
+        })
+        .collect();
+    let decided = results.iter().filter(|r| r["udp_ms"].is_number() && (r["path_ms"].is_number() || r["hops"].is_number())).count();
+    let hits = results.iter().filter(|r| r["intercepted"] == true && r["udp_ms"].is_number()).count();
     // Who answered: asked of the first address that was answered locally.
-    let fingerprint = results.iter().find(|r| r["intercepted"] == true).map(|r| {
+    let first = results.iter().position(|r| r["intercepted"] == true);
+    let mut fingerprint = None;
+    let mut hits = hits;
+    if let Some(i) = first {
+        let r = &results[i];
         let ip = r["ip"].as_str().unwrap_or_default();
         let (version, id) = chaos(ip, false);
         let (tcp_version, tcp_id) = chaos(ip, true);
-        let t53 = handshake53_ms(ip);
-        let tcp = match (t53, r["path_ms"].as_f64()) {
-            (None, _) => "closed",
-            (Some(t), Some(p)) if p >= 4.0 && t < p * 0.5 => "intercepted",
-            (Some(_), Some(_)) => "direct",
-            _ => "unknown",
-        };
-        let fresh = fresh_name_ms(ip);
-        let cache = r["udp_ms"].as_f64().zip(fresh);
-        let (kind, summary) = attribute(version.as_deref(), id.as_deref(), r["hops"].as_u64(), Some(tcp), cache, &locals((ip, &version)));
-        json!({
-            "ip": ip, "name": r["name"], "kind": kind, "summary": summary,
-            "udp": { "version": version, "id": id }, "tcp": { "version": tcp_version, "id": tcp_id, "port53": tcp },
-        })
-    });
-    json!({ "verdict": verdict, "results": results, "fingerprint": fingerprint, "link": crate::sysdns::link(), "checked_at": bench::now_ms() })
+        let tcp = tcp_state(handshake53_ms(ip), r["path_ms"].as_f64());
+        let lone_too_fast = hits == 1 && r["on_lan"] == false;
+        if demote(lone_too_fast, tcp, version.as_deref()) {
+            results[i]["intercepted"] = json!(false);
+            results[i]["suspect"] = json!(true);
+            hits = 0;
+        } else {
+            let fresh = fresh_name_ms(ip);
+            let cache = r["udp_ms"].as_f64().zip(fresh);
+            let (kind, summary) =
+                attribute(version.as_deref(), id.as_deref(), r["hops"].as_u64(), Some(tcp), cache, &locals((ip, &version)));
+            fingerprint = Some(json!({
+                "ip": ip, "name": r["name"], "kind": kind, "summary": summary,
+                "udp": { "version": version, "id": id }, "tcp": { "version": tcp_version, "id": tcp_id, "port53": tcp },
+            }));
+        }
+    }
+    json!({ "verdict": verdict(decided, hits), "results": results, "fingerprint": fingerprint, "link": crate::sysdns::link(), "checked_at": bench::now_ms() })
 }
 
 #[cfg(test)]
@@ -271,5 +317,43 @@ mod tests {
         // Two devices with the same string can't be told apart.
         let twins = [local("a", "10.0.0.1", "dnsmasq-UNKNOWN"), local("b", "10.0.0.2", "dnsmasq-UNKNOWN")];
         assert!(attribute(Some("dnsmasq-UNKNOWN"), None, None, None, None, &twins).1.contains("can't be told apart"));
+    }
+
+    #[test]
+    fn too_fast_needs_a_real_path_and_a_big_gap() {
+        assert!(too_fast(Some(20.0), Some(5.0)));
+        assert!(!too_fast(Some(20.0), Some(10.0)));
+        assert!(!too_fast(Some(3.9), Some(0.5)));
+        assert!(too_fast(Some(4.0), Some(1.9)));
+        assert!(!too_fast(None, Some(1.0)));
+        assert!(!too_fast(Some(20.0), None));
+    }
+
+    #[test]
+    fn verdict_follows_the_share_of_hits() {
+        assert_eq!(verdict(0, 0), "unknown");
+        assert_eq!(verdict(3, 0), "direct");
+        assert_eq!(verdict(3, 1), "partial");
+        assert_eq!(verdict(3, 2), "intercepted");
+        assert_eq!(verdict(3, 3), "intercepted");
+        assert_eq!(verdict(2, 1), "partial");
+    }
+
+    #[test]
+    fn tcp_state_reads_the_handshake() {
+        assert_eq!(tcp_state(None, Some(20.0)), "closed");
+        assert_eq!(tcp_state(Some(1.0), Some(20.0)), "intercepted");
+        assert_eq!(tcp_state(Some(18.0), Some(20.0)), "direct");
+        assert_eq!(tcp_state(Some(18.0), None), "unknown");
+    }
+
+    #[test]
+    fn only_a_quiet_direct_lone_hit_is_demoted() {
+        assert!(demote(true, "direct", None));
+        assert!(!demote(true, "intercepted", None));
+        assert!(!demote(true, "closed", None));
+        assert!(!demote(true, "unknown", None));
+        assert!(!demote(true, "direct", Some("dnsmasq-2.90")));
+        assert!(!demote(false, "direct", None));
     }
 }

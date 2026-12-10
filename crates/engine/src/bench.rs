@@ -2487,9 +2487,9 @@ fn plain_dns_stopped() -> bool {
 }
 
 /// Whether a public address's plain-DNS answers came from a device on this network: they crossed one router or none.
-/// An ISP's own resolver can really sit that close, so the system resolver is not judged on hops when the port-53 check found DNS reaching resolvers directly.
-fn answered_on_lan(hops: Option<u8>, system: bool, port53_direct: bool) -> bool {
-    hops.is_some_and(|h| h <= 1) && !(system && port53_direct)
+/// An ISP's own resolver can really sit that close, so the system resolver is not judged on hops unless the port-53 check found DNS intercepted.
+fn answered_on_lan(hops: Option<u8>, system: bool, port53_intercepted: bool) -> bool {
+    hops.is_some_and(|h| h <= 1) && !(system && !port53_intercepted)
 }
 
 /// Time TCP handshakes to each public resolver's address (DoT port first, then HTTPS,
@@ -2581,7 +2581,7 @@ fn check_paths(set: Setup, h: &RunHandle, selected: &[Resolver], deps: &Deps) ->
         let private: BTreeSet<&str> =
             s.resolvers.iter().filter(|r| r.any_ip().is_some_and(|ip| crate::catalog::is_private(&ip))).map(|r| r.id.as_str()).collect();
         let system: BTreeSet<&str> = s.resolvers.iter().filter(|r| r.group == "system").map(|r| r.id.as_str()).collect();
-        let port53_direct = s.env.pointer("/interception/verdict").and_then(Value::as_str) == Some("direct");
+        let port53_intercepted = s.env.pointer("/interception/verdict").and_then(Value::as_str) == Some("intercepted");
         for t in s.targets.iter_mut().filter(|t| t.transport == Transport::Udp) {
             let ttl = &mut ttls[t.idx];
             ttl.sort_unstable();
@@ -2589,7 +2589,7 @@ fn check_paths(set: Setup, h: &RunHandle, selected: &[Resolver], deps: &Deps) ->
             if private.contains(t.resolver_id.as_str()) {
                 continue;
             }
-            let on_lan = answered_on_lan(t.hops, system.contains(t.resolver_id.as_str()), port53_direct);
+            let on_lan = answered_on_lan(t.hops, system.contains(t.resolver_id.as_str()), port53_intercepted);
             let ok = &ok_us[t.idx];
             let too_fast = paths.get(&t.resolver_id).and_then(|p| p.rtt_ms).is_some_and(|rtt| {
                 rtt >= 4.0 && !ok.is_empty() && ok.iter().filter(|us| (**us as f64 / 1000.0) < rtt * 0.5).count() * 5 >= ok.len()
@@ -2875,46 +2875,82 @@ fn ecs_contains(ecs: &str, client: Option<std::net::Ipv4Addr>) -> Option<bool> {
 /// directly. With no exact match, fall back to comparing egress networks.
 fn explain_egress(h: &RunHandle) {
     let (sys, others, port53_direct) = h.with(|s| {
-        let sys = s.resolvers.iter().filter(|r| r.group == "system").find_map(|r| {
-            let egress = s.probes.get(&r.id)?.egress.first()?.clone();
-            Some((r.ipv4.first().or(r.ipv6.first()).cloned().unwrap_or_default(), egress))
-        });
+        // (address, first egress) for every system resolver that has an egress.
+        let sys: Vec<(String, String)> = s
+            .resolvers
+            .iter()
+            .filter(|r| r.group == "system")
+            .filter_map(|r| {
+                let egress = s.probes.get(&r.id)?.egress.first()?.clone();
+                Some((r.ipv4.first().or(r.ipv6.first()).cloned().unwrap_or_default(), egress))
+            })
+            .collect();
         // (provider, label, first egress) for every other resolver.
         let others: Vec<(String, String, Option<String>)> = other_operators(&s.resolvers)
             .map(|r| (r.provider.clone(), r.label(), s.probes.get(&r.id).and_then(|p| p.egress.first().cloned())))
             .collect();
         (sys, others, s.env.pointer("/interception/verdict").and_then(Value::as_str) == Some("direct"))
     });
-    let Some((sys_ip, egress)) = sys else { return };
-    let hits: Vec<(String, String)> =
-        others.into_iter().filter(|(_, _, e)| e.as_deref() == Some(egress.as_str())).map(|(p, l, _)| (p, l)).collect();
-    let providers: BTreeSet<&str> = hits.iter().map(|(p, _)| p.as_str()).collect();
-    let names = list(&hits.iter().map(|(_, l)| l.clone()).collect::<Vec<_>>());
-    match providers.len() {
-        0 => infer_forwarder(h),
-        1 => h.note(
-            "info",
-            format!(
-                "Your system resolver ({sys_ip}) appears to forward to {}: lookups through either one reached authoritative servers from the same {0} address, {egress}.",
-                providers.first().unwrap()
-            ),
-            None,
-        ),
-        _ if port53_direct => h.note(
-            "info",
-            format!(
-                "Lookups through {names} reached authoritative servers from {egress}, the same address as your system resolver ({sys_ip}). The port-53 check found DNS reaching resolvers directly, so they probably share an upstream or infrastructure."
-            ),
-            None,
-        ),
-        _ => h.note(
-            "warn",
-            format!(
-                "Lookups sent to {names} reached authoritative servers from {egress}, the same address as your system resolver ({sys_ip}). Separate operators don't share a recursive address, so something on this network is probably redirecting port 53 to one resolver: these results may describe that resolver, not the services named."
-            ),
-            None,
-        ),
+    if sys.is_empty() {
+        return;
     }
+    let groups = egress_matches(&sys, &others);
+    if groups.is_empty() {
+        return infer_forwarder(h);
+    }
+    for (egress, sys_ips, hits) in groups {
+        let providers: BTreeSet<&str> = hits.iter().map(|(p, _)| p.as_str()).collect();
+        let names = list(&hits.iter().map(|(_, l)| l.clone()).collect::<Vec<_>>());
+        let (res, sys_ip, verb) =
+            if sys_ips.len() > 1 { ("resolvers", list(&sys_ips), "appear") } else { ("resolver", list(&sys_ips), "appears") };
+        match providers.len() {
+            1 => h.note(
+                "info",
+                format!(
+                    "Your system {res} ({sys_ip}) {verb} to forward to {}: lookups through either one reached authoritative servers from the same {0} address, {egress}.",
+                    providers.first().unwrap()
+                ),
+                None,
+            ),
+            _ if port53_direct => h.note(
+                "info",
+                format!(
+                    "Lookups through {names} reached authoritative servers from {egress}, the same address as your system {res} ({sys_ip}). The port-53 check found DNS reaching resolvers directly, so they probably share an upstream or infrastructure."
+                ),
+                None,
+            ),
+            _ => h.note(
+                "warn",
+                format!(
+                    "Lookups sent to {names} reached authoritative servers from {egress}, the same address as your system {res} ({sys_ip}). Separate operators don't share a recursive address, so something on this network is probably redirecting port 53 to one resolver: these results may describe that resolver, not the services named."
+                ),
+                None,
+            ),
+        }
+    }
+}
+
+/// (egress, system resolver addresses behind it, matching (provider, label) pairs).
+type EgressMatch = (String, Vec<String>, Vec<(String, String)>);
+
+/// For each distinct system egress address that another operator also egressed from: the egress, the system
+/// resolver addresses behind it, and the matching (provider, label) pairs.
+fn egress_matches(sys: &[(String, String)], others: &[(String, String, Option<String>)]) -> Vec<EgressMatch> {
+    let mut egresses: Vec<&String> = Vec::new();
+    for (_, e) in sys {
+        if !egresses.contains(&e) {
+            egresses.push(e);
+        }
+    }
+    egresses
+        .into_iter()
+        .filter_map(|egress| {
+            let hits: Vec<(String, String)> =
+                others.iter().filter(|(_, _, e)| e.as_deref() == Some(egress.as_str())).map(|(p, l, _)| (p.clone(), l.clone())).collect();
+            let ips = sys.iter().filter(|(_, e)| e == egress).map(|(ip, _)| ip.clone()).collect();
+            (!hits.is_empty()).then(|| (egress.clone(), ips, hits))
+        })
+        .collect()
 }
 
 /// Resolvers other than the system resolver. An entry for the system resolver's own
@@ -3854,11 +3890,24 @@ mod tests {
     }
 
     #[test]
-    fn a_public_address_one_hop_away_is_local_unless_the_system_resolver_reaches_it_directly() {
-        assert!(answered_on_lan(Some(1), false, true) && answered_on_lan(Some(0), false, false));
-        assert!(!answered_on_lan(Some(0), true, true) && !answered_on_lan(Some(1), true, true));
-        assert!(answered_on_lan(Some(1), true, false));
+    fn a_public_address_one_hop_away_is_local_unless_the_system_resolver_is_not_intercepted() {
+        assert!(answered_on_lan(Some(1), false, false) && answered_on_lan(Some(0), false, true));
+        assert!(!answered_on_lan(Some(0), true, false) && !answered_on_lan(Some(1), true, false));
+        assert!(answered_on_lan(Some(1), true, true));
         assert!(!answered_on_lan(Some(2), false, false) && !answered_on_lan(None, false, false));
+    }
+
+    #[test]
+    fn a_second_system_resolver_can_be_the_one_that_matches() {
+        let sys = [("10.0.0.1".to_string(), "1.1.1.9".to_string()), ("10.0.0.2".to_string(), "9.9.9.9".to_string())];
+        let others = [("Quad9".to_string(), "Quad9".to_string(), Some("9.9.9.9".to_string())), ("X".to_string(), "X".to_string(), None)];
+        let m = egress_matches(&sys, &others);
+        assert_eq!(m.len(), 1);
+        assert_eq!((m[0].0.as_str(), m[0].1.as_slice(), m[0].2.len()), ("9.9.9.9", ["10.0.0.2".to_string()].as_slice(), 1));
+        // Two system resolvers sharing an egress give one group naming both.
+        let sys = [("10.0.0.1".to_string(), "9.9.9.9".to_string()), ("10.0.0.2".to_string(), "9.9.9.9".to_string())];
+        let m = egress_matches(&sys, &others);
+        assert_eq!((m.len(), m[0].1.len()), (1, 2));
     }
 
     #[test]
