@@ -201,6 +201,8 @@ interface IpInfo {
   asn?: number | null;
   prefix?: string | null;
   holder?: string | null;
+  /** The name PeeringDB gives the network, once the user allowed PeeringDB. */
+  brand?: string | null;
   private?: boolean;
 }
 
@@ -516,8 +518,8 @@ export interface LeakTest {
   verdict: 'match' | 'mismatch' | 'unknown';
   servers: string[];
   /** `expected` is null when a network couldn't be looked up, so the address decides nothing. */
-  system: { name: string; ip: string; asn: number | null; holder: string | null; expected: boolean | null }[];
-  configured: { server: string; name: string; ip: string; asn: number | null; holder: string | null }[];
+  system: { name: string; ip: string; asn: number | null; holder: string | null; brand?: string | null; expected: boolean | null }[];
+  configured: { server: string; name: string; ip: string; asn: number | null; holder: string | null; brand?: string | null }[];
   unanswered: string[];
 }
 

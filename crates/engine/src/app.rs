@@ -356,7 +356,10 @@ impl AppState {
             app.track(crate::netwatch::spawn(app.clone()));
             // The map's tables, empty after an update, are fetched now rather than by the next map, which would wait for
             // them. Only once a map has been run: the first one asks before anything is downloaded.
-            if crate::netmap::tables_missing(&app.store) {
+            // The same for PeeringDB's network names, which a database synced before they were added doesn't have.
+            if crate::netmap::tables_missing(&app.store)
+                || (app.store.get::<bool>(crate::netmap::pdb::ACCEPTED) == Some(true) && !crate::netmap::pdb::Pdb::net_synced(&app.store))
+            {
                 crate::netmap::refresh_in_background(&app);
             }
         }));
@@ -1151,6 +1154,7 @@ impl AppState {
                 "ip": ip.to_string(),
                 "asn": asn(ip),
                 "holder": info[ip]["holder"],
+                "brand": info[ip]["brand"],
                 "expected": crate::leak::expected(&seen(ip), &configured),
             })).collect::<Vec<_>>(),
             "configured": g.configured.iter().map(|(server, name, ip)| json!({
@@ -1159,6 +1163,7 @@ impl AppState {
                 "ip": ip.to_string(),
                 "asn": asn(ip),
                 "holder": info[ip]["holder"],
+                "brand": info[ip]["brand"],
             })).collect::<Vec<_>>(),
             "unanswered": g.unanswered,
         }))
@@ -1868,6 +1873,7 @@ pub(crate) mod tests {
              INSERT INTO pdb_netixlan(id) VALUES(1);
              INSERT INTO pdb_fac(id) VALUES(1);
              INSERT INTO pdb_netfac(id) VALUES(1);
+             INSERT INTO pdb_net(id) VALUES(1);
              INSERT INTO rdap_block VALUES(x'00', x'01', '{}', 1);",
         )
         .unwrap();

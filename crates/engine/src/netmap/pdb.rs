@@ -2,7 +2,7 @@
 //! address belongs to, whose port it is, and which buildings two networks both list.
 //!
 //! Nothing here is bundled or sent anywhere with the user's data in it: the requests are the public table listings
-//! (`/api/<table>?depth=0`), sequential and four seconds apart, then only what changed since the last sync. Every row
+//! (`/api/<table>?depth=0`, only the columns kept), sequential and four seconds apart, then only what changed since the last sync. Every row
 //! keeps PeeringDB's own `updated` date so a claim can say how old its source is.
 
 use crate::store::Store;
@@ -23,7 +23,7 @@ pub(crate) const PAUSE: Duration = Duration::from_secs(4);
 /// Each table with its columns as `(column, key in PeeringDB's JSON)`. A listing row has no `ix_id` for an exchange
 /// prefix, only the id of its LAN (`ixlan_id`), which PeeringDB numbers one to one with the exchange; the facility
 /// link names the network `local_asn`.
-const TABLES: [(&str, &[(&str, &str)]); 5] = [
+const TABLES: [(&str, &[(&str, &str)]); 6] = [
     ("ix", &[("name", "name"), ("name_long", "name_long"), ("city", "city"), ("country", "country"), ("updated", "updated")]),
     ("ixpfx", &[("ix_id", "ixlan_id"), ("prefix", "prefix"), ("updated", "updated")]),
     (
@@ -32,7 +32,10 @@ const TABLES: [(&str, &[(&str, &str)]); 5] = [
     ),
     ("fac", &[("name", "name"), ("address1", "address1"), ("city", "city"), ("country", "country"), ("updated", "updated")]),
     ("netfac", &[("fac_id", "fac_id"), ("asn", "local_asn"), ("updated", "updated")]),
+    ("net", &[("asn", "asn"), ("name", "name"), ("aka", "aka"), ("updated", "updated")]),
 ];
+/// The table that came after the others: a database synced before it existed has the rest and not this one.
+const NET: &str = "net";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Ix {
@@ -87,6 +90,8 @@ pub struct Pdb {
     facs: HashMap<i64, Fac>,
     /// Network to the buildings it lists, with the date of each listing.
     netfac: HashMap<u32, Vec<(i64, String)>>,
+    /// Network to the name it goes by in PeeringDB.
+    brands: HashMap<u32, String>,
 }
 
 /// A prefix of either family as its masked network and length.
@@ -108,12 +113,34 @@ fn v6_mask(len: u8) -> u128 {
     if len == 0 { 0 } else { u128::MAX << (128 - len) }
 }
 
-/// The oldest table's sync time, and none until every table has synced once: a sync that stopped halfway is taken up
-/// again at the next refresh, not counted fresh.
+/// The oldest table's sync time, and none until every table but `net` has synced once: a sync that stopped halfway is
+/// taken up again at the next refresh, not counted fresh. `net` only names networks, so a database without it is still synced.
 fn synced_at(c: &Connection) -> Option<i64> {
-    c.query_row("SELECT MIN(synced_at), COUNT(*) FROM pdb_sync", [], |r| Ok((r.get::<_, Option<i64>>(0)?, r.get::<_, i64>(1)?)))
-        .ok()
-        .and_then(|(t, n)| if n as usize == TABLES.len() { t } else { None })
+    c.query_row("SELECT MIN(synced_at), COUNT(*) FROM pdb_sync WHERE \"table\" != ?1", params![NET], |r| {
+        Ok((r.get::<_, Option<i64>>(0)?, r.get::<_, i64>(1)?))
+    })
+    .ok()
+    .and_then(|(t, n)| if n as usize == TABLES.len() - 1 { t } else { None })
+}
+
+/// PeeringDB's name for a network, without the number some of them end with ("AT&T US - 7018" is "AT&T US").
+fn brand_of(name: &str, asn: u32) -> Option<String> {
+    let name = name.trim_end();
+    let name = name.strip_suffix(&format!(" - {asn}")).unwrap_or(name).trim();
+    (!name.is_empty()).then(|| name.to_string())
+}
+
+/// The name PeeringDB gives this network, if its `net` table has been synced and lists it.
+pub(crate) fn net_name(store: &Store, asn: u32) -> Option<String> {
+    store
+        .with_conn(|c| {
+            c.query_row("SELECT name FROM pdb_net WHERE asn = ?1 LIMIT 1", params![asn], |r| r.get::<_, Option<String>>(0))
+                .optional()
+                .ok()
+                .flatten()
+                .flatten()
+        })
+        .and_then(|n| brand_of(&n, asn))
 }
 
 impl Pdb {
@@ -124,6 +151,13 @@ impl Pdb {
     /// When the tables were last synced, without loading them.
     pub fn last_sync(store: &Store) -> Option<i64> {
         store.with_conn(|c| synced_at(c))
+    }
+
+    /// Whether the `net` table has been fetched at least once.
+    pub fn net_synced(store: &Store) -> bool {
+        store.with_conn(|c| {
+            c.query_row("SELECT 1 FROM pdb_sync WHERE \"table\" = ?1", params![NET], |_| Ok(())).optional().ok().flatten().is_some()
+        })
     }
 
     fn read(c: &Connection) -> rusqlite::Result<Pdb> {
@@ -196,7 +230,19 @@ impl Pdb {
                 p.netfac.entry(asn).or_default().push((fac, updated));
             }
         }
+        for row in c.prepare("SELECT asn, name FROM pdb_net")?.query_map([], |r| Ok((r.get::<_, Option<u32>>(0)?, text(r, 1)?)))? {
+            if let (Some(asn), name) = row?
+                && let Some(brand) = brand_of(&name, asn)
+            {
+                p.brands.insert(asn, brand);
+            }
+        }
         Ok(p)
+    }
+
+    /// The name PeeringDB gives this network.
+    pub fn brand(&self, asn: u32) -> Option<&str> {
+        self.brands.get(&asn).map(String::as_str)
     }
 
     pub fn ix(&self, id: i64) -> Option<&Ix> {
@@ -314,7 +360,7 @@ fn apply(c: &mut Connection, table: &str, cols: &[(&str, &str)], rows: &[Value],
     tx.commit()
 }
 
-/// Copy the five tables, a full listing the first time and `since` the last sync after that. `fetch` gets a URL and
+/// Copy the tables, a full listing the first time and `since` the last sync after that. `fetch` gets a URL and
 /// returns the body; it is where the caller refuses to fetch while a measurement runs. Only after the user allowed it.
 pub async fn sync<F, Fut>(store: &Store, fetch: F, pause: Duration) -> Result<(), String>
 where
@@ -337,9 +383,11 @@ where
         });
         // Asked at, not answered at: a row edited while the listing downloads is picked up next time.
         let asked = crate::bench::now_ms() / 1000;
+        // Only the columns kept: the full network listing is some 40 MB, which PeeringDB throttles.
+        let fields: Vec<&str> = ["id", "status"].into_iter().chain(cols.iter().map(|(_, from)| *from)).collect();
         let url = match &since {
-            Some(s) => format!("{BASE}/{table}?depth=0&since={s}"),
-            None => format!("{BASE}/{table}?depth=0"),
+            Some(s) => format!("{BASE}/{table}?depth=0&fields={}&since={s}", fields.join(",")),
+            None => format!("{BASE}/{table}?depth=0&fields={}", fields.join(",")),
         };
         let body = fetch(url).await?;
         let listing: Value = serde_json::from_slice(&body).map_err(|e| format!("PeeringDB {table}: {e}"))?;
@@ -385,6 +433,11 @@ mod tests {
                 r#"{"data":[{"id":1,"name":"Equinix DC2","address1":"21715 Filigree Ct","city":"Ashburn","country":"US","updated":"2025-11-01T00:00:00Z","status":"ok"},
                     {"id":2,"name":"CoreSite VA1","address1":"1 Somewhere","city":"Reston","country":"US","updated":"2025-12-01T00:00:00Z","status":"ok"}]}"#
             }
+            ("net", _) => {
+                r#"{"data":[{"id":1,"asn":64510,"name":"Example Fiber","aka":"","updated":"2026-05-01T00:00:00Z","status":"ok"},
+                    {"id":2,"asn":7018,"name":"AT&T US - 7018","aka":"","updated":"2026-05-02T00:00:00Z","status":"ok"},
+                    {"id":3,"asn":64501,"name":"","aka":"","updated":"2026-05-02T00:00:00Z","status":"ok"}]}"#
+            }
             ("netfac", _) => {
                 r#"{"data":[{"id":1,"fac_id":1,"local_asn":64500,"updated":"2026-01-10T00:00:00Z","status":"ok"},
                     {"id":2,"fac_id":1,"local_asn":13335,"updated":"2026-01-20T00:00:00Z","status":"ok"},
@@ -401,10 +454,62 @@ mod tests {
             store.with_conn(|c| {
                 c.execute("INSERT INTO pdb_sync(\"table\", synced_at, since) VALUES(?1, ?2, '0')", params![table, 100 + i as i64]).unwrap()
             });
-            let want = (i + 1 == TABLES.len()).then_some(100);
+            // `net` comes last and the rest count without it.
+            let want = (i + 2 >= TABLES.len()).then_some(100);
             assert_eq!(Pdb::load(&store).synced_at, want);
             assert_eq!(Pdb::last_sync(&store), want);
+            assert_eq!(Pdb::net_synced(&store), i + 1 == TABLES.len());
         }
+        drop(store);
+        remove(&path);
+    }
+
+    #[test]
+    fn brand_drops_the_number_the_name_ends_with() {
+        assert_eq!(brand_of("AT&T US - 7018", 7018).as_deref(), Some("AT&T US"));
+        assert_eq!(brand_of("  Example Fiber ", 64510).as_deref(), Some("Example Fiber"));
+        // Another network's number, or one in the middle, stays.
+        assert_eq!(brand_of("AT&T US - 7018", 701).as_deref(), Some("AT&T US - 7018"));
+        assert_eq!(brand_of("AS 7018 - Core", 7018).as_deref(), Some("AS 7018 - Core"));
+        assert_eq!(brand_of("  ", 7018), None);
+        assert_eq!(brand_of(" - 7018", 7018), None);
+    }
+
+    #[test]
+    fn a_database_synced_before_net_fetches_only_net_in_full() {
+        let rt = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap();
+        let (store, path) = scratch();
+        store.put(ACCEPTED, &true);
+        for (table, _) in TABLES.iter().filter(|(t, _)| *t != NET) {
+            store.with_conn(|c| {
+                c.execute("INSERT INTO pdb_sync(\"table\", synced_at, since) VALUES(?1, 100, '50')", params![table]).unwrap()
+            });
+        }
+        // Counted synced, so the refresh would skip it, but `net` is still wanted.
+        assert_eq!(Pdb::last_sync(&store), Some(100));
+        assert!(!Pdb::net_synced(&store));
+        let urls = Mutex::new(Vec::<String>::new());
+        let serve = |url: String| {
+            let urls = &urls;
+            async move {
+                let table = url.split("/api/").nth(1).unwrap().split('?').next().unwrap().to_string();
+                urls.lock().unwrap().push(url);
+                Ok(fixture(&table, false).as_bytes().to_vec())
+            }
+        };
+        rt.block_on(sync(&store, serve, Duration::ZERO)).unwrap();
+        let urls = urls.lock().unwrap();
+        assert_eq!(urls.len(), TABLES.len());
+        assert!(urls.iter().filter(|u| !u.contains("/net?")).all(|u| u.ends_with("&since=50")));
+        assert_eq!(urls.iter().filter(|u| u.ends_with("/net?depth=0&fields=id,status,asn,name,aka,updated")).count(), 1);
+        assert!(Pdb::net_synced(&store));
+        // The name is found by number, trimmed, and absent where PeeringDB has none.
+        assert_eq!(net_name(&store, 64510).as_deref(), Some("Example Fiber"));
+        assert_eq!(net_name(&store, 7018).as_deref(), Some("AT&T US"));
+        assert_eq!(net_name(&store, 64501), None);
+        assert_eq!(net_name(&store, 1), None);
+        let p = Pdb::load(&store);
+        assert_eq!((p.brand(64510), p.brand(7018), p.brand(64501)), (Some("Example Fiber"), Some("AT&T US"), None));
         drop(store);
         remove(&path);
     }
@@ -426,7 +531,11 @@ mod tests {
         assert!(rt.block_on(sync(&store, serve(false), Duration::ZERO)).is_err() && urls.lock().unwrap().is_empty());
         store.put(ACCEPTED, &true);
         rt.block_on(sync(&store, serve(false), Duration::ZERO)).unwrap();
-        assert!(urls.lock().unwrap().iter().all(|u| u.starts_with("https://www.peeringdb.com/api/") && u.ends_with("?depth=0")));
+        assert!(
+            urls.lock().unwrap().iter().all(|u| u.starts_with("https://www.peeringdb.com/api/")
+                && u.contains("?depth=0&fields=id,status,")
+                && !u.contains("since"))
+        );
         let first = Pdb::load(&store);
         assert_eq!(first.ports.len(), 4);
         assert!(first.synced_at.is_some());
@@ -434,7 +543,7 @@ mod tests {
         // The second sync asks `since` the first, and PeeringDB sends the deleted row back with its status.
         urls.lock().unwrap().clear();
         rt.block_on(sync(&store, serve(true), Duration::ZERO)).unwrap();
-        assert!(urls.lock().unwrap().iter().all(|u| u.contains("?depth=0&since=")));
+        assert!(urls.lock().unwrap().iter().all(|u| u.contains("?depth=0&fields=") && u.contains("&since=")));
         let p = Pdb::load(&store);
         assert_eq!(p.ports.len(), 3);
         let ip = |s: &str| s.parse::<IpAddr>().unwrap();

@@ -11,7 +11,7 @@
   // what changes the reading of a result and grows louder when something is wrong; a click opens the
   // full conditions.
   import type { Env, LeakTest, LinkCause, LinkStats, LinkUnavailable } from '../lib/types';
-  import { holder, score, us } from '../lib/format';
+  import { holder, netName, score, us } from '../lib/format';
   import { isMac } from '../lib/keys';
   import { api, mobile } from '../lib/api';
   import { app } from '../lib/store.svelte';
@@ -63,8 +63,8 @@
   // Each resolver address the test names saw asking, once.
   const egress = $derived(leak ? [...new Map(leak.system.map((s) => [s.ip, s])).values()] : []);
   // Holders by name, the AS number where a holder is missing, the address where both are; each once.
-  const named = (rows: { ip: string; asn: number | null; holder: string | null }[]) => [
-    ...new Set(rows.map((r) => holder(r.holder) || (r.asn ? `AS${r.asn}` : r.ip))),
+  const named = (rows: { ip: string; asn: number | null; holder: string | null; brand?: string | null }[]) => [
+    ...new Set(rows.map((r) => netName(r) || (r.asn ? `AS${r.asn}` : r.ip))),
   ].join(', ');
   // A full-tunnel VPN carries the route to 1.1.1.1, so the link is a tunnel interface: the vantage and
   // the latencies are the VPN's, not this network's.
@@ -123,7 +123,7 @@
     <span class="where">
       {#if v}
         <span>{v.ipv4 ?? v.ipv6 ?? 'unknown'}</span>
-        {#if v.network?.asn}<span class="dim net">AS{v.network.asn} <span class="name">{holder(v.network.holder)}</span></span>{:else if v.ipv4 ?? v.ipv6}<span class="dim net">network unknown</span>{/if}
+        {#if v.network?.asn}<span class="dim net">AS{v.network.asn} <span class="name">{netName(v.network)}</span></span>{:else if v.ipv4 ?? v.ipv6}<span class="dim net">network unknown</span>{/if}
       {:else}
         <span class="dim">Finding vantage…</span>
       {/if}
@@ -181,10 +181,10 @@
     <dd>
       {#if v}
         <span class="mono">{v.ipv4 ?? v.ipv6 ?? 'unknown'}</span>
-        {#if v.network?.asn}<span class="mono">AS{v.network.asn}</span> {holder(v.network.holder)}{:else if v.ipv4 ?? v.ipv6}<span class="dim">network unknown</span>{/if}
+        {#if v.network?.asn}<span class="mono">AS{v.network.asn}</span> {netName(v.network)}{#if v.network.brand && holder(v.network.holder) && holder(v.network.holder) !== v.network.brand} ({holder(v.network.holder)}){/if}{:else if v.ipv4 ?? v.ipv6}<span class="dim">network unknown</span>{/if}
         {#if elsewhere && nv}
           <small class="note">
-            Now on {nv.network?.asn ? `AS${nv.network.asn} ${holder(nv.network.holder)}` : (nv.ipv4 ?? nv.ipv6)}: comparing
+            Now on {nv.network?.asn ? `AS${nv.network.asn} ${netName(nv.network)}` : (nv.ipv4 ?? nv.ipv6)}: comparing
             this run with today's compares two networks.
           </small>
         {/if}
@@ -242,7 +242,7 @@
             {#each egress as s (s.ip)}
               <li class:off={s.expected === false}>
                 <span class="mono">{s.ip}</span>
-                <span>{[s.asn ? `AS${s.asn}` : '', holder(s.holder)].filter(Boolean).join(' ') || 'network unknown'}</span>
+                <span>{[s.asn ? `AS${s.asn}` : '', netName(s)].filter(Boolean).join(' ') || 'network unknown'}</span>
                 {#if s.expected === false}<span>not shown by the system resolvers</span>{/if}
               </li>
             {/each}

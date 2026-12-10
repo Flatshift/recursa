@@ -408,7 +408,8 @@ pub(crate) fn refresh_in_background(app: &Arc<AppState>) {
         {
             let _ = fetch_asrel(&app).await;
         }
-        if app.store.get::<bool>(pdb::ACCEPTED) == Some(true) && stale(Pdb::last_sync(&app.store)) {
+        // A database synced before the network names were added has everything else: the sync asks only that table in full.
+        if app.store.get::<bool>(pdb::ACCEPTED) == Some(true) && (stale(Pdb::last_sync(&app.store)) || !Pdb::net_synced(&app.store)) {
             let Some(_fetching) = FlagGuard::claim(&app.netmap.fetching) else { return };
             let fetch = |url: String| {
                 let app = app.clone();
@@ -496,8 +497,12 @@ fn resolve_targets(res: &Resolve, system: &[IpAddr], roll: &crate::edge::RollCal
     (targets, skipped)
 }
 
-/// A network's registered name: kept 30 days, asked for only when `online` (one question per network, never per hop).
-fn holder_of(app: &AppState, res: &Resolve, asn: u32, online: bool) -> Option<String> {
+/// A network's name: PeeringDB's when the user allowed it and it has one, else the registered one, kept 30 days and
+/// asked for only when `online` (one question per network, never per hop).
+fn holder_of(app: &AppState, res: &Resolve, pdb: &Pdb, asn: u32, online: bool) -> Option<String> {
+    if let Some(brand) = pdb.brand(asn) {
+        return Some(brand.to_string());
+    }
     let key = format!("asname:{asn}");
     if let Some((v, _)) = app.store.cache_get(&key, NAME_MAX_AGE_MS) {
         return v.as_str().map(str::to_string);
@@ -634,7 +639,7 @@ fn trace_all(inp: &Inputs, ts: i64, t0: Instant, targets: &[Target], skipped: &m
                     let mut so_far: Vec<(usize, MapTrace)> = d.traces.clone();
                     so_far.sort_by_key(|(i, _)| *i);
                     let mut traces: Vec<MapTrace> = so_far.into_iter().map(|(_, t)| t).collect();
-                    let holders = fill_holders(&mut traces, inp.pfx, inp.pdb, |asn| holder_of(inp.app, &res, asn, false));
+                    let holders = fill_holders(&mut traces, inp.pfx, inp.pdb, |asn| holder_of(inp.app, &res, inp.pdb, asn, false));
                     let none = HashMap::new();
                     let partial = assemble(
                         inp,
@@ -734,10 +739,13 @@ pub(crate) async fn run(app: &Arc<AppState>) -> Result<MapRun, String> {
     };
     let (a, y, p, d) = (app.clone(), you, pfx, pdb);
     let run = tokio::task::spawn_blocking(move || {
-        let holders = fill_holders(&mut traces, &p, &d, |asn| holder_of(&a, &res, asn, true));
+        let holders = fill_holders(&mut traces, &p, &d, |asn| holder_of(&a, &res, &d, asn, true));
         let mut y = y;
+        if let Some(brand) = y.asn.and_then(|a| d.brand(a)) {
+            y.holder = Some(brand.to_string());
+        }
         if let (Some(asn), None) = (y.asn, &y.holder) {
-            y.holder = holder_of(&a, &res, asn, true);
+            y.holder = holder_of(&a, &res, &d, asn, true);
         }
         y.owner = y.asn.and_then(|a| owners.get(&a)).filter(|o| attr::distinct_owner(y.holder.as_deref(), o)).cloned();
         let mut names = HashMap::new();
