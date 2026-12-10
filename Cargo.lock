@@ -3498,7 +3498,7 @@ checksum = "20675572f6f24e9e76ef639bc5552774ed45f1c30e2951e1e99c59888861c539"
 
 [[package]]
 name = "recursa"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "axum",
  "clap",
@@ -3514,7 +3514,7 @@ dependencies = [
 
 [[package]]
 name = "recursa-desktop"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "block2",
  "objc2",
@@ -3540,7 +3540,7 @@ dependencies = [
 
 [[package]]
 name = "recursa-engine"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "aes-siv",
  "bytes",
