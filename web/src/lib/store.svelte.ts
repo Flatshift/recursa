@@ -143,10 +143,17 @@ class AppState {
       if (!document.hidden) this.#release();
     });
     this.applyTheme();
+    if (!desktop) {
+      // No event from the engine in a browser: look every 15 s while the tab is showing, and when it comes back.
+      const check = () => document.visibilityState === 'visible' && this.#envChanged(true);
+      setInterval(check, 15000);
+      document.addEventListener('visibilitychange', check);
+    }
     if (desktop) {
       if (mac) document.documentElement.classList.add('mac');
       if (mobile) document.documentElement.classList.add('mobile');
       onDesktop('recursa:menu', (cmd) => this.command(cmd));
+      onDesktop('recursa:network', () => this.#envChanged());
       onDesktop('recursa:monitor', () => {
         this.monitorRev++;
         this.refreshBoot();
@@ -337,12 +344,41 @@ class AppState {
     }
   }
 
-  /** Background detection and calibration have all reported. */
+  /** Background detection and calibration have all reported. A vantage counts once it has an address, or when offline. */
   #envSettled(env: Env) {
-    return !!(env.vantage && env.interception && env.calibration && env.leak);
+    const found = !!(env.vantage && (env.vantage.ipv4 || env.vantage.ipv6)) || (env.online === false && !!env.vantage);
+    return !!(found && env.interception && env.calibration && env.leak);
   }
 
+  /** The network changed: read `env` again and follow it until it settles. In a browser (`onlyIfNew`) only when the engine's generation moved or the network's name arrived. */
+  async #envChanged(onlyIfNew = false) {
+    if (!this.boot) return;
+    try {
+      const env = await api.get<Env>('/api/env');
+      const was = this.boot?.env;
+      if (onlyIfNew && env.net_gen === was?.net_gen && env.vantage?.network?.asn === was?.vantage?.network?.asn) return;
+      // Another network has other system resolvers: the resolver list is read again with it.
+      if (env.net_gen !== was?.net_gen) await this.refreshBoot();
+      else if (this.boot) this.boot = { ...this.boot, env };
+      if (!this.#envSettled(this.boot?.env ?? env)) this.#pollEnv();
+    } catch {
+      /* the next check tries again */
+    }
+  }
+
+  #polling = false;
+
   async #pollEnv() {
+    if (this.#polling) return;
+    this.#polling = true;
+    try {
+      await this.#pollEnvLoop();
+    } finally {
+      this.#polling = false;
+    }
+  }
+
+  async #pollEnvLoop() {
     for (let i = 0; i < 20; i++) {
       await new Promise((r) => setTimeout(r, 1500));
       try {

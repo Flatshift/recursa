@@ -5,7 +5,7 @@
 //! * `AS15169.asn.cymru.com` TXT: `"15169 | US | arin | 2000-03-30 | GOOGLE - Google LLC, US"`
 //!
 //! Answers are cached per address for the life of the process; "not announced" and malformed
-//! answers are asked again after an hour.
+//! answers are asked again after an hour. A lookup the system resolver can't answer is asked again through 1.1.1.1 and 9.9.9.9.
 //! Only addresses the app has a reason to name are ever asked about: the user's
 //! own public address, resolver and CDN addresses. Used by [`crate::intel`].
 
@@ -30,6 +30,12 @@ pub struct Origin {
 type Cache<K, V> = LazyLock<Mutex<HashMap<K, (Option<V>, Instant)>>>;
 static ORIGINS: Cache<IpAddr, Origin> = LazyLock::new(Default::default);
 static NAMES: Cache<u32, String> = LazyLock::new(Default::default);
+
+/// Forget every answer, after a move to another network.
+pub(crate) fn forget() {
+    ORIGINS.lock().unwrap().clear();
+    NAMES.lock().unwrap().clear();
+}
 
 fn cached<K: std::hash::Hash + Eq, V: Clone>(cache: &Cache<K, V>, key: &K) -> Option<Option<V>> {
     let c = cache.lock().unwrap();
@@ -82,7 +88,11 @@ fn origin_query_name(ip: IpAddr) -> String {
 
 /// One TXT lookup: `Ok(None)` for NXDOMAIN (not announced), `Err` for failures worth retrying later.
 fn txt(res: &Resolve, name: &str) -> Result<Option<String>, String> {
-    let m = res.query(name, dns::TYPE_TXT)?;
+    let m = match res.query(name, dns::TYPE_TXT) {
+        Ok(m) if matches!(m.rcode, dns::RCODE_NOERROR | dns::RCODE_NXDOMAIN) => m,
+        // A dead or misbehaving system resolver must not leave the address without a network.
+        _ => Resolve::new(vec![[1, 1, 1, 1].into(), [9, 9, 9, 9].into()]).query(name, dns::TYPE_TXT)?,
+    };
     match m.rcode {
         dns::RCODE_NOERROR => Ok(m.txt_answers().into_iter().next()),
         dns::RCODE_NXDOMAIN => Ok(None),

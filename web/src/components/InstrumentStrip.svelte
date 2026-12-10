@@ -123,7 +123,7 @@
     <span class="where">
       {#if v}
         <span>{v.ipv4 ?? v.ipv6 ?? 'unknown'}</span>
-        {#if v.network?.asn}<span class="dim net">AS{v.network.asn} <span class="name">{holder(v.network.holder)}</span></span>{/if}
+        {#if v.network?.asn}<span class="dim net">AS{v.network.asn} <span class="name">{holder(v.network.holder)}</span></span>{:else if v.ipv4 ?? v.ipv6}<span class="dim net">network unknown</span>{/if}
       {:else}
         <span class="dim">Finding vantage…</span>
       {/if}
@@ -181,7 +181,7 @@
     <dd>
       {#if v}
         <span class="mono">{v.ipv4 ?? v.ipv6 ?? 'unknown'}</span>
-        {#if v.network?.asn}<span class="mono">AS{v.network.asn}</span> {holder(v.network.holder)}{/if}
+        {#if v.network?.asn}<span class="mono">AS{v.network.asn}</span> {holder(v.network.holder)}{:else if v.ipv4 ?? v.ipv6}<span class="dim">network unknown</span>{/if}
         {#if elsewhere && nv}
           <small class="note">
             Now on {nv.network?.asn ? `AS${nv.network.asn} ${holder(nv.network.holder)}` : (nv.ipv4 ?? nv.ipv6)}: comparing

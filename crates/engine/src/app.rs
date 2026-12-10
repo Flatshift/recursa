@@ -56,6 +56,11 @@ pub struct AppState {
     pub monitor: watch::Sender<MonitorConfig>,
     pub ntp_monitor: watch::Sender<NtpMonitorConfig>,
     pub border_monitor: watch::Sender<BorderMonitorConfig>,
+    /// The network generation: bumped when the network is read again after a change, so the monitors start afresh and the
+    /// front ends re-read `env`. A missing AS filled in later notifies subscribers without a bump.
+    pub network: watch::Sender<u64>,
+    /// Which network this is and when a change counts; see [`crate::netwatch`].
+    pub(crate) netwatch: Mutex<crate::netwatch::Debounce>,
     /// The last edge roll call of this process, for the Network page and the border monitor's targets. Memory only.
     pub edges: Mutex<Option<crate::edge::RollCall>>,
     /// The network map's progress and cancel flag (see [`crate::netmap`]).
@@ -271,6 +276,8 @@ impl AppState {
             monitor: watch::Sender::new(monitor_cfg),
             ntp_monitor: watch::Sender::new(ntp_monitor_cfg),
             border_monitor: watch::Sender::new(border_monitor_cfg),
+            network: watch::Sender::new(0),
+            netwatch: Mutex::new(Default::default()),
             edges: Mutex::new(None),
             netmap: crate::netmap::State::default(),
             ntp_epoch: AtomicU64::new(0),
@@ -314,6 +321,18 @@ impl AppState {
         }
     }
 
+    /// The computer is on another network: read the system resolvers again and everything learnt about the old one goes, as
+    /// at a fresh start.
+    pub(crate) fn network_changed(self: &Arc<Self>, resolvers: Vec<IpAddr>) {
+        *self.system.write().unwrap() = resolvers;
+        *self.edges.lock().unwrap() = None;
+        self.monitor_egress.write().unwrap().clear();
+        self.monitor_egress_asked.store(false, Ordering::Relaxed);
+        crate::cymru::forget();
+        self.detect_network();
+        self.network.send_modify(|g| *g += 1);
+    }
+
     /// Start the background work a long-lived front end needs: calibration if it hasn't
     /// run yet, then vantage, interception and DNS leak detection and the monitoring loop.
     /// Calibration goes first so none of our own traffic disturbs it. Needs a Tokio runtime.
@@ -334,6 +353,7 @@ impl AppState {
             app.track(ntp_monitor::spawn(app.clone()));
             app.track(border::spawn(app.clone()));
             app.track(monitor::spawn(app.clone()));
+            app.track(crate::netwatch::spawn(app.clone()));
             // The map's tables, empty after an update, are fetched now rather than by the next map, which would wait for
             // them. Only once a map has been run: the first one asks before anything is downloaded.
             if crate::netmap::tables_missing(&app.store) {
@@ -402,6 +422,8 @@ impl AppState {
             "vantage": *self.vantage.read().unwrap(),
             "interception": *self.interception.read().unwrap(),
             "leak": *self.leak.read().unwrap(),
+            "net_gen": *self.network.borrow(),
+            "online": self.netwatch.lock().unwrap().online(),
             "system": self.system.read().unwrap().iter().map(|i| i.to_string()).collect::<Vec<_>>(),
             "db": self.store.path.display().to_string(),
             "trace": crate::trace::available(),
@@ -563,6 +585,21 @@ impl AppState {
     /// Start a run: validate it, claim the single run slot and the machine-wide measure
     /// lock, persist the result when it finishes, and keep the live handle for the UI.
     pub async fn launch(self: &Arc<Self>, mut cfg: RunConfig) -> Result<Arc<RunHandle>, ApiError> {
+        // A laptop that moved since the last look would measure the old network's system resolver and record its state:
+        // read the network again first, before the resolvers are listed. The wait covers the public-address lookup.
+        if let Ok(fp) = tokio::task::spawn_blocking(crate::netwatch::Fingerprint::read).await
+            && fp.online()
+            && self.netwatch.lock().unwrap().differs(&fp)
+        {
+            self.netwatch.lock().unwrap().mark_applied(bench::now_ms(), &fp);
+            self.network_changed(fp.resolvers);
+            for _ in 0..150 {
+                if !self.vantage.read().unwrap().is_null() && !self.interception.read().unwrap().is_null() {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+        }
         // The run records which local resolvers are forwarders, so know before it starts (a no-op once known).
         detect_forwarders(self).await;
         let resolvers = self.resolvers();

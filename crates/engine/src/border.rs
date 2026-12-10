@@ -264,8 +264,12 @@ pub fn spawn(app: Arc<AppState>) -> JoinHandle<()> {
         let mut misses: HashMap<i64, u32> = HashMap::new();
         let mut owner: Option<lock::Guard> = None;
         let mut seen = None;
+        let mut seen_gen = *app.network.borrow();
+        // Another network was seen: the pairs of the old one are discovered afresh at the next cycle.
+        let mut moved = false;
         loop {
             tokio::time::sleep(Duration::from_secs(10)).await;
+            moved |= std::mem::replace(&mut seen_gen, *app.network.borrow()) != seen_gen;
             // Another process may have switched it on or off: re-read once something has written to the database.
             if app.store.changed_since(&mut seen) {
                 app.reload_border_monitor();
@@ -299,7 +303,8 @@ pub fn spawn(app: Arc<AppState>) -> JoinHandle<()> {
             let Some(_measuring) = lock::try_lock(&lock::measure_path()) else { continue };
             last_cycle = now;
             let mut pairs: Vec<Pair> = app.store.border_pairs(now).into_iter().filter(|p| p.retired_at.is_none()).collect();
-            let want = last_discovery == 0
+            let want = std::mem::take(&mut moved)
+                || last_discovery == 0
                 || now - last_discovery >= DAY_MS
                 || misses.values().any(|&m| m >= MAX_MISSES)
                 || (pairs.is_empty() && now - last_discovery >= HOUR_MS);
