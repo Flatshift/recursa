@@ -2,6 +2,16 @@
 
 Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.7.3 (2026-12-09)
+
+- A move to another network is noticed within seconds, on wake and before a run. The ISP, system resolvers, interception and leak checks are read again, where they used to stay as they were at launch.
+- An ISP lookup that failed is tried again, through Cloudflare and then Quad9 when the system resolver doesn't answer it.
+- A network that hands out an IPv6 address that reaches nothing no longer delays the public address or adds failed IPv6 rows to a run.
+- Networks carry the name PeeringDB gives them once its downloads are allowed, and a sync that fails is tried again.
+- Port 53: one fast answer on a jittery link no longer reads as partly intercepted, and an IPv6 target is not judged by an IPv4 timing.
+- Reliability shows a move as "Network changed", not as an outage. Border pairs and a stored Peering map say which network they were recorded on.
+- A run exported as JSON replaces addresses in your own IPv6 prefix with their role.
+
 ## 0.7.2 (2026-12-07)
 
 - Plain DNS: a reply the system stamped after the timeout counts as a timeout, not as a slow answer.
