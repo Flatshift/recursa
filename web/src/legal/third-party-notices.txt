@@ -13,7 +13,7 @@ that builds them reduces names to registrable domains with the Public Suffix Lis
 (https://mozilla.org/MPL/2.0/).
 
 -------------------------------------------------------------------------------
-MIT: 378 packages
+MIT: 379 packages
 -------------------------------------------------------------------------------
 
   @tauri-apps/api 2.13.0 (npm)
@@ -623,6 +623,8 @@ MIT: 378 packages
   tracing-core 0.1.36
       Copyright (c) 2019 Tokio Contributors
   tray-icon 0.27.0
+      Copyright (c) 2022-2022 Tauri Programme within The Commons Conservancy
+  tray-icon 0.28.0
       Copyright (c) 2022-2022 Tauri Programme within The Commons Conservancy
   tree_magic_mini 3.2.2
       Copyright (c) 2017 Aaron Hancock
