@@ -2,6 +2,14 @@
 
 Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.7.4 (2026-12-21)
+
+- When no public address was found, often just after a wake, the network is looked at again on its own and before a run.
+- A run says when the network changed while it ran.
+- Reliability keeps each system resolver's history by address, so resolvers on two networks no longer share one record.
+- The first check after a network change no longer counts a silent resolver as down.
+- The selected sidebar row is easier to see on glass.
+
 ## 0.7.3 (2026-12-09)
 
 - A move to another network is noticed within seconds, on wake and before a run. The ISP, system resolvers, interception and leak checks are read again, where they used to stay as they were at launch.
