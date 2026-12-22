@@ -3,7 +3,7 @@
 //! manual runs and builds a local reliability record from this network.
 
 use crate::app::AppState;
-use crate::attribution::{Cause, Check, Egress, GapWatch, Reading, Spread, Verdict, attribute, operators};
+use crate::attribution::{Cause, Check, Egress, GapCause, GapWatch, Reading, Spread, Verdict, attribute, operators};
 use crate::bench::{self, TestKind};
 use crate::catalog::{self, Resolver};
 use crate::clock;
@@ -67,6 +67,41 @@ pub(crate) fn independent(app: &AppState, cfg: &MonitorConfig) -> usize {
     if app.monitor_egress_asked.load(Ordering::Relaxed) { ops.independent_count() } else { ops.count() }
 }
 
+/// For the first cycle on another network. The link is often still settling then (the route moves before the
+/// resolver list does), so a resolver silent in it isn't recorded as down: only what answered is kept. One still
+/// silent in the next cycle is down from there.
+fn keep_answers(rows: &mut Vec<MonitorRow>) {
+    rows.retain(|r| r.ok);
+}
+
+/// The id monitoring history is kept under. A system resolver's row id is its position, which names a different
+/// server on another network, so its history goes by address; every other resolver by its id.
+pub(crate) fn stored_key(r: &Resolver) -> String {
+    match r.any_ip() {
+        Some(ip) if r.group == "system" => format!("system:{ip}"),
+        _ => r.id.clone(),
+    }
+}
+
+/// The row id a stored id belongs to now, or `None` when it isn't shown: a system address no resolver holds at the
+/// moment, or a positional system id from before history was kept by address.
+pub(crate) fn shown_id(stored: &str, resolvers: &[Resolver]) -> Option<String> {
+    if let Some(addr) = stored.strip_prefix("system:") {
+        let ip: IpAddr = addr.parse().ok()?;
+        return resolvers.iter().find(|r| r.group == "system" && r.any_ip() == Some(ip)).map(|r| r.id.clone());
+    }
+    let legacy = stored.strip_prefix("system-").is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+    (!legacy).then(|| stored.to_owned())
+}
+
+/// Once, gives the history kept under `system-N` to the address the N-th system resolver holds now. Waits while
+/// there are no system resolvers (offline). Returns whether it is settled.
+fn rekey_legacy(app: &AppState) -> bool {
+    let renames: Vec<(String, String)> =
+        app.resolvers().iter().filter(|r| r.group == "system").map(|r| (r.id.clone(), stored_key(r))).collect();
+    !renames.is_empty() && app.store.monitor_rekey(&renames)
+}
+
 pub fn spawn(app: Arc<AppState>) -> JoinHandle<()> {
     tokio::spawn(async move {
         let mut spread = Spread::default();
@@ -75,6 +110,8 @@ pub fn spawn(app: Arc<AppState>) -> JoinHandle<()> {
         // Held while this process records monitoring for its database.
         let mut owner: Option<lock::Guard> = None;
         let mut seen = None;
+        // Whether old positional history has been moved to address keys.
+        let mut keyed = false;
         let mut watch = GapWatch::default();
         let mut seen_gen = *app.network.borrow();
         // A cycle has been counted since switched on: only then does a network change leave a gap.
@@ -194,12 +231,22 @@ pub fn spawn(app: Arc<AppState>) -> JoinHandle<()> {
             };
             let answered = rows.iter().any(|r| r.ok);
             let Verdict::Keep(gap) = watch.end_cycle(after, answered) else { continue };
+            if gap.is_some_and(|g| g.cause == GapCause::Network) {
+                keep_answers(&mut rows);
+            }
             // Causes come from comparing resolvers checked together, so a lone check that answered has none to set.
             let all = round.then(|| {
                 label_causes(&mut rows, &resolvers, &app.monitor_egress.read().unwrap());
                 resolvers.iter().all(|r| rows.iter().any(|w| w.resolver_id == r.id && w.ok))
             });
             spread.done(now, resolvers.len(), every, all);
+            // Before anything is stored under an address key, so old history can't be mistaken for it.
+            keyed = keyed || rekey_legacy(&app);
+            for w in &mut rows {
+                if let Some(r) = resolvers.iter().find(|r| r.id == w.resolver_id) {
+                    w.resolver_id = stored_key(r);
+                }
+            }
             app.store.monitor_record(&rows);
             cycled = true;
             if let Some(gap) = gap {
@@ -1412,5 +1459,58 @@ mod tests {
         }
         let got = b.finish(6, 0, 6 * HOUR_MS, Vec::new(), Vec::new(), 2);
         assert_eq!(got.resolvers[0].coverage, Some(1.0));
+    }
+
+    fn system(addrs: &[&str]) -> Vec<Resolver> {
+        catalog::system_entries(&addrs.iter().map(|a| a.parse().unwrap()).collect::<Vec<_>>())
+    }
+
+    #[test]
+    fn the_first_cycle_on_another_network_records_no_failure() {
+        let (store, path) = temp_store();
+        let t0 = 1_791_000_000_000;
+        let mut rows = rows_of("system-0", t0, false, None);
+        rows.extend(rows_of("cloudflare", t0, true, None));
+        keep_answers(&mut rows);
+        assert!(rows.iter().all(|r| r.resolver_id == "cloudflare" && r.ok));
+        store.monitor_record(&rows);
+        assert!(store.monitor_outages(0).is_empty());
+        remove(path);
+    }
+
+    #[test]
+    fn system_history_is_keyed_by_address() {
+        let now = system(&["192.168.1.1", "fd00::1"]);
+        assert_eq!(stored_key(&now[0]), "system:192.168.1.1");
+        assert_eq!(stored_key(&now[1]), "system:fd00::1");
+        assert_eq!(stored_key(&catalog::by_id("cloudflare")), "cloudflare");
+        assert_eq!(shown_id("system:192.168.1.1", &now).as_deref(), Some("system-0"));
+        assert_eq!(shown_id("system:fd00::1", &now).as_deref(), Some("system-1"));
+        // An address nobody holds now, and an id from before history was kept by address.
+        assert_eq!(shown_id("system:10.0.0.1", &now), None);
+        assert_eq!(shown_id("system-0", &now), None);
+        assert_eq!(shown_id("system-12", &now), None);
+        assert_eq!(shown_id("cloudflare", &now).as_deref(), Some("cloudflare"));
+        assert_eq!(shown_id("system-x", &now).as_deref(), Some("system-x"));
+    }
+
+    #[test]
+    fn history_follows_the_address_not_the_position() {
+        let (store, path) = temp_store();
+        let (a, b) = (system(&["192.168.1.1"]), system(&["10.0.0.1"]));
+        let t0 = 1_791_000_000_000;
+        let mut rows = rows_of("system-0", t0, false, None);
+        rows.iter_mut().for_each(|r| r.resolver_id = stored_key(&a[0]));
+        store.monitor_record(&rows);
+        let shown = |resolvers: &[Resolver]| -> Vec<String> {
+            let mut got = Vec::new();
+            store.monitor_rollups(0, |r| got.extend(shown_id(r.resolver_id, resolvers)));
+            got.extend(store.monitor_outages(0).iter().filter_map(|(id, _)| shown_id(id, resolvers)));
+            got
+        };
+        assert_eq!(shown(&a), ["system-0", "system-0"]);
+        assert!(shown(&b).is_empty());
+        assert_eq!(shown(&a), ["system-0", "system-0"]);
+        remove(path);
     }
 }
