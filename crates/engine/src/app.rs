@@ -962,15 +962,24 @@ impl AppState {
                 let (since, cell) = monitor::window(hours, until);
                 let config = self.monitor.borrow().clone();
                 let independent = monitor::independent(self, &config);
+                let shown = self.monitor_shown();
                 // From the hourly rollups (at most 24 × 2,160 rows).
                 self.monitor_resp(config, Store::monitor_latest, move |store| {
                     let mut b = monitor::HistoryBuilder::new(cell);
-                    store.monitor_rollups(since, |r| b.push(&r));
-                    b.finish(hours, since, until, store.monitor_outages(since), store.monitor_gaps(since), independent)
+                    store.monitor_rollups(since, |r| {
+                        if let Some(id) = shown(r.resolver_id) {
+                            b.push(&monitor::RollupRow { resolver_id: &id, ..r });
+                        }
+                    });
+                    let outages = store.monitor_outages(since).into_iter().filter_map(|(id, o)| Some((shown(&id)?, o))).collect();
+                    b.finish(hours, since, until, outages, store.monitor_gaps(since), independent)
                 })
                 .await
             }
-            ("GET", ["monitor", "recorded"]) => ok(json!(self.store.monitor_recorded())),
+            ("GET", ["monitor", "recorded"]) => {
+                let shown = self.monitor_shown();
+                ok(json!(self.store.monitor_recorded().iter().filter_map(|id| shown(id)).collect::<Vec<_>>()))
+            }
             // Cheap enough to poll: the page refetches the history only when a cycle has run.
             ("GET", ["monitor", "last"]) => ok(json!({ "last": self.store.monitor_latest() })),
             ("PUT", ["monitor"]) => ok(json!(self.set_monitor(parse(body)?))),
@@ -1159,6 +1168,13 @@ impl AppState {
             .into_iter()
             .find(|r| r.id == id || r.custom_id.as_deref() == Some(id) || r.aliases.iter().any(|a| a == id))
             .ok_or_else(|| ApiError::new(404, "No such resolver."))
+    }
+
+    /// Maps an id kept in the monitoring history to the row id it has now; `None` for one that isn't shown (see
+    /// [`monitor::shown_id`]). Every read of stored monitoring data keyed by resolver goes through it.
+    fn monitor_shown(&self) -> impl Fn(&str) -> Option<String> + Send + 'static {
+        let resolvers = self.resolvers();
+        move |id| monitor::shown_id(id, &resolvers)
     }
 
     /// Answer a monitor page: `history` built off the async threads, `last` read from the database so it

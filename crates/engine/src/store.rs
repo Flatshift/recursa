@@ -17,6 +17,8 @@ use std::time::{Duration, Instant};
 const PUT_HOUR: &str =
     "INSERT OR REPLACE INTO monitor_hour(hour, resolver_id, n, ok, cycles, up, first_ts, last_ts, lat, shared, shared_n, unclear, covered)
      VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)";
+/// The setting marking old monitoring history as moved to address keys (see [`Store::monitor_rekey`]).
+const SYSTEM_KEYED: &str = "monitor_system_keyed";
 const PUT_OUTAGE: &str = "INSERT OR REPLACE INTO monitor_outage(resolver_id, started, ended, cycles, recovered, shared, unclear, cut)
      VALUES(?1,?2,?3,?4,?5,?6,?7,?8)";
 /// Columns schema version 2 adds to existing tables (new databases have them from `CREATE TABLE`).
@@ -539,6 +541,36 @@ impl Store {
                 let _ = tx.commit();
             }
             Err(e) => eprintln!("Couldn't record a monitoring cycle: {e}"),
+        }
+    }
+
+    /// Once only: renames monitoring history kept under a positional system id to its new key, each `(old, new)`, in
+    /// all three tables and one transaction, then marks it done so a later network never repeats it. A row whose new
+    /// key already has a record (same hour or outage start) is dropped; rows of an `old` id nobody holds now stay as
+    /// they are. Returns whether it is settled: it ran now or an earlier time.
+    pub fn monitor_rekey(&self, renames: &[(String, String)]) -> bool {
+        let mut c = self.conn.lock().unwrap();
+        let Ok(tx) = c.transaction() else { return false };
+        let done = tx.query_row("SELECT 1 FROM settings WHERE key=?1", params![SYSTEM_KEYED], |_| Ok(())).optional();
+        match done {
+            Ok(None) => {}
+            done => return done.is_ok(),
+        }
+        let run = (|| {
+            for (old, new) in renames {
+                for t in ["monitor", "monitor_hour", "monitor_outage"] {
+                    tx.execute(&format!("UPDATE OR IGNORE {t} SET resolver_id=?2 WHERE resolver_id=?1"), params![old, new])?;
+                    tx.execute(&format!("DELETE FROM {t} WHERE resolver_id=?1"), params![old])?;
+                }
+            }
+            tx.execute("INSERT OR REPLACE INTO settings(key, body) VALUES(?1, 'true')", params![SYSTEM_KEYED])
+        })();
+        match run {
+            Ok(_) => tx.commit().is_ok(),
+            Err(e) => {
+                eprintln!("Couldn't rekey the monitoring history: {e}");
+                false
+            }
         }
     }
 
@@ -1566,6 +1598,43 @@ pub(crate) mod tests {
         let store = Store::open(path.clone()).unwrap();
         assert_eq!(store.monitor_outages(0).len(), 1);
         remove(&path);
+    }
+
+    #[test]
+    fn legacy_system_history_is_rekeyed_once() {
+        let path = temp_path();
+        let store = Store::open(path.clone()).unwrap();
+        {
+            let c = store.conn.lock().unwrap();
+            for id in ["system-0", "system-1", "system-2", "cloudflare", "system:10.0.0.9"] {
+                c.execute("INSERT INTO monitor(ts, resolver_id, test, ok) VALUES(1, ?1, 't', 1)", params![id]).unwrap();
+                c.execute("INSERT INTO monitor_hour VALUES(0, ?1, 1, 1, 1, 1, 1, 1, x'', 0, 0, 0, 0)", params![id]).unwrap();
+                c.execute("INSERT INTO monitor_outage VALUES(?1, 1, 2, 1, NULL, 0, 0, 0)", params![id]).unwrap();
+            }
+        }
+        let ids = |t: &str| -> Vec<String> {
+            let c = store.conn.lock().unwrap();
+            let mut q = c.prepare(&format!("SELECT resolver_id FROM {t} ORDER BY resolver_id")).unwrap();
+            q.query_map([], |r| r.get(0)).unwrap().flatten().collect()
+        };
+        let renames =
+            |a: &str, b: &str| vec![("system-0".to_owned(), format!("system:{a}")), ("system-1".to_owned(), format!("system:{b}"))];
+        assert!(store.monitor_rekey(&renames("192.168.1.1", "192.168.1.2")));
+        for t in ["monitor", "monitor_hour", "monitor_outage"] {
+            assert_eq!(ids(t), ["cloudflare", "system-2", "system:10.0.0.9", "system:192.168.1.1", "system:192.168.1.2"], "{t}");
+        }
+        // Done: another network's addresses change nothing.
+        assert!(store.monitor_rekey(&renames("10.1.1.1", "10.1.1.2")));
+        assert_eq!(ids("monitor_hour").len(), 5);
+        assert!(!ids("monitor_hour").iter().any(|i| i.contains("10.1.1")));
+        drop(store);
+        // A new database has nothing to move, but is marked all the same.
+        let path2 = temp_path();
+        let fresh = Store::open(path2.clone()).unwrap();
+        assert!(fresh.monitor_rekey(&renames("192.168.1.1", "192.168.1.2")));
+        assert_eq!(fresh.setting(SYSTEM_KEYED).unwrap(), Some(serde_json::json!(true)));
+        remove(&path);
+        remove(&path2);
     }
 
     #[test]
