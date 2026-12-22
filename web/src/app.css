@@ -255,6 +255,8 @@ html.glass {
   --glass-chip: color-mix(in oklch, var(--bg) 50%, transparent);
   --glass-tint: color-mix(in oklch, var(--ink) 9%, transparent);
   --glass-tint-2: color-mix(in oklch, var(--ink) 14%, transparent);
+  /* The selected sidebar row: strong enough to read over whatever the glass lets through. */
+  --glass-sel: color-mix(in oklch, var(--ink) 18%, transparent);
 }
 
 body {

@@ -323,12 +323,12 @@
     /* No rule at its edge: the sidebar, toolbar and status bar are one sheet of glass, and the page body is grounded on it. */
     border-right-color: transparent;
     /* A selected row tints the glass and lets it show, where a solid fill would cover it. */
-    --side-sel: var(--glass-tint);
+    --side-sel: var(--glass-sel);
     /* Its cards (the runs list, the monitors) are chips on the glass, with the same tints for hover and selection. */
     --surface: var(--glass-chip);
     --surface-2: var(--glass-tint);
     --surface-3: var(--glass-tint-2);
-    --sel: var(--glass-tint);
+    --sel: var(--glass-sel);
     /* Rounder corners that follow the window's own, the way shapes nest on glass. */
     --r-md: 9px;
     --r-lg: 12px;
