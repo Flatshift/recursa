@@ -382,7 +382,7 @@ impl AppState {
     /// Look at the network afresh: the vantage point, interception, DNS leak and the local forwarders, forgetting what was
     /// found before. At start, and when Clear All Data takes everything back to a fresh install. A detection still
     /// going is stopped first, so it can't write what it found over the fresh one.
-    fn detect_network(self: &Arc<Self>) {
+    pub(crate) fn detect_network(self: &Arc<Self>) {
         let mut detection = self.detection.lock().unwrap();
         for task in detection.drain(..) {
             task.abort();
@@ -683,11 +683,21 @@ impl AppState {
         // read the network again first, before the resolvers are listed. The wait covers the public-address lookup.
         if let Ok(fp) = tokio::task::spawn_blocking(crate::netwatch::Fingerprint::read).await
             && fp.online()
-            && self.netwatch.lock().unwrap().differs(&fp)
         {
-            self.netwatch.lock().unwrap().mark_applied(bench::now_ms(), &fp);
-            self.network_changed(fp.resolvers);
-            for _ in 0..80 {
+            let moved = self.netwatch.lock().unwrap().differs(&fp);
+            // A look that found no public address (made before the link passed traffic) is taken again too.
+            let blind = {
+                let v = self.vantage.read().unwrap();
+                !v.is_null() && crate::netwatch::address(&v).is_none()
+            };
+            if moved {
+                self.netwatch.lock().unwrap().mark_applied(bench::now_ms(), &fp);
+                self.network_changed(fp.resolvers);
+            } else if blind {
+                self.detect_network();
+                self.network.send_modify(|_| {});
+            }
+            for _ in 0..if moved || blind { 80 } else { 0 } {
                 if !self.vantage.read().unwrap().is_null() && !self.interception.read().unwrap().is_null() {
                     break;
                 }
