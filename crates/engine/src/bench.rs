@@ -559,6 +559,9 @@ struct Snapshot<'a> {
     seq: u64,
 }
 
+/// On a run that ended on another network than it started on.
+pub(crate) const MOVED_NOTE: &str = "The network changed during this run, so its results mix two connections. Run it again.";
+
 pub struct Deps {
     pub resolvers: Vec<Resolver>,
     pub intel: Arc<Intel>,
@@ -569,6 +572,8 @@ pub struct Deps {
     pub run_active: Arc<AtomicBool>,
     pub store: Arc<crate::store::Store>,
     pub on_finish: Box<dyn FnOnce(&RunState) + Send>,
+    /// Whether the computer is on another network than the one the run started on. Asked once, when the run ends.
+    pub moved: Box<dyn Fn() -> bool + Send>,
 }
 
 pub(crate) fn now_ms() -> i64 {
@@ -644,6 +649,10 @@ pub(crate) fn spawn(mut cfg: RunConfig, mut deps: Deps) -> Arc<RunHandle> {
             measuring.store(false, Ordering::SeqCst);
             if crashed {
                 hh.note("warn", "Recursa hit an internal error and stopped this run early. The results so far are kept.".into(), None);
+            }
+            // Nothing looks at the network while a run measures, so a move shows only now.
+            if catch_unwind(AssertUnwindSafe(|| (deps.moved)())).unwrap_or(false) {
+                hh.note("warn", MOVED_NOTE.into(), None);
             }
             let cancelled = hh.cancelled();
             hh.with(|s| {
