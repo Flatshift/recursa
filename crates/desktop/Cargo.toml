@@ -38,7 +38,7 @@ objc2-foundation = "0.3.2"
 # The handler for the system's appearance notice (the Dock icon).
 block2 = "0.6.2"
 # Tauri's own: the menu-bar glyph's icon with its pixel density, which Tauri's image type doesn't carry.
-tray-icon = { version = "0.27.0", default-features = false }
+tray-icon = { version = "0.28.0", default-features = false }
 
 # UIKit calls wry and Tauri don't make: the WKWebView's scroll view (safe-area insets) and the idle timer.
 [target.'cfg(target_os = "ios")'.dependencies]
