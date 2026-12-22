@@ -885,12 +885,21 @@ fn root_store() -> rustls::RootCertStore {
     roots
 }
 
+/// A client configuration on aws-lc-rs, the provider `install_crypto_provider` sets, for the given TLS versions.
+fn tls_builder(
+    versions: &[&'static rustls::SupportedProtocolVersion],
+) -> rustls::ConfigBuilder<rustls::ClientConfig, rustls::WantsVerifier> {
+    rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
+        .with_protocol_versions(versions)
+        .expect("aws-lc-rs supports TLS 1.2 and 1.3")
+}
+
 fn tls_config(alpn_h2: bool) -> Arc<rustls::ClientConfig> {
     static DOT: OnceLock<Arc<rustls::ClientConfig>> = OnceLock::new();
     static DOH: OnceLock<Arc<rustls::ClientConfig>> = OnceLock::new();
     let cell = if alpn_h2 { &DOH } else { &DOT };
     cell.get_or_init(|| {
-        let mut c = rustls::ClientConfig::builder().with_root_certificates(root_store()).with_no_client_auth();
+        let mut c = tls_builder(rustls::DEFAULT_VERSIONS).with_root_certificates(root_store()).with_no_client_auth();
         // DoT sends no ALPN: some servers reject unknown protocol names outright.
         c.alpn_protocols = if alpn_h2 { vec![b"h2".to_vec()] } else { vec![] };
         Arc::new(c)
@@ -903,9 +912,7 @@ pub(crate) fn ntske_tls_config() -> Arc<rustls::ClientConfig> {
     static NTSKE: OnceLock<Arc<rustls::ClientConfig>> = OnceLock::new();
     NTSKE
         .get_or_init(|| {
-            let mut c = rustls::ClientConfig::builder_with_protocol_versions(&[&rustls::version::TLS13])
-                .with_root_certificates(root_store())
-                .with_no_client_auth();
+            let mut c = tls_builder(&[&rustls::version::TLS13]).with_root_certificates(root_store()).with_no_client_auth();
             c.alpn_protocols = vec![b"ntske/1".to_vec()];
             Arc::new(c)
         })
