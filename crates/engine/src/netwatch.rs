@@ -164,6 +164,7 @@ pub(crate) fn spawn(app: Arc<AppState>) -> JoinHandle<()> {
             let Ok(fp) = tokio::task::spawn_blocking(Fingerprint::read).await else { continue };
             let now = bench::now_ms();
             let fire = app.netwatch.lock().unwrap().step(now, &fp);
+            let online = fp.online();
             if fire {
                 app.network_changed(fp.resolvers);
             }
@@ -172,17 +173,30 @@ pub(crate) fn spawn(app: Arc<AppState>) -> JoinHandle<()> {
                 (asn_at, asn_wait) = (0, ASN_RETRY_MS);
             }
             let vantage = app.vantage.read().unwrap().clone();
-            let addr = [&vantage["ipv4"], &vantage["ipv6"]].into_iter().find_map(|v| v.as_str()?.parse::<IpAddr>().ok());
-            let Some(ip) = addr.filter(|_| !vantage["network"]["asn"].is_number()) else {
+            // A detection is still going: it reports on its own, and the retry schedule keeps its place.
+            if vantage.is_null() {
+                continue;
+            }
+            let addr = address(&vantage);
+            if !online || (addr.is_some() && vantage["network"]["asn"].is_number()) {
                 (asn_at, asn_wait) = (0, ASN_RETRY_MS);
                 continue;
-            };
+            }
             if asn_at == 0 {
                 asn_at = now + asn_wait;
             }
             if now < asn_at {
                 continue;
             }
+            // No public address at all: the lookups ran before the link passed traffic (just after a wake, say), and what
+            // the other checks found then is as doubtful. Look at the whole network again, as the same network.
+            let Some(ip) = addr else {
+                app.detect_network();
+                app.network.send_modify(|_| {});
+                asn_wait = (asn_wait * 2).min(ASN_RETRY_MAX_MS);
+                asn_at = bench::now_ms() + asn_wait;
+                continue;
+            };
             let network = app.intel.network_of(ip).await;
             if network["asn"].is_number() {
                 let mut v = app.vantage.write().unwrap();
@@ -200,9 +214,23 @@ pub(crate) fn spawn(app: Arc<AppState>) -> JoinHandle<()> {
     })
 }
 
+/// The public address a vantage holds, IPv4 first.
+pub(crate) fn address(vantage: &serde_json::Value) -> Option<IpAddr> {
+    [&vantage["ipv4"], &vantage["ipv6"]].into_iter().find_map(|v| v.as_str()?.parse().ok())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_vantage_without_an_address_has_none() {
+        use serde_json::json;
+        assert_eq!(address(&json!({ "ipv4": null, "ipv6": null, "v6": "none" })), None);
+        assert_eq!(address(&json!(null)), None);
+        assert_eq!(address(&json!({ "ipv4": "198.51.100.7", "ipv6": null })), Some("198.51.100.7".parse().unwrap()));
+        assert_eq!(address(&json!({ "ipv4": null, "ipv6": "2001:db8::7" })), Some("2001:db8::7".parse().unwrap()));
+    }
 
     fn fp(gw: Option<&str>, mac: Option<u64>, dns: &[&str]) -> Fingerprint {
         Fingerprint {
