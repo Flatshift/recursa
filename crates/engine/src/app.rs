@@ -770,6 +770,13 @@ impl AppState {
                 app.cleanup_runs();
                 drop(measure);
             }),
+            moved: {
+                let app = self.clone();
+                Box::new(move || {
+                    let fp = crate::netwatch::Fingerprint::read();
+                    fp.online() && app.netwatch.lock().unwrap().differs(&fp)
+                })
+            },
         };
         // Held across the spawn: a run that ends at once waits in `on_finish` until its id is recorded here, so
         // the clear can't come first and leave a stale id behind.
