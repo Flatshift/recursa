@@ -27,7 +27,7 @@ Download from the [Releases page](https://github.com/flatshift/recursa/releases)
   certificate, so Windows warns once. When SmartScreen appears, choose **More info**, then
   **Run anyway**.
 
-Or build it yourself (Rust 1.90+, Node 22.12+, Python 3):
+Or build it yourself (Rust 1.90+, Node 22.12+, Python 3.11+):
 
 ```bash
 ./build.sh            # installs the UI's packages if needed, builds the UI, then the command-line binary
@@ -86,7 +86,7 @@ recursa trace cloudflare                  # the route to a resolver (an id or an
 
 ## Build
 
-Requirements: Rust 1.90+ (edition 2024), Node 22.12+ and Python 3. `./build.sh` runs these steps, the last only with `app`:
+Requirements: Rust 1.90+ (edition 2024), Node 22.12+ and Python 3.11+. `./build.sh` runs these steps, the last only with `app`:
 
 ```bash
 cd web && npm ci && cd ..

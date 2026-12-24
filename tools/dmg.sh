@@ -1,6 +1,6 @@
 #!/bin/sh
 # Pack Recursa.app into a disk image laid out by crates/desktop/dmg/settings.py (dmgbuild, installed
-# into target/dmgbuild on first use), sign it with APPLE_SIGNING_IDENTITY (ad-hoc when unset) and,
+# into a fresh target/dmgbuild each time), sign it with APPLE_SIGNING_IDENTITY (ad-hoc when unset) and,
 # when the App Store Connect key is in the environment, notarize and staple it.
 # Usage: tools/dmg.sh <Recursa.app> <out.dmg>
 set -e
@@ -10,7 +10,7 @@ case "$2" in /*) out="$2" ;; *) out="$PWD/$2" ;; esac
 identity="${APPLE_SIGNING_IDENTITY:--}"
 
 venv=target/dmgbuild
-[ -x "$venv/bin/pip" ] || python3 -m venv "$venv"
+python3 -m venv --clear "$venv"
 "$venv/bin/pip" install -q dmgbuild==2.0.0
 mkdir -p "$(dirname "$out")"
 rm -f "$out"
