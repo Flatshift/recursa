@@ -164,7 +164,7 @@ data/
   incidents.json sourced incident history
   ntp.json       curated NTP servers and what their operators publish
 docs/            PLATFORMS.md (generated from caps.rs), PENDING.md (fixes we wait on upstream)
-tools/           notices.py (third-party notices), icons.mjs (app icons), build-names.py (builds the Extended test's name pool), dmg.sh (the disk image), ios.sh (the iOS build), pending.py (checks docs/PENDING.md); dev helper: gen-monitor.py (synthetic monitoring history)
+tools/           notices.py (third-party notices), icons.mjs (app icons), build-names.py (builds the Extended test's name pool), dmg.sh (the disk image), ios.sh (the iOS build), mac-check.sh (the macOS checks, run before a merge), pending.py (checks docs/PENDING.md); dev helper: gen-monitor.py (synthetic monitoring history)
 web/             Svelte 5 + Vite + TypeScript interface; lib/api.ts picks HTTP or IPC at runtime
 ```
 
