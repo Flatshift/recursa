@@ -13,7 +13,7 @@ that builds them reduces names to registrable domains with the Public Suffix Lis
 (https://mozilla.org/MPL/2.0/).
 
 -------------------------------------------------------------------------------
-MIT: 362 packages
+MIT: 342 packages
 -------------------------------------------------------------------------------
 
   @tauri-apps/api 2.13.0 (npm)
@@ -22,38 +22,28 @@ MIT: 362 packages
   aead 0.6.1
       Copyright (c) 2019 MobileCoin, LLC
       Copyright (c) 2019-2026 The RustCrypto Project Developers
-  aes 0.9.3
+  aes 0.9.4
       Copyright (c) 2018 Artyom Pavlov
       Copyright (c) 2018-2024 The RustCrypto Project Developers
   aes-siv 0.8.0
       Copyright (c) 2019-2026 The RustCrypto Project Developers
   aho-corasick 1.1.5
       Copyright (c) 2015 Andrew Gallant
-  anstream 1.0.0
+  anstream 1.0.1
       Copyright (c) Individual contributors
-  anstyle 1.0.14
+  anstyle 1.0.15
       Copyright (c) Individual contributors
-  anstyle-parse 1.0.0
+  anstyle-parse 1.0.1
       Copyright (c) Individual contributors
-  anstyle-query 1.1.5
+  anstyle-query 1.1.6
       Copyright (c) Individual contributors
-  anstyle-wincon 3.0.11
+  anstyle-wincon 3.0.12
       Copyright (c) Individual contributors
-  anyhow 1.0.104
+  anyhow 1.0.105
   arboard 3.7.0
       Copyright (c) 2022 The Arboard contributors
-  arrayvec 0.7.8
+  arrayvec 0.7.9
       Copyright (c) Ulrik Sverdrup "bluss" 2015-2023
-  async-broadcast 0.7.2
-      Copyright (c) 2020 Yoshua Wuyts
-  async-channel 2.5.0
-  async-executor 1.14.0
-  async-io 2.6.0
-  async-lock 3.4.2
-  async-process 2.5.0
-  async-recursion 1.2.0
-  async-signal 0.2.14
-  async-task 4.7.1
   async-trait 0.1.92
   atomic-waker 1.1.2
   auto-launch 0.6.1
@@ -72,11 +62,10 @@ MIT: 362 packages
       Copyright (c) 2023 The Rust Project Developers
   bitflags 2.13.2
       Copyright (c) 2014 The Rust Project Developers
-  block-buffer 0.12.1
+  block-buffer 0.12.3
       Copyright (c) 2018-2025 The RustCrypto Project Developers
   block2 0.6.2
-  blocking 1.7.0
-  byteorder 1.5.0
+  byteorder 1.5.1
       Copyright (c) 2015 Andrew Gallant
   byteorder-lite 0.1.0
       Copyright (c) 2015 Andrew Gallant
@@ -93,7 +82,7 @@ MIT: 362 packages
       Copyright (c) 2014 Alex Crichton
   chacha20 0.10.2
       Copyright (c) 2019-2026 The RustCrypto Project Developers
-  cipher 0.5.2
+  cipher 0.5.3
       Copyright (c) 2016-2025 RustCrypto Developers
   clap 4.6.10
       Copyright (c) Individual contributors
@@ -101,7 +90,7 @@ MIT: 362 packages
       Copyright (c) Individual contributors
   clap_derive 4.6.9
       Copyright (c) Individual contributors
-  clap_lex 1.1.1
+  clap_lex 1.1.2
       Copyright (c) Individual contributors
   clsx 2.1.1 (npm)
       Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (lukeed.com)
@@ -109,12 +98,11 @@ MIT: 362 packages
       Copyright (c) 2017 Artyom Pavlov
   cmov 0.5.4
       Copyright (c) 2022-2026 The RustCrypto Project Developers
-  colorchoice 1.0.5
+  colorchoice 1.0.6
       Copyright (c) Individual contributors
-  concurrent-queue 2.5.0
-  const-oid 0.10.2
+  const-oid 0.10.3
       Copyright (c) 2020-2026 The RustCrypto Project Developers
-  cookie 0.18.3
+  cookie 0.18.4
       Copyright (c) 2014 Alex Crichton
       Copyright (c) 2017 Sergio Benitez
   core-foundation 0.10.1
@@ -127,9 +115,9 @@ MIT: 362 packages
       Copyright (c) 2012-2013 Mozilla Foundation
   cpubits 0.1.1
       Copyright (c) 2023-2026 The RustCrypto Project Developers
-  cpufeatures 0.3.1
+  cpufeatures 0.3.2
       Copyright (c) 2020-2026 The RustCrypto Project Developers
-  crc32fast 1.5.3
+  crc32fast 1.5.6
       Copyright (c) 2018 Sam Rijs, Alex Crichton and contributors
   crossbeam-channel 0.5.17
       Copyright (c) 2019 The Crossbeam Project Developers
@@ -137,11 +125,11 @@ MIT: 362 packages
       Copyright (c) 2019 The Crossbeam Project Developers
   crypto-common 0.2.2
       Copyright (c) 2021-2026 RustCrypto Developers
-  ctor 1.0.13
+  ctor 1.0.15
   ctr 0.10.1
       Copyright (c) 2018 Artyom Pavlov
       Copyright (c) 2018-2022 RustCrypto Developers
-  ctutils 0.4.5
+  ctutils 0.4.9
       Copyright (c) 2025-2026 The RustCrypto Project Developers
   darling 0.24.1
       Copyright (c) 2017 Ted Driggs
@@ -177,19 +165,13 @@ MIT: 362 packages
   embed_plist 1.2.2
       Copyright (c) 2020 Nikolai Vazquez
   endi 1.1.1
-  enumflags2 0.7.12
-      Copyright (c) 2017-2023 Maik Klein, Maja Kądziołka
-  enumflags2_derive 0.7.12
-      Copyright (c) 2017 Maik Klein
   equivalent 1.0.3
       Copyright (c) 2016--2023
-  erased-serde 0.4.10
-  errno 0.3.14
+  erased-serde 0.4.12
+  errno 0.3.15
       Copyright (c) 2014 Chris Wong
   esm-env 1.2.2 (npm)
       Copyright 2022 Benjamin McCann
-  event-listener 5.4.2
-  event-listener-strategy 0.5.4
   fallible-iterator 0.3.0
       Copyright (c) 2015 The rust-openssl-verify Developers
   fallible-streaming-iterator 0.1.9
@@ -198,7 +180,7 @@ MIT: 362 packages
   fax 0.2.7
       Copyright © 2021 The pdf-rs contributers.
   fdeflate 0.3.7
-  fixedbitset 0.5.7
+  fixedbitset 0.5.9
       Copyright (c) 2015-2017
   flate2 1.1.11
       Copyright (c) 2014-2026 Alex Crichton
@@ -221,7 +203,7 @@ MIT: 362 packages
   futures-io 0.3.34
       Copyright (c) 2016 Alex Crichton
       Copyright (c) 2017 The Tokio Authors
-  futures-lite 2.6.1
+  futures-lite 2.7.0
   futures-macro 0.3.34
       Copyright (c) 2016 Alex Crichton
       Copyright (c) 2017 The Tokio Authors
@@ -240,7 +222,7 @@ MIT: 362 packages
   getrandom 0.3.4
       Copyright (c) 2014 The Rust Project Developers
       Copyright (c) 2018-2025 The rust-random Project Developers
-  getrandom 0.4.3
+  getrandom 0.4.4
       Copyright (c) 2014 The Rust Project Developers
       Copyright (c) 2018-2026 The rust-random Project Developers
   glob 0.3.4
@@ -252,7 +234,7 @@ MIT: 362 packages
       Copyright (c) 2016 Amanieu d'Antras
   hashbrown 0.15.5
       Copyright (c) 2016 Amanieu d'Antras
-  hashbrown 0.17.1
+  hashbrown 0.17.2
       Copyright (c) 2016 Amanieu d'Antras
   heck 0.5.0
       Copyright (c) 2015 The Rust Project Developers
@@ -269,15 +251,15 @@ MIT: 362 packages
       Copyright (c) 2019-2026 Sean McArthur & Hyper Contributors
   httparse 1.10.1
       Copyright (c) 2015-2025 Sean McArthur
-  httpdate 1.0.3
+  httpdate 1.0.4
       Copyright (c) 2016 Pyfisch
-  hybrid-array 0.4.15
+  hybrid-array 0.4.16
       Copyright (c) 2022-2026 The RustCrypto Project Developers
-  hyper 1.12.0
+  hyper 1.13.1
       Copyright (c) 2014-2026 Sean McArthur
-  hyper-rustls 0.27.10
+  hyper-rustls 0.27.11
       Copyright (c) 2016 Joseph Birr-Pixton <jpixton@gmail.com>
-  hyper-util 0.1.21
+  hyper-util 0.1.22
       Copyright (c) 2023-2025 Sean McArthur
   ico 0.6.0
       Copyright (c) 2018 Matthew D. Steele
@@ -289,27 +271,27 @@ MIT: 362 packages
   image 0.25.10
   indexmap 1.9.3
       Copyright (c) 2016--2017
-  indexmap 2.14.2
+  indexmap 2.15.0
       Copyright (c) 2016--2017
   infer 0.22.0
       Copyright (c) 2019 Bojan
-  inout 0.2.5
+  inout 0.2.6
       Copyright (c) 2022 Artyom Pavlov
       Copyright (c) 2022-2025 The RustCrypto Project Developers
-  ipnet 2.12.2
+  ipnet 2.12.3
       Copyright 2017 Juniper Networks, Inc.
   is_terminal_polyfill 1.70.2
       Copyright (c) Individual contributors
   itertools 0.14.0
       Copyright (c) 2015
-  itoa 1.0.18
+  itoa 1.0.19
   json-patch 5.0.0
       Copyright (c) 2017 Ivan Dubrov
   jsonptr 0.8.2
       Copyright (c) 2022 Chance Dinkins
   keyboard-types 0.8.3
       Copyright (c) 2017 Pyfisch
-  libc 0.2.191
+  libc 0.2.192
       Copyright (c) The Rust Project Developers
   libsqlite3-sys 0.41.0
       Copyright (c) 2014 The rusqlite developers
@@ -317,14 +299,14 @@ MIT: 362 packages
       Copyright (c) 2016 The Rust Project Developers
   log 0.4.35
       Copyright (c) 2014 The Rust Project Developers
-  mac-notification-sys 0.6.15
+  mac-notification-sys 0.6.16
   markup5ever 0.40.0
       Copyright (c) 2014 The html5ever Project Developers
-  memchr 2.8.3
+  memchr 2.8.4
       Copyright (c) 2015 Andrew Gallant
   memoffset 0.9.1
       Copyright (c) 2017 Gilad Naaman
-  mime 0.3.17
+  mime 0.3.18
       Copyright (c) 2014 Sean McArthur
   mime_guess 2.0.5
       Copyright (c) 2015 Austin Bonander
@@ -338,19 +320,19 @@ MIT: 362 packages
       Copyright (c) 2017-2024 oyvindln
       Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC
       Copyright 2013-2014 RAD Game Tools and Valve Software
-  mio 1.2.4
+  mio 1.2.6
       Copyright (c) 2014 Carl Lerche and other MIO contributors
-  muda 0.22.2
+  muda 0.22.3
       Copyright (c) 2022-2022 Tauri Programme within The Commons Conservancy
   new_debug_unreachable 1.0.6
       Copyright (c) 2015 Jonathan Reem
   nix 0.29.0
       Copyright (c) 2015 Carl Lerche + nix-rust Authors
-  nix 0.31.3
+  nix 0.31.4
       Copyright (c) 2015 Carl Lerche + nix-rust Authors
   nom 8.0.0
       Copyright (c) 2014-2019 Geoffroy Couprie
-  notify-rust 4.18.2
+  notify-rust 4.19.1
       Copyright (c) 2017 Hendrik Sollich
   num-conv 0.2.2
       Copyright (c) Jacob Pratt
@@ -382,10 +364,10 @@ MIT: 362 packages
       Copyright (c) Individual contributors
   open 5.4.5
       Copyright © `2015` `Sebastian Thiel`
-  ordered-stream 0.2.0
+  ordered-stream 0.2.1
   os_info 3.15.0
       Copyright (c) 2017 Stanislav Tkach
-  os_pipe 1.2.3
+  os_pipe 1.2.4
   parking 2.2.1
   parking_lot 0.12.5
       Copyright (c) 2016 The Rust Project Developers
@@ -396,18 +378,15 @@ MIT: 362 packages
       Copyright (c) 2013-2025 The rust-url developers
   petgraph 0.8.3
       Copyright (c) 2015
-  pin-project-lite 0.2.17
-  piper 0.2.5
-  plist 1.10.3
+  pin-project-lite 0.2.19
+  plist 1.11.0
       Copyright (c) 2015 Edward Barnard
   png 0.18.1
       Copyright (c) 2015 nwin
-  polling 3.11.0
   powerfmt 0.2.1
       Copyright (c) 2023 Jacob Pratt et al.
   precomputed-hash 0.1.1
       Copyright (c) 2017 Emilio Cobos Álvarez
-  proc-macro-crate 3.5.0
   proc-macro2 1.0.107
   quick-error 2.0.1
       Copyright (c) 2015 The quick-error Developers
@@ -416,18 +395,18 @@ MIT: 362 packages
   quick-xml 0.42.0
       Copyright (c) 2016 Johann Tuffe
   quote 1.0.47
-  rand 0.10.3
+  rand 0.10.5
       Copyright (c) 2014 The Rust Project Developers
       Copyright 2018 Developers of the Rand project
   rand_core 0.10.1
       Copyright (c) 2018-2026 The Rand Project Developers
   raw-window-handle 0.6.2
       Copyright (c) 2019 Osspial
-  regex 1.13.1
+  regex 1.13.2
       Copyright (c) 2014 The Rust Project Developers
-  regex-automata 0.4.18
+  regex-automata 0.4.19
       Copyright (c) 2014 The Rust Project Developers
-  regex-syntax 0.8.11
+  regex-syntax 0.8.12
       Copyright (c) 2014 The Rust Project Developers
   reqwest 0.13.5
       Copyright (c) 2016-2026 Sean McArthur
@@ -443,10 +422,10 @@ MIT: 362 packages
       Copyright (c) 2018 pyros2097
   rust-embed-utils 8.14.0
       Copyright (c) 2018 pyros2097
-  rustc-hash 2.1.3
+  rustc-hash 2.1.5
   rustls 0.23.49
       Copyright (c) 2016 Joseph Birr-Pixton <jpixton@gmail.com>
-  rustls-pki-types 1.15.1
+  rustls-pki-types 1.16.0
       Copyright (c) 2023 Dirkjan Ochtman <dirkjan@ochtman.nl>
   rustls-platform-verifier 0.7.1
       Copyright (c) 2022 1Password
@@ -467,32 +446,32 @@ MIT: 362 packages
   serde_json 1.0.157
   serde_path_to_error 0.1.20
   serde_repr 0.1.21
-  serde_spanned 1.1.2
+  serde_spanned 1.1.3
       Copyright (c) Individual contributors
   serde_urlencoded 0.7.1
       Copyright (c) 2016 Anthony Ramine
-  serde_with 3.24.0
+  serde_with 3.25.0
       Copyright (c) 2015
-  serde_with_macros 3.24.0
+  serde_with_macros 3.25.0
       Copyright (c) 2015
   serialize-to-javascript 0.1.2
       Copyright (c) 2021 Chip Reed
   serialize-to-javascript-impl 0.1.2
       Copyright (c) 2021 Chip Reed
   servo_arc 0.5.0
-  sha2 0.11.1
+  sha2 0.11.3
       Copyright (c) 2006-2009 Graydon Hoare
       Copyright (c) 2009-2013 Mozilla Foundation
       Copyright (c) 2016 Artyom Pavlov
       Copyright (c) 2016-2026 The RustCrypto Project Developers
-  signal-hook-registry 1.4.8
+  signal-hook-registry 1.4.9
       Copyright (c) 2017 tokio-jsonrpc developers
   simd-adler32 0.3.10
       Copyright (c) [2021] [Marvin Countryman]
-  siphasher 1.0.4
+  siphasher 1.0.5
   slab 0.4.12
       Copyright (c) 2019 Carl Lerche
-  smallvec 1.16.4
+  smallvec 1.16.7
       Copyright (c) 2018 The Servo Project Developers
   smappservice-rs 0.1.3
       Copyright (c) 2025 iparaskev
@@ -548,8 +527,8 @@ MIT: 362 packages
       Copyright (c) 2015 Steven Allen
   tendril 0.5.1
       Copyright (c) 2015 Keegan McAllister
-  thiserror 2.0.21
-  thiserror-impl 2.0.21
+  thiserror 2.0.24
+  thiserror-impl 2.0.24
   tiff 0.11.3
       Copyright (c) 2018 PistonDevelopers
   time 0.3.55
@@ -558,7 +537,7 @@ MIT: 362 packages
       Copyright (c) Jacob Pratt et al.
   time-macros 0.2.32
       Copyright (c) Jacob Pratt et al.
-  tokio 1.54.2
+  tokio 1.55.0
       Copyright (c) Tokio Contributors
   tokio-macros 2.7.2
       Copyright (c) 2019 Yoshua Wuyts
@@ -569,15 +548,13 @@ MIT: 362 packages
       Copyright (c) Tokio Contributors
   tokio-util 0.7.20
       Copyright (c) Tokio Contributors
-  toml 1.1.8+spec-1.1.0
+  toml 1.2.3+spec-1.1.0
       Copyright (c) Individual contributors
-  toml_datetime 1.1.2+spec-1.1.0
+  toml_datetime 1.1.3+spec-1.1.0
       Copyright (c) Individual contributors
-  toml_edit 0.25.17+spec-1.1.0
+  toml_parser 1.1.7+spec-1.1.0
       Copyright (c) Individual contributors
-  toml_parser 1.1.5+spec-1.1.0
-      Copyright (c) Individual contributors
-  toml_writer 1.1.3+spec-1.1.0
+  toml_writer 1.2.0+spec-1.1.0
       Copyright (c) Individual contributors
   tower 0.5.3
       Copyright (c) 2019 Tower Contributors
@@ -587,11 +564,11 @@ MIT: 362 packages
       Copyright (c) 2019 Tower Contributors
   tower-service 0.3.3
       Copyright (c) 2019 Tower Contributors
-  tracing 0.1.44
+  tracing 0.1.45
       Copyright (c) 2019 Tokio Contributors
-  tracing-attributes 0.1.31
+  tracing-attributes 0.1.32
       Copyright (c) 2019 Tokio Contributors
-  tracing-core 0.1.36
+  tracing-core 0.1.37
       Copyright (c) 2019 Tokio Contributors
   tray-icon 0.27.0
       Copyright (c) 2022-2022 Tauri Programme within The Commons Conservancy
@@ -605,20 +582,22 @@ MIT: 362 packages
       Copyright (c) 2014 Paho Lurie-Gregg
   unicase 2.10.0
       Copyright (c) 2014-2026 Sean McArthur
-  unicode-segmentation 1.13.3
+  unicode-segmentation 1.14.0
       Copyright (c) 2015 The Rust Project Developers
   url 2.5.9
       Copyright (c) 2013-2025 The rust-url developers
   urlpattern 0.6.0
       Copyright (c) 2021 the Deno authors
-  utf8_iter 1.0.4
+  utf8_iter 1.1.0
       Copyright Mozilla Foundation
   utf8parse 0.2.2
       Copyright (c) 2016 Joe Wilm
-  uuid 1.29.0
+  utf_types 1.0.0
+      Copyright Mozilla Foundation
+  uuid 1.30.0
       Copyright (c) 2014 The Rust Project Developers
       Copyright (c) 2018 Ashley Mannix, Christopher Armstrong, Dylan DPC, Hunar Roop Kahlon
-  walkdir 2.5.0
+  walkdir 2.5.1
       Copyright (c) 2015 Andrew Gallant
   want 0.3.2
       Copyright (c) 2018-2019 Sean McArthur
@@ -648,8 +627,8 @@ MIT: 362 packages
       Copyright (c) 2017 Andrew Gallant
   window-vibrancy 0.8.1
       Copyright (c) 2020-2022 Tauri Programme within The Commons Conservancy
-  winnow 1.0.4
-  wl-clipboard-rs 0.9.4
+  winnow 1.0.5
+  wl-clipboard-rs 0.9.5
       Copyright (c) 2019 Ivan Molodetskikh
   wry 0.58.2
       Copyright (c) 2020-2023 Ngo Iok Ui & Tauri Programme within The Commons Conservancy
@@ -657,30 +636,27 @@ MIT: 362 packages
       Copyright 2019 x11rb Contributers
   x11rb-protocol 0.13.2
       Copyright 2019 x11rb Contributers
-  zbus 5.19.0
+  zbus 6.8.0
       Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors
-  zbus_macros 5.19.0
+  zbus_macros 6.8.0
       Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors
-  zbus_names 4.3.5
+  zbus_utils 6.2.0
       Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors
-  zcheapstr 1.1.0
+  zcheapstr 1.4.0
       Copyright (c) 2026 Zeeshan Ali Khan & zcheapstr contributors
-  zerocopy 0.8.63
+  zerocopy 0.8.66
       Copyright 2023 The Fuchsia Authors
-  zerocopy-derive 0.8.63
+  zerocopy-derive 0.8.66
       Copyright 2023 The Fuchsia Authors
-  zeroize 1.9.1
+  zeroize 1.9.2
       Copyright (c) 2018-2026 The RustCrypto Project Developers
   zmij 1.0.23
-  zune-core 0.5.3
+  zocket 0.2.1
+      Copyright (c) 2026 Zeeshan Ali Khan & zocket contributors
+  zune-core 0.5.6
       Copyright (c) zune-image developers
-  zune-jpeg 0.5.15
+  zune-jpeg 0.5.19
       Copyright (c) zune-image developers
-  zvariant 5.15.1
-      Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors
-  zvariant_derive 5.15.1
-      Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors
-  zvariant_utils 4.2.0
 
 MIT License
 
@@ -882,12 +858,12 @@ Apache-2.0: 6 packages
       Copyright [yyyy] [name of copyright owner]
       copyright license to reproduce, prepare Derivative Works of,
       copyright notice that is included in or attached to the work
-  moxcms 0.8.1
+  moxcms 0.8.2
       (c) You must retain, in the Source form of any Derivative Works
       Copyright 2024 Radzivon Bartoshyk
       copyright license to reproduce, prepare Derivative Works of,
       copyright notice that is included in or attached to the work
-  pxfm 0.1.30
+  pxfm 0.2.3
       (c) You must retain, in the Source form of any Derivative Works
       Copyright 2024 Radzivon Bartoshyk
       copyright license to reproduce, prepare Derivative Works of,
@@ -1526,7 +1502,7 @@ BSD-3-Clause: 3 packages
   alloc-no-stdlib 3.0.0
       Copyright (c) 2016 Dropbox, Inc.
   alloc-stdlib 0.3.0 (no license file in the package)
-  brotli-decompressor 6.0.1
+  brotli-decompressor 6.4.2
       Copyright (c) 2016 Dropbox, Inc.
 
 All rights reserved.
@@ -1549,7 +1525,7 @@ Zlib: 3 packages
       Copyright (c) 2024 Orson Peters
   foldhash 0.2.0
       Copyright (c) 2024 Orson Peters
-  zlib-rs 0.6.8
+  zlib-rs 0.6.10
       (C) 2024 Trifecta Tech Foundation
 
 This software is provided 'as-is', without any express or implied warranty. In
@@ -1578,7 +1554,7 @@ Apache-2.0: 2 packages
       (c) You must retain, in the Source form of any Derivative Works
       copyright license to reproduce, prepare Derivative Works of,
       copyright notice that is included in or attached to the work
-  sync_wrapper 1.0.2
+  sync_wrapper 1.0.3
       (c) You must retain, in the Source form of any Derivative Works
       copyright license to reproduce, prepare Derivative Works of,
       copyright notice that is included in or attached to the work
@@ -1762,7 +1738,7 @@ BSL-1.0: 2 packages
 -------------------------------------------------------------------------------
 
   error-code 3.4.0
-  clipboard-win 5.4.3 (no license file in the package)
+  clipboard-win 5.5.0 (no license file in the package)
 
 Boost Software License - Version 1.0 - August 17th, 2003
 
@@ -2815,7 +2791,7 @@ have been licensed under extremely permissive terms.
 Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT: 1 package
 -------------------------------------------------------------------------------
 
-  rustix 1.1.5
+  rustix 1.1.7
       (c) You must retain, in the Source form of any Derivative Works
       Copyright [yyyy] [name of copyright owner]
       copyright license to reproduce, prepare Derivative Works of,
@@ -3294,7 +3270,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 BSD-3-Clause AND MIT: 1 package
 -------------------------------------------------------------------------------
 
-  brotli 9.0.0
+  brotli 9.1.6
       Copyright (c) 2009, 2010, 2013-2016 by the Brotli Authors.
       Copyright (c) 2016 Dropbox, Inc.
 
@@ -3528,7 +3504,7 @@ insights.
 ISC: 1 package
 -------------------------------------------------------------------------------
 
-  rustls-webpki 0.103.16
+  rustls-webpki 0.103.17
       Copyright 2015 Brian Smith.
       copyright notice and this permission notice appear in all copies.
 
@@ -3573,7 +3549,7 @@ ISC: 1 package
 ISC AND (Apache-2.0 OR ISC): 1 package
 -------------------------------------------------------------------------------
 
-  aws-lc-rs 1.19.0
+  aws-lc-rs 1.20.0
       (c) You must retain, in the Source form of any Derivative Works
       Copyright Amazon.com, Inc. or its affiliates.
       copyright license to reproduce, prepare Derivative Works of,
@@ -3777,7 +3753,7 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ISC AND (Apache-2.0 OR ISC) AND Apache-2.0 AND MIT AND BSD-3-Clause AND (Apache-2.0 OR ISC OR MIT) AND (Apache-2.0 OR ISC OR MIT-0): 1 package
 -------------------------------------------------------------------------------
 
-  aws-lc-sys 0.47.0
+  aws-lc-sys 0.48.0
       (c) You must retain, in the Source form of any Derivative Works that You distribute, all copyright, patent, trademark, and attribution notices from the Source form of the Work, excluding those notices that do not pertain to any part of the Derivative Works; and
       Copyright (C) 2017 - 2025, Stephan Mueller <smueller@chronox.de>.
       Copyright (c) 1995-1998 Eric Young (eay@cryptsoft.com). All rights reserved.
@@ -4110,7 +4086,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 MIT: 1 package
 -------------------------------------------------------------------------------
 
-  dom_query 0.30.0
+  dom_query 0.30.1
       Copyright (c) 2023 Mykola Humanov
 
 MIT License
@@ -4143,7 +4119,7 @@ developed by Chen Jiaju, licensed under the MIT License and the Apache License 2
 MIT: 1 package
 -------------------------------------------------------------------------------
 
-  hashlink 0.12.2
+  hashlink 0.12.3
 
 This work is derived in part from the `linked-hash-map` crate, Copyright (c)
 2015 The Rust Project Developers
@@ -4171,6 +4147,42 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
+
+-------------------------------------------------------------------------------
+MIT: 1 package
+-------------------------------------------------------------------------------
+
+  zruntime 0.2.5
+      Copyright (c) 2020 Yoshua Wuyts, Stjepan Glavina & Zeeshan Ali Khan
+      Copyright (c) 2026 Zeeshan Ali Khan & zruntime contributors
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+The broadcast channel (`src/broadcast.rs`), its tests (`src/tests/broadcast.rs`) and its
+benchmark (`benches/broadcast.rs`) come from the async-broadcast crate
+(https://github.com/smol-rs/async-broadcast), under the license above and this notice:
 
 -------------------------------------------------------------------------------
 MIT AND BSD-3-Clause: 1 package
@@ -4711,7 +4723,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 bzip2-1.0.6: 1 package
 -------------------------------------------------------------------------------
 
-  libbz2-rs-sys 0.2.5
+  libbz2-rs-sys 0.2.8
       Copyright (C) 1996-2021 Julian R Seward.
       Copyright (C) 2019-2020 Federico Mena Quintero
       Copyright (C) 2021 Micah Snyder
