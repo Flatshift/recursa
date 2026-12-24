@@ -4,7 +4,7 @@
 Each check prints a line and adds a row to the CI run's summary. When a fix can be applied, or a problem is gone, it
 also raises a GitHub Actions warning so the run shows it. It never fails the build: the problems are known.
 
-Usage: python3 -I tools/pending.py    (needs cargo and network access to crates.io and the npm registry)
+Usage: python3 -I tools/pending.py    (needs cargo and network access to crates.io)
 """
 
 import json
@@ -44,44 +44,6 @@ def fetch_json(url):
         return json.load(r)
 
 
-def accepts_major(peer, major):
-    """Does the npm range `peer` take some `major`.x release? Each `||` alternative is a set of comparators that must
-    all hold: ">=5" with no upper bound takes 7, "^5.7.2" and ">=5 <7" don't."""
-    for alt in peer.split("||"):
-        # A hyphen range "A - B" is ">=A <=B".
-        alt = re.sub(r"(\S+)\s+-\s+(\S+)", r">=\1 <=\2", alt)
-        # A prerelease or build tag ("7.0.0-rc.1", "+build.5") isn't more comparators: its numbers would be read as some.
-        alt = re.sub(r"(\d)[-+][0-9A-Za-z.-]*", r"\1", alt)
-        comparators = re.findall(r"([<>=^~]*)\s*v?(\d+)((?:\.[\dx*]+)*)", alt)
-        if not comparators:
-            if alt.strip() in ("", "*", "x", "latest"):
-                return True
-            continue
-        ok = True
-        for op, m, rest in comparators:
-            m = int(m)
-            # The minor and patch it names, up to an x: ">7" and ">7.x" exclude all of 7.x, ">7.0" doesn't; "<7" and
-            # "<7.0.0" exclude all of 7.x, "<7.1" doesn't.
-            parts = []
-            for p in rest.strip(".").split("."):
-                if not p.isdigit():
-                    break
-                parts.append(int(p))
-            if op in ("", "=", "^", "~"):
-                ok &= m == major
-            elif op == ">":
-                ok &= m < major or (m == major and bool(parts))
-            elif op == ">=":
-                ok &= m <= major
-            elif op == "<":
-                ok &= m > major or (m == major and any(parts))
-            elif op == "<=":
-                ok &= m >= major
-        if ok:
-            return True
-    return False
-
-
 def cleared(name, v, plan, fixed=None):
     """Does `cargo update` remove this exact locked version, or (with `fixed`) move it to `fixed` or later? Several
     versions of a crate can be locked at once: a line about some other one proves nothing."""
@@ -106,17 +68,6 @@ def tauri_crates(lock, plan):
     if gone:
         return "available", f"cargo update removes or fixes {', '.join(gone)}"
     return "pending", f"still in Cargo.lock: {', '.join(f'{n} {v}' for n, v, _ in left)}"
-
-
-def typescript(lock, plan):
-    pkg = json.loads((ROOT / "web/package.json").read_text(encoding="utf-8"))
-    have = pkg.get("devDependencies", {}).get("typescript", "")
-    if ver(have) >= (7,):
-        return "resolved", f"the interface is on typescript {have}"
-    peer = fetch_json("https://registry.npmjs.org/svelte-check/latest").get("peerDependencies", {}).get("typescript", "")
-    if accepts_major(peer, 7):
-        return "available", f"svelte-check accepts typescript {peer}: update TypeScript to 7"
-    return "pending", f"svelte-check accepts typescript {peer}"
 
 
 # The crates in patches/: a published release with one fix each (patches/README.md).
@@ -163,7 +114,6 @@ def prop(s):
 
 CHECKS = [
     ("Unmaintained crates under Tauri", tauri_crates),
-    ("TypeScript 7", typescript),
     ("Patched tao and window-state", patched),
     ("Our copy of Tauri's Windows installer template", nsis_template),
 ]

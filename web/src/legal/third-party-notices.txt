@@ -13,7 +13,7 @@ that builds them reduces names to registrable domains with the Public Suffix Lis
 (https://mozilla.org/MPL/2.0/).
 
 -------------------------------------------------------------------------------
-MIT: 342 packages
+MIT: 341 packages
 -------------------------------------------------------------------------------
 
   @tauri-apps/api 2.13.0 (npm)
@@ -92,8 +92,6 @@ MIT: 342 packages
       Copyright (c) Individual contributors
   clap_lex 1.1.2
       Copyright (c) Individual contributors
-  clsx 2.1.1 (npm)
-      Copyright (c) Luke Edwards <luke.edwards05@gmail.com> (lukeed.com)
   cmac 0.8.0
       Copyright (c) 2017 Artyom Pavlov
   cmov 0.5.4
@@ -487,7 +485,7 @@ MIT: 342 packages
       Copyright (c) 2015 Danny Guo
       Copyright (c) 2016 Titus Wormer <tituswormer@gmail.com>
       Copyright (c) 2018 Akash Kurdekar
-  svelte 5.61.1 (npm)
+  svelte 5.63.0 (npm)
       Copyright (c) 2016-2026 [Svelte Contributors](https://github.com/sveltejs/svelte/graphs/contributors)
   swift-rs 1.0.9
       Copyright (c) 2023 The swift-rs Developers
