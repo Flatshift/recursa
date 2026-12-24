@@ -29,6 +29,17 @@ pub(crate) fn ipv6_route() -> bool {
     }
 }
 
+/// Whether this computer has a route to `ip`. No packet is sent. A self-assigned (link-local) source doesn't count:
+/// nothing beyond the link answers it.
+pub(crate) fn routes_to(ip: &IpAddr) -> bool {
+    let Ok(sock) = std::net::UdpSocket::bind(unspecified(ip)) else { return false };
+    if sock.connect((*ip, 53)).is_err() {
+        return false;
+    }
+    let link_local = |a: &IpAddr| matches!(a, IpAddr::V4(v) if v.is_link_local());
+    sock.local_addr().is_ok_and(|a| !link_local(&a.ip()) || link_local(ip))
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Transport {

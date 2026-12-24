@@ -77,6 +77,28 @@ pub fn plain(r: &Resolver, t: Transport, want_v6: bool) -> Option<Endpoint> {
     Some(Endpoint::new(t, SocketAddr::new(ip, 53)))
 }
 
+/// Whether to reach the resolver over IPv6: it has an IPv6 address, and no IPv4 one this network has a route to.
+fn use_v6(r: &Resolver, routed: impl Fn(&IpAddr) -> bool) -> bool {
+    r.primary(true).is_some() && !r.primary(false).is_some_and(|ip| routed(&ip))
+}
+
+/// `plain` at the address this network can reach, IPv4 first.
+pub fn plain_reachable(r: &Resolver, t: Transport) -> Option<Endpoint> {
+    plain(r, t, use_v6(r, net::routes_to))
+}
+
+/// The DoT or DoH endpoint at an address this network can reach, IPv4 first: one from `planned` (already
+/// bootstrapped for this run), or else looked up.
+pub fn encrypted_reachable(r: &Resolver, planned: &[Endpoint], t: Transport, timeout: Duration, plain: bool) -> Option<Endpoint> {
+    let v6 = use_v6(r, net::routes_to);
+    from_plan(planned, t, v6).or_else(|| encrypted(r, t, v6, timeout, plain).map(|(e, _)| e))
+}
+
+/// The planned endpoint for `t`, in the wanted family when the run has both.
+fn from_plan(planned: &[Endpoint], t: Transport, v6: bool) -> Option<Endpoint> {
+    planned.iter().filter(|e| e.transport == t).min_by_key(|e| e.addr.is_ipv6() != v6).cloned()
+}
+
 /// The DoT or DoH endpoint the resolver publishes, with its address bootstrapped.
 pub fn encrypted(r: &Resolver, t: Transport, want_v6: bool, timeout: Duration, plain: bool) -> Option<(Endpoint, String)> {
     let (host, url, port) = match t {
@@ -98,7 +120,7 @@ pub fn encrypted(r: &Resolver, t: Transport, want_v6: bool, timeout: Duration, p
 pub fn open_best(r: &Resolver, planned: &[Endpoint], timeout: Duration, avoid_udp: bool) -> Option<(Box<dyn Exchanger>, &'static str)> {
     let local = r.any_ip().is_some_and(|ip| catalog::is_private(&ip));
     let open_plain = |t: Transport| {
-        let ep = plain(r, t, false).or_else(|| plain(r, t, true))?;
+        let ep = plain_reachable(r, t)?;
         net::open(&ep, timeout).ok().map(|x| (x, t.label()))
     };
     if r.udp
@@ -120,7 +142,7 @@ pub fn open_best(r: &Resolver, planned: &[Endpoint], timeout: Duration, avoid_ud
 /// finding its address may use plain DNS (see `bootstrap`).
 pub fn open_encrypted(r: &Resolver, planned: &[Endpoint], timeout: Duration, plain: bool) -> Option<(Box<dyn Exchanger>, &'static str)> {
     [Transport::Dot, Transport::Doh].into_iter().find_map(|t| {
-        let ep = planned.iter().find(|e| e.transport == t).cloned().or_else(|| encrypted(r, t, false, timeout, plain).map(|(e, _)| e))?;
+        let ep = encrypted_reachable(r, planned, t, timeout, plain)?;
         net::open(&ep, timeout).ok().map(|x| (x, t.label()))
     })
 }
@@ -128,6 +150,27 @@ pub fn open_encrypted(r: &Resolver, planned: &[Endpoint], timeout: Duration, pla
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ipv6_is_used_only_when_ipv4_has_no_route() {
+        let cf = catalog::by_id("cloudflare");
+        assert!(!use_v6(&cf, |_| true));
+        assert!(use_v6(&cf, |_| false));
+        let v4_only = Resolver::custom("192.0.2.53".parse().unwrap(), None, None, None);
+        assert!(!use_v6(&v4_only, |_| false), "no IPv6 address to fall back to");
+        let v6_only = Resolver::custom("2001:db8::53".parse().unwrap(), None, None, None);
+        assert!(use_v6(&v6_only, |_| true));
+    }
+
+    #[test]
+    fn a_run_over_both_families_reuses_the_endpoint_it_can_reach() {
+        let ep = |ip: &str| Endpoint::new(Transport::Dot, SocketAddr::new(ip.parse().unwrap(), 853));
+        let both = [ep("192.0.2.53"), ep("2001:db8::53")];
+        assert!(from_plan(&both, Transport::Dot, false).unwrap().addr.is_ipv4());
+        assert!(from_plan(&both, Transport::Dot, true).unwrap().addr.is_ipv6());
+        assert!(from_plan(&both[1..], Transport::Dot, false).unwrap().addr.is_ipv6(), "an IPv6 run reuses its only endpoint");
+        assert!(from_plan(&both, Transport::Doh, true).is_none());
+    }
 
     #[test]
     fn encrypted_only_bootstrap_sends_no_plain_dns() {
