@@ -28,7 +28,7 @@ TARGETS = [
 # Workspace packages that build something we distribute.
 SHIPPED = {"recursa", "recursa-desktop"}
 # npm packages whose code or files end up in web/dist.
-NPM = ["svelte", "clsx", "esm-env", "@tauri-apps/api"]
+NPM = ["svelte", "esm-env", "@tauri-apps/api"]
 # For a choice of licenses ("MIT OR Apache-2.0"), use the first we can, in this order.
 PREFER = ["MIT", "Apache-2.0", "BSD-3-Clause", "BSD-2-Clause", "ISC", "Zlib", "Unlicense", "0BSD", "MIT-0", "CC0-1.0", "BSL-1.0"]
 # How each license's file is usually named in a package.

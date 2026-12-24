@@ -29,9 +29,3 @@ can be applied. Remove an entry here and in `tools/pending.py` once its fix is i
 - **Fixed when:** Tauri offers a setting for this. Until then, each Tauri CLI update needs the template copied again
   from its tag, with the changes marked "Recursa:" carried over; the check warns when `web/package.json` moves past
   the version the copy names.
-
-## TypeScript 7
-
-- **What:** the interface stays on TypeScript 6.
-- **Why:** svelte-check's peer range ends at TypeScript 6.
-- **Fixed when:** a svelte-check release accepts TypeScript 7. Then update both together.
