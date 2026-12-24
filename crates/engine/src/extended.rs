@@ -478,7 +478,7 @@ fn rank(live: &[usize], by: &[Vec<Vec<Option<f64>>>], kept: &[usize], blocked: &
         for r in rows.iter_mut().skip(1) {
             let Some((diff, lo, hi)) = gap(lead, r.t) else { continue };
             r.vs = Some(Vs { diff, lo: round2(lo), hi: round2(hi) });
-            r.call = call.then(|| {
+            r.call = call.then_some({
                 if lo > margin {
                     "slower"
                 } else if hi < margin && lo > -margin {
@@ -543,7 +543,7 @@ pub(crate) fn analyze(inp: &Input) -> Analysis {
             if bad >> t & 1 == 1 {
                 blocked[t] += !removed[bin] as u32;
             } else if s.o == Outcome::Ok || lost(s.o) {
-                counted.push(Counted { t, q, bin, ms: (s.o == Outcome::Ok).then(|| s.us as f64 / 1000.0) });
+                counted.push(Counted { t, q, bin, ms: (s.o == Outcome::Ok).then_some(s.us as f64 / 1000.0) });
             }
         }
     }
