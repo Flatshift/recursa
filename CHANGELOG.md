@@ -2,6 +2,10 @@
 
 Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- On a network without IPv4, the capability checks and CDN map use each resolver's IPv6 address, where they used to come back empty.
+
 ## 0.7.4 (2026-12-21)
 
 - When no public address was found, often just after a wake, the network is looked at again on its own and before a run.

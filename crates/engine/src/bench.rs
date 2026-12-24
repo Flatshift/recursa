@@ -2404,12 +2404,12 @@ fn probe_resolver(r: &Resolver, targets: &[TargetInfo], avoid_udp: bool, ctx: &P
     // The handshake a measured target already made, so the probe needs no extra connection for it.
     let measured_tls = |t: Transport| targets.iter().find(|x| x.resolver_id == r.id && x.transport == t).and_then(|x| x.tls.clone());
 
-    rep.checks.push(match (measured(Transport::Tcp), endpoints::plain(r, Transport::Tcp, false).filter(|_| r.udp)) {
+    rep.checks.push(match (measured(Transport::Tcp), endpoints::plain_reachable(r, Transport::Tcp).filter(|_| r.udp)) {
         (Some(p50), _) => check("tcp", Pass, Some(true), "Yes", format!("measured in this run, median {p50:.1} ms")),
         (None, Some(_)) if !plain => check("tcp", Unknown, None, "Untested", "this run sent no plain DNS"),
         (None, Some(ep)) => match try_ep(&ep) {
-            Ok(ms) => check("tcp", Pass, Some(true), "Yes", format!("{}:53 answered over TCP in {ms:.1} ms", ep.addr.ip())),
-            Err(e) => check("tcp", Fail, Some(false), "No", format!("{}:53 over TCP: {e}", ep.addr.ip())),
+            Ok(ms) => check("tcp", Pass, Some(true), "Yes", format!("{} answered over TCP in {ms:.1} ms", ep.addr)),
+            Err(e) => check("tcp", Fail, Some(false), "No", format!("{} over TCP: {e}", ep.addr)),
         },
         (None, None) => check("tcp", Info, Some(false), "Not offered", "no plain DNS service"),
     });
@@ -2425,22 +2425,15 @@ fn probe_resolver(r: &Resolver, targets: &[TargetInfo], avoid_udp: bool, ctx: &P
                 handshakes.extend(tls.map(|i| (label, i)));
                 check(key, Pass, Some(true), "Yes", format!("measured in this run, median {p50:.1} ms{note}"))
             }
-            (None, Some(name)) => {
-                let ep = planned
-                    .iter()
-                    .find(|e| e.transport == t)
-                    .cloned()
-                    .or_else(|| endpoints::encrypted(r, t, false, quick, plain).map(|(e, _)| e));
-                match ep.map(|ep| try_ep_tls(&ep)) {
-                    Some(Ok((ms, tls))) => {
-                        let note = tls.as_ref().map(tls_note).unwrap_or_default();
-                        handshakes.extend(tls.map(|i| (label, i)));
-                        check(key, Pass, Some(true), "Yes", format!("{name} answered in {ms:.1} ms (after handshake){note}"))
-                    }
-                    Some(Err(e)) => check(key, Fail, Some(false), "Failed", format!("{name}: {e}")),
-                    None => check(key, Unknown, None, "Couldn't resolve", format!("couldn't find an address for {name}")),
+            (None, Some(name)) => match endpoints::encrypted_reachable(r, &planned, t, quick, plain).map(|ep| try_ep_tls(&ep)) {
+                Some(Ok((ms, tls))) => {
+                    let note = tls.as_ref().map(tls_note).unwrap_or_default();
+                    handshakes.extend(tls.map(|i| (label, i)));
+                    check(key, Pass, Some(true), "Yes", format!("{name} answered in {ms:.1} ms (after handshake){note}"))
                 }
-            }
+                Some(Err(e)) => check(key, Fail, Some(false), "Failed", format!("{name}: {e}")),
+                None => check(key, Unknown, None, "Couldn't resolve", format!("couldn't find an address for {name}")),
+            },
             // Nothing to measure. Whether the operator offers it is published data, not a
             // measurement, so the UI takes it from the catalog.
             (None, None) if matches!(r.group.as_str(), "system" | "custom") => {

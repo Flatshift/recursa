@@ -640,8 +640,7 @@ fn truncation(r: &Resolver, timeout: Duration, notes: &mut Vec<String>) -> Vec<S
             e.dnssec_ok = true;
             e.udp_size = buffer.unwrap_or(1232);
         });
-        let got = endpoints::plain(r, t, false)
-            .or_else(|| endpoints::plain(r, t, true))
+        let got = endpoints::plain_reachable(r, t)
             .and_then(|ep| net::open(&ep, timeout).ok())
             .and_then(|mut ex| ask_once(ex.as_mut(), &spec, timeout));
         let mut step =
@@ -775,8 +774,8 @@ fn transport_costs(r: &Resolver, timeout: Duration, cancel: &AtomicBool) -> Vec<
             break;
         }
         let ep = match t {
-            Transport::Udp | Transport::Tcp if r.udp => endpoints::plain(r, t, false).or_else(|| endpoints::plain(r, t, true)),
-            Transport::Dot | Transport::Doh => endpoints::encrypted(r, t, false, timeout, true).map(|(e, _)| e),
+            Transport::Udp | Transport::Tcp if r.udp => endpoints::plain_reachable(r, t),
+            Transport::Dot | Transport::Doh => endpoints::encrypted_reachable(r, &[], t, timeout, true),
             _ => None,
         };
         let Some(ep) = ep else { continue };
