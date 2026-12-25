@@ -693,6 +693,7 @@
 recursa run --samples 30    # benchmark the default set in the terminal
 recursa run --resolvers quad9,cloudflare --transports udp,doh --json
 recursa run --format csv    # one row per query; table, json or csv
+recursa run --tests cached,uncached --family v6         # some of the latency tests, over v4, v6 or both
 recursa run --extended --resolvers quad9,cloudflare     # the Extended test, about 25 minutes
 recursa run --extended --samples 10000 --pace fast ... # 10,000 lookups at the Fast pace, about 13 minutes
 recursa run --cached-names example.com,wikipedia.org    # your own names for the Cached test

@@ -73,6 +73,8 @@ recursa run --samples 30                  # benchmark the default set in the ter
 recursa run --resolvers quad9,cloudflare,google --transports udp,dot,doh
 recursa run --quick                       # up to 8 queries in flight to different resolvers
 recursa run --extended --resolvers quad9,cloudflare,google   # 25-minute comparison of two to four resolvers; --samples 10000 and --pace fast|standard|thorough change its length and pace
+recursa run --tests cached,uncached       # some of the latency tests: cached, uncached, tld
+recursa run --family both                 # measure over IPv4 and IPv6; --family is v4, v6 or both
 recursa run --latency-only                # skip capability probes and CDN mapping
 recursa run --format json > result.json   # full result; --format is table, json or csv (one row per query)
 recursa run --cached-names example.com,wikipedia.org   # your own names for the Cached test

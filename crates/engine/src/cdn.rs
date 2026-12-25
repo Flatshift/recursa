@@ -1022,22 +1022,22 @@ mod tests {
     #[test]
     fn as_you_is_same_near_or_different() {
         let mut a = Answers::new();
-        put(&mut a, "same", "www.apple.com", ok(&["23.222.246.102"]));
-        put(&mut a, "near", "www.apple.com", ok(&["23.222.246.77"]));
-        put(&mut a, "far", "www.apple.com", ok(&["23.34.126.68"]));
-        put(&mut a, "other24", "www.apple.com", ok(&["23.63.157.112"]));
+        put(&mut a, "same", "www.apple.com", ok(&["192.0.2.102"]));
+        put(&mut a, "near", "www.apple.com", ok(&["192.0.2.77"]));
+        put(&mut a, "far", "www.apple.com", ok(&["198.51.100.68"]));
+        put(&mut a, "other24", "www.apple.com", ok(&["203.0.113.112"]));
         put(&mut a, "g", "www.gstatic.com", ok(&["142.250.1.9"]));
         let edges = BTreeMap::from([
-            edge("23.222.246.101", 28.2),
-            edge("23.222.246.102", 28.3),
-            edge("23.222.246.77", 31.0),
-            edge("23.34.126.68", 14.7),
-            edge("23.63.157.112", 31.0),
+            edge("192.0.2.101", 28.2),
+            edge("192.0.2.102", 28.3),
+            edge("192.0.2.77", 31.0),
+            edge("198.51.100.68", 14.7),
+            edge("203.0.113.112", 31.0),
             edge("142.250.1.1", 20.0),
             edge("142.250.1.9", 22.5),
         ]);
         let refs = BTreeMap::from([
-            ("www.apple.com".to_string(), Reference { ips: vec!["23.222.246.101".into()], ..Default::default() }),
+            ("www.apple.com".to_string(), Reference { ips: vec!["192.0.2.101".into()], ..Default::default() }),
             ("www.gstatic.com".to_string(), Reference { ips: vec!["142.250.1.1".into()], ..Default::default() }),
         ]);
         let r = score(a, refs, edges, 1.0);

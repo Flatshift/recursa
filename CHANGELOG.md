@@ -14,6 +14,8 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 - Route filtering shows "Filtered" only when DNS-OARC saw the resolver ask for the test name. A resolver that was down or blocked could show as filtering.
 - A run that couldn't be saved says so on its page.
 - Recursa checks GitHub once a day for a newer release and links to it. Settings, General switches this off.
+- On a network without IPv4, Reliability tests both of a resolver's IPv6 addresses.
+- `recursa run` takes `--family v4|v6|both` and `--tests cached,uncached,tld`.
 
 ## 0.7.4 (2026-12-21)
 

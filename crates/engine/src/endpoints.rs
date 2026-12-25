@@ -82,15 +82,20 @@ fn use_v6(r: &Resolver, routed: impl Fn(&IpAddr) -> bool) -> bool {
     r.primary(true).is_some() && !r.primary(false).is_some_and(|ip| routed(&ip))
 }
 
+/// Whether this network reaches the resolver over IPv6 only.
+pub fn over_v6(r: &Resolver) -> bool {
+    use_v6(r, net::routes_to)
+}
+
 /// `plain` at the address this network can reach, IPv4 first.
 pub fn plain_reachable(r: &Resolver, t: Transport) -> Option<Endpoint> {
-    plain(r, t, use_v6(r, net::routes_to))
+    plain(r, t, over_v6(r))
 }
 
 /// The DoT or DoH endpoint at an address this network can reach, IPv4 first: one from `planned` (already
 /// bootstrapped for this run), or else looked up.
 pub fn encrypted_reachable(r: &Resolver, planned: &[Endpoint], t: Transport, timeout: Duration, plain: bool) -> Option<Endpoint> {
-    let v6 = use_v6(r, net::routes_to);
+    let v6 = over_v6(r);
     from_plan(planned, t, v6).or_else(|| encrypted(r, t, v6, timeout, plain).map(|(e, _)| e))
 }
 

@@ -112,21 +112,18 @@ impl Resolver {
         self.primary(false).or_else(|| self.primary(true))
     }
 
-    /// The plain-DNS addresses worth monitoring, primary first: the IPv4 pair when there is
-    /// one (IPv6 only for resolvers that have nothing else). Two at most.
-    pub fn plain_servers(&self) -> Vec<String> {
-        let list = if self.ipv4.iter().any(|s| s.parse::<IpAddr>().is_ok()) { &self.ipv4 } else { &self.ipv6 };
+    /// The plain-DNS addresses of one family worth monitoring, primary first. Two at most.
+    pub fn plain_servers(&self, v6: bool) -> Vec<String> {
+        let list = if v6 { &self.ipv6 } else { &self.ipv4 };
         list.iter().filter(|s| s.parse::<IpAddr>().is_ok()).take(2).cloned().collect()
     }
 
-    /// This resolver reduced to its `i`th plain-DNS address, so the connection helpers that
+    /// This resolver reduced to its `i`th plain-DNS address of that family, so the connection helpers that
     /// always pick the primary address reach that one instead.
-    pub fn only_server(&self, i: usize) -> Resolver {
+    pub fn only_server(&self, v6: bool, i: usize) -> Resolver {
         let mut r = self.clone();
-        if let Some(ip) = self.plain_servers().get(i) {
-            let v4 = ip.parse::<IpAddr>().is_ok_and(|a| a.is_ipv4());
-            r.ipv4 = if v4 { vec![ip.clone()] } else { vec![] };
-            r.ipv6 = if v4 { vec![] } else { vec![ip.clone()] };
+        if let Some(ip) = self.plain_servers(v6).get(i) {
+            (r.ipv4, r.ipv6) = if v6 { (vec![], vec![ip.clone()]) } else { (vec![ip.clone()], vec![]) };
         }
         r
     }
@@ -257,21 +254,24 @@ mod tests {
     #[test]
     fn primary_and_secondary_are_each_reachable_alone() {
         let cf = by_id("cloudflare");
-        assert_eq!(cf.plain_servers(), ["1.1.1.1", "1.0.0.1"]);
-        assert_eq!(cf.only_server(0).primary(false), "1.1.1.1".parse().ok());
-        assert_eq!(cf.only_server(1).primary(false), "1.0.0.1".parse().ok());
-        assert_eq!(cf.only_server(1).primary(true), None, "the secondary alone must not fall back to the primary's IPv6");
+        assert_eq!(cf.plain_servers(false), ["1.1.1.1", "1.0.0.1"]);
+        assert_eq!(cf.only_server(false, 0).primary(false), "1.1.1.1".parse().ok());
+        assert_eq!(cf.only_server(false, 1).primary(false), "1.0.0.1".parse().ok());
+        assert_eq!(cf.only_server(false, 1).primary(true), None, "the secondary alone must not fall back to the primary's IPv6");
+        // The same over IPv6, where IPv4 has no route.
+        assert_eq!(cf.plain_servers(true), ["2606:4700:4700::1111", "2606:4700:4700::1001"]);
+        assert_eq!(cf.only_server(true, 1).any_ip(), "2606:4700:4700::1001".parse().ok());
         // One address, or none beyond IPv6, still works.
-        assert_eq!(by_id("he").plain_servers().len(), 1);
-        assert_eq!(Resolver::custom("192.0.2.9".parse().unwrap(), None, None, None).plain_servers(), ["192.0.2.9"]);
+        assert_eq!(by_id("he").plain_servers(false).len(), 1);
+        assert_eq!(Resolver::custom("192.0.2.9".parse().unwrap(), None, None, None).plain_servers(false), ["192.0.2.9"]);
         let v6 = Resolver::custom("2001:db8::53".parse().unwrap(), None, None, None);
-        assert_eq!(v6.only_server(0).primary(true), "2001:db8::53".parse().ok());
+        assert_eq!(v6.only_server(true, 0).primary(true), "2001:db8::53".parse().ok());
     }
 
     #[test]
     fn cogent_is_listed_with_both_servers() {
         let r = by_id("cogent");
-        assert_eq!((r.group.as_str(), r.plain_servers()), ("public", vec!["66.28.0.45".to_string(), "66.28.0.61".to_string()]));
+        assert_eq!((r.group.as_str(), r.plain_servers(false)), ("public", vec!["66.28.0.45".to_string(), "66.28.0.61".to_string()]));
         assert!(r.dot.is_none() && r.doh.is_none());
     }
 }
