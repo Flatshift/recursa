@@ -1,22 +1,27 @@
 //! Route-origin filtering on a resolver's path, tested live with DNS-OARC's Check My DNS.
 //!
 //! The server hands us a one-time name that is served only from an RPKI-invalid route. We ask the resolver
-//! under test for it and report whether it answered; the server says whether the query reached its beacon.
+//! under test for it and report whether it answered; the server says which queries reached it. A failed lookup
+//! alone proves nothing (the server calls a name it never saw "enabled"), so the verdict also needs the resolver's
+//! query for that name to have reached DNS-OARC, and the resolver to send over the address family tested.
 //! What this measures is filtering anywhere between the resolver and the DNS-OARC site, not what the resolver's
 //! operator runs. The protocol is Check My DNS's own websocket (the one `cmdns-cli` speaks), carried over a
 //! minimal RFC 6455 client on a `reqwest` HTTP/1.1 upgrade.
 
 use serde_json::{Value, json};
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::Semaphore;
 
 const URL: &str = "https://cmdns.dns-oarc.net/ws/";
 const CHECKS: [&str; 2] = ["trans_rpkiv4", "trans_rpkiv6"];
-/// The whole session, from connecting to the last `complete`.
-const SESSION_CAP: Duration = Duration::from_secs(30);
+/// How long the resolver gets for the test name. One that filters retries the unreachable servers before it gives
+/// up: 1.1.1.1 has taken over 8 s to answer SERVFAIL.
+pub const LOOKUP_WAIT: Duration = Duration::from_secs(20);
+/// The whole session, from connecting to the last `complete`: both lookups run at once.
+const SESSION_CAP: Duration = Duration::from_secs(40);
 /// Largest frame we send or accept.
 const MAX_FRAME: usize = 64 << 10;
 /// Concurrent sessions to DNS-OARC, so a run over many resolvers doesn't open them all at once.
@@ -76,31 +81,34 @@ pub enum Lookup {
     Local(String),
 }
 
-/// One check's verdict from what the resolver did and what the server concluded (`succ`, `msg`).
+/// One check's verdict from what the resolver did, what the server concluded (`succ`, `msg`), and whether the server
+/// saw the resolver ask (`seen`) and the resolver sends queries over this check's address family (`family`).
 fn verdict(
     lookup: Option<&Lookup>,
     complete: Option<&(bool, String)>,
-    answered_this_run: bool,
+    seen: bool,
+    family: bool,
     unreachable: Option<&str>,
 ) -> (Status, String) {
+    let not = |why: String| (Status::NotTested, why);
     match (lookup, complete) {
-        (Some(Lookup::Local(e)), _) => (Status::NotTested, format!("The test query never left this computer: {e}")),
-        (Some(Lookup::Timeout), _) if !answered_this_run => (Status::NotTested, "The resolver didn't answer the test name".into()),
-        // A refusal is the resolver's policy toward this client, not route-origin filtering: the name never left it.
-        (Some(Lookup::Answered { err, .. }), _) if err == "REFUSED" => (Status::NotTested, "The resolver refused the test name".into()),
-        // Only a failed route shows as SERVFAIL or silence. NXDOMAIN, an empty answer or any other rcode is the
-        // resolver's own doing (a blocklist, say), and a SERVFAIL from a resolver that answered nothing else is an outage.
-        (Some(Lookup::Answered { ok: false, err }), Some((true, _))) if err != "SERVFAIL" => {
-            (Status::NotTested, format!("The resolver answered {err} for the test name, which doesn't show route filtering"))
-        }
-        (Some(Lookup::Answered { ok: false, .. }), Some((true, _))) if !answered_this_run => {
-            (Status::NotTested, "The resolver failed the test name and answered nothing else in this run".into())
-        }
-        (Some(_), Some((true, msg))) => (Status::Filtered, msg.clone()),
+        (Some(Lookup::Local(e)), _) => not(format!("The test query never left this computer: {e}")),
         (Some(_), Some((false, msg))) => (Status::Unfiltered, msg.clone()),
+        // Only a failed route shows as SERVFAIL or silence. A refusal, NXDOMAIN, an empty answer or any other rcode is
+        // the resolver's own doing (a policy toward this client, a blocklist).
+        (Some(Lookup::Answered { err, .. }), Some(_)) if err == "REFUSED" => not("The resolver refused the test name".into()),
+        (Some(Lookup::Answered { ok: true, .. }), Some(_)) => {
+            not("The resolver answered the test name, but DNS-OARC didn't see how".into())
+        }
+        (Some(Lookup::Answered { err, .. }), Some(_)) if err != "SERVFAIL" => {
+            not(format!("The resolver answered {err} for the test name, which doesn't show route filtering"))
+        }
+        (Some(_), Some(_)) if !seen => not("DNS-OARC never saw this resolver ask for the test name".into()),
+        (Some(_), Some(_)) if !family => not("This resolver wasn't seen sending queries over this address family".into()),
+        (Some(_), Some((true, msg))) => (Status::Filtered, msg.clone()),
         _ => match unreachable {
-            Some(why) => (Status::NotTested, format!("Check My DNS unreachable: {why}")),
-            None => (Status::NotTested, "Check My DNS didn't finish".into()),
+            Some(why) => not(format!("Check My DNS unreachable: {why}")),
+            None => not("Check My DNS didn't finish".into()),
         },
     }
 }
@@ -126,6 +134,11 @@ enum Event {
         id: Value,
         dn: String,
     },
+    /// A query for a check's name reached the server, over IPv6 or IPv4.
+    Query {
+        id: Value,
+        v6: bool,
+    },
     Complete {
         id: Value,
         succ: bool,
@@ -150,6 +163,11 @@ fn parse_events(text: &str) -> Vec<Event> {
             if let Some(l) = m.get("lookup") {
                 return Some(Event::Lookup { id: l["id"].clone(), dn: l["dn"].as_str()?.to_string() });
             }
+            if let Some(d) = m.get("dns") {
+                // The server reports its replies too, marked `qr`.
+                let query = !d["qr"].as_bool().unwrap_or(false);
+                return query.then(|| Event::Query { id: d["cid"].clone(), v6: d["ipv"] == 6 });
+            }
             if let Some(c) = m.get("complete") {
                 return Some(Event::Complete {
                     id: c["id"].clone(),
@@ -166,6 +184,8 @@ fn parse_events(text: &str) -> Vec<Event> {
 #[derive(Debug, PartialEq)]
 enum Action {
     Send(String),
+    Lookup { check: Option<String>, id: Value, dn: String },
+    Query { check: Option<String>, v6: bool },
     Complete { check: Option<String>, succ: bool, msg: String },
     Finish,
 }
@@ -180,6 +200,10 @@ struct Protocol {
 }
 
 impl Protocol {
+    fn check(&self, id: &Value) -> Option<String> {
+        self.names.get(&id.to_string()).cloned()
+    }
+
     fn feed(&mut self, text: &str) -> Vec<Action> {
         let mut out = Vec::new();
         for ev in parse_events(text) {
@@ -195,11 +219,9 @@ impl Protocol {
                         out.push(Action::Send(json!({ "check": { "all": true } }).to_string()));
                     }
                 }
-                // Answered by the session, which owns the resolver.
-                Event::Lookup { .. } => {}
-                Event::Complete { id, succ, msg } => {
-                    out.push(Action::Complete { check: self.names.get(&id.to_string()).cloned(), succ, msg })
-                }
+                Event::Lookup { id, dn } => out.push(Action::Lookup { check: self.check(&id), id, dn }),
+                Event::Query { id, v6 } => out.push(Action::Query { check: self.check(&id), v6 }),
+                Event::Complete { id, succ, msg } => out.push(Action::Complete { check: self.check(&id), succ, msg }),
                 Event::Rating => out.push(Action::Finish),
             }
         }
@@ -321,24 +343,26 @@ impl Socket {
         self.io.flush().await.ok()
     }
 
-    /// The next text message; `None` when the server closed, sent something we don't speak, or the stream ended.
-    async fn next_text(&mut self) -> Option<String> {
-        loop {
-            while let Some((f, used)) = decode_frame(&self.buf).ok()? {
-                self.buf.drain(..used);
-                match (f.opcode, f.fin) {
-                    (1, true) => return String::from_utf8(f.payload).ok(),
-                    (9, true) => self.send(10, &f.payload).await?,
-                    _ => return None,
-                }
+    /// The next text message already read; `Ok(None)` when more bytes are needed, `Err` when the server closed or
+    /// sent something we don't speak.
+    async fn buffered_text(&mut self) -> Result<Option<String>, ()> {
+        while let Some((f, used)) = decode_frame(&self.buf)? {
+            self.buf.drain(..used);
+            match (f.opcode, f.fin) {
+                (1, true) => return String::from_utf8(f.payload).map(Some).map_err(|_| ()),
+                (9, true) => self.send(10, &f.payload).await.ok_or(())?,
+                _ => return Err(()),
             }
-            let mut chunk = [0u8; 4096];
-            let n = self.io.read(&mut chunk).await.ok()?;
-            if n == 0 {
-                return None;
-            }
-            self.buf.extend_from_slice(&chunk[..n]);
         }
+        Ok(None)
+    }
+
+    /// Read more bytes; `None` when the stream ended. Dropping this mid-way loses nothing.
+    async fn fill(&mut self) -> Option<()> {
+        let mut chunk = [0u8; 4096];
+        let n = self.io.read(&mut chunk).await.ok()?;
+        self.buf.extend_from_slice(&chunk[..n]);
+        (n > 0).then_some(())
     }
 }
 
@@ -387,64 +411,119 @@ struct Collected {
     unreachable: Option<String>,
     /// Per check name: the lookup name and what the resolver did with it.
     lookups: HashMap<String, (String, Lookup)>,
+    /// Check names whose lookup name reached the server.
+    seen: HashSet<String>,
+    /// The address families those queries came over.
+    families: Families,
     /// Per check name: the server's `succ` and `msg`.
     completes: HashMap<String, (bool, String)>,
 }
 
+/// The address families a resolver has been seen sending queries over.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Families {
+    pub v4: bool,
+    pub v6: bool,
+}
+
+impl Families {
+    /// From the outbound addresses other servers reported for the resolver.
+    pub fn of(egress: &[String]) -> Families {
+        let ips = || egress.iter().filter_map(|a| a.parse::<std::net::IpAddr>().ok());
+        Families { v4: ips().any(|a| a.is_ipv4()), v6: ips().any(|a| a.is_ipv6()) }
+    }
+}
+
+/// One session. `None` when the service couldn't be reached or closed early.
 async fn session(
     ws: &reqwest::Client,
-    resolve: &Arc<Mutex<impl FnMut(&str) -> Lookup + Send + 'static>>,
+    url: &str,
+    resolve: &Arc<impl Fn(&str) -> Lookup + Send + Sync + 'static>,
     got: &mut Collected,
 ) -> Option<()> {
-    let opened = connect(ws, URL).await;
+    let opened = connect(ws, url).await;
     got.unreachable = opened.as_ref().err().cloned();
     let mut sock = opened.ok()?;
     sock.send(1, json!({ "prepare": { "checks": CHECKS } }).to_string().as_bytes()).await?;
     let mut proto = Protocol::default();
-    while got.completes.len() < CHECKS.len() {
-        let text = sock.next_text().await?;
-        // Lookups are answered here, in order, since each needs the resolver's reply before the server goes on.
-        for ev in parse_events(&text) {
-            if let Event::Lookup { id, dn } = &ev {
-                let check = proto.names.get(&id.to_string()).cloned();
-                let (r, dn2) = (resolve.clone(), dn.clone());
-                let outcome = tokio::task::spawn_blocking(move || (r.lock().unwrap())(&dn2))
-                    .await
-                    .unwrap_or_else(|_| Lookup::Local("the lookup thread failed".into()));
-                if let Some(c) = check {
-                    got.lookups.insert(c, (dn.clone(), outcome.clone()));
+    let mut lookups = tokio::task::JoinSet::new();
+    'talk: while got.completes.len() < CHECKS.len() {
+        let Some(text) = sock.buffered_text().await.ok()? else {
+            tokio::select! {
+                more = sock.fill() => more?,
+                Some(done) = lookups.join_next() => {
+                    let (check, id, dn, outcome): (Option<String>, Value, String, Lookup) = done.ok()?;
+                    sock.send(1, lookup_reply(&id, &dn, &outcome).as_bytes()).await?;
+                    if let Some(c) = check {
+                        got.lookups.insert(c, (dn, outcome));
+                    }
                 }
-                sock.send(1, lookup_reply(id, dn, &outcome).as_bytes()).await?;
             }
-        }
+            continue;
+        };
         for a in proto.feed(&text) {
             match a {
                 Action::Send(s) => sock.send(1, s.as_bytes()).await?,
+                Action::Lookup { check, id, dn } => {
+                    let r = resolve.clone();
+                    lookups.spawn_blocking(move || {
+                        let outcome = r(&dn);
+                        (check, id, dn, outcome)
+                    });
+                }
+                Action::Query { check, v6 } => {
+                    got.seen.extend(check);
+                    got.families.v4 |= !v6;
+                    got.families.v6 |= v6;
+                }
                 Action::Complete { check: Some(c), succ, msg } => {
                     got.completes.insert(c, (succ, msg));
                 }
-                Action::Finish => return Some(()),
+                Action::Finish => break 'talk,
                 _ => {}
             }
+        }
+    }
+    // The server can reach its conclusion before the resolver's answer gets here.
+    while let Some(done) = lookups.join_next().await {
+        if let (Some(c), _, dn, outcome) = done.ok()? {
+            got.lookups.insert(c, (dn, outcome));
         }
     }
     Some(())
 }
 
-/// Test one resolver. `resolve` asks it for a name (blocking); `answered_this_run` says whether it answered
-/// anything else in this run, which is what makes a silent beacon lookup count as filtered rather than unknown.
-pub async fn probe(ws: &reqwest::Client, resolve: impl FnMut(&str) -> Lookup + Send + 'static, answered_this_run: bool) -> RovResult {
-    let resolve = Arc::new(Mutex::new(resolve));
-    let mut got = Collected { unreachable: Some(format!("no answer in {} s", SESSION_CAP.as_secs())), ..Default::default() };
+/// Test one resolver. `resolve` asks it for a name (blocking); `families` are the ones the run already saw it send
+/// queries over. The server only sees the query that finds the test name's own servers, and a dual-stack resolver
+/// may send that over either family, so what the run saw counts too.
+pub async fn probe(ws: &reqwest::Client, resolve: impl Fn(&str) -> Lookup + Send + Sync + 'static, families: Families) -> RovResult {
+    probe_at(ws, URL, resolve, families).await
+}
+
+async fn probe_at(
+    ws: &reqwest::Client,
+    url: &str,
+    resolve: impl Fn(&str) -> Lookup + Send + Sync + 'static,
+    families: Families,
+) -> RovResult {
+    let resolve = Arc::new(resolve);
+    let mut got = Collected::default();
     if let Ok(_permit) = SESSIONS.acquire().await {
-        let _ = tokio::time::timeout(SESSION_CAP, session(ws, &resolve, &mut got)).await;
+        // A connection that fails or drops is the service's trouble, not the resolver's: once more, from the start.
+        for _ in 0..2 {
+            got = Collected { unreachable: Some(format!("no answer in {} s", SESSION_CAP.as_secs())), ..Default::default() };
+            if !matches!(tokio::time::timeout(SESSION_CAP, session(ws, url, &resolve, &mut got)).await, Ok(None)) {
+                break;
+            }
+        }
     }
-    let check = |name: &str| {
+    let check = |name: &str, family: bool| {
         let lookup = got.lookups.get(name);
-        let (status, detail) = verdict(lookup.map(|l| &l.1), got.completes.get(name), answered_this_run, got.unreachable.as_deref());
+        let (status, detail) =
+            verdict(lookup.map(|l| &l.1), got.completes.get(name), got.seen.contains(name), family, got.unreachable.as_deref());
         RovCheck { status, detail, beacon: lookup.and_then(|l| beacon_of(&l.0)) }
     };
-    RovResult { v4: check(CHECKS[0]), v6: check(CHECKS[1]) }
+    RovResult { v4: check(CHECKS[0], families.v4 || got.families.v4), v6: check(CHECKS[1], families.v6 || got.families.v6) }
 }
 
 #[cfg(test)]
@@ -493,6 +572,12 @@ mod tests {
             parse_events(r#"{"lookup":{"id":"a","dn":"x1.cmdns3-sjc.dns-oarc.net."}}"#),
             vec![Event::Lookup { id: json!("a"), dn: "x1.cmdns3-sjc.dns-oarc.net.".into() }]
         );
+        assert_eq!(
+            p.feed(r#"{"dns":{"cid":"a","src":"2001:db8::1","ipv":6,"op":"QUERY","rc":"NOERROR","q":[{"n":"x1.","t":"A","c":"IN"}]}}"#),
+            vec![Action::Query { check: Some("trans_rpkiv4".into()), v6: true }]
+        );
+        // The server's own reply is no sign of the resolver.
+        assert!(p.feed(r#"{"dns":{"cid":"a","ipv":6,"qr":true,"op":"QUERY","rc":"NOERROR"}}"#).is_empty());
         let acts = p.feed(r#"{"complete":{"id":"a","succ":true,"msg":"enabled"}}"#);
         assert_eq!(acts, vec![Action::Complete { check: Some("trans_rpkiv4".into()), succ: true, msg: "enabled".into() }]);
         let acts = p.feed("{\"complete\":{\"id\":\"b\",\"succ\":false,\"msg\":\"no\"}}\n{\"rating\":{\"text\":\"t\",\"class\":\"c\"}}");
@@ -513,30 +598,79 @@ mod tests {
         let no = (false, "msg".to_string());
         let ans = Lookup::Answered { ok: false, err: "SERVFAIL".into() };
         let local = Lookup::Local("refused".into());
-        let v = |l: Option<&Lookup>, c: Option<&(bool, String)>, a: bool, r: bool| verdict(l, c, a, (!r).then_some("refused"));
-        assert_eq!(v(Some(&local), Some(&yes), true, true), (Status::NotTested, "The test query never left this computer: refused".into()));
-        assert_eq!(
-            v(Some(&Lookup::Timeout), Some(&yes), false, true),
-            (Status::NotTested, "The resolver didn't answer the test name".into())
-        );
-        assert_eq!(
-            v(Some(&ans), Some(&yes), false, true),
-            (Status::NotTested, "The resolver failed the test name and answered nothing else in this run".into())
-        );
+        // `seen`: the server saw the query; `family`: the resolver sends over this address family.
+        let v = |l: Option<&Lookup>, c: Option<&(bool, String)>, seen: bool, family: bool| verdict(l, c, seen, family, None);
+        let not = |why: &str| (Status::NotTested, why.to_string());
+        assert_eq!(v(Some(&local), Some(&yes), true, true), not("The test query never left this computer: refused"));
         assert_eq!(v(Some(&ans), Some(&yes), true, true), (Status::Filtered, "msg".into()));
+        assert_eq!(v(Some(&Lookup::Timeout), Some(&yes), true, true), (Status::Filtered, "msg".into()));
+        // The server says "enabled" of a name it never saw, so a dead resolver must not pass as filtering.
+        for l in [&Lookup::Timeout, &ans] {
+            assert_eq!(v(Some(l), Some(&yes), false, true), not("DNS-OARC never saw this resolver ask for the test name"));
+            assert_eq!(v(Some(l), Some(&yes), true, false), not("This resolver wasn't seen sending queries over this address family"));
+            assert_eq!(v(Some(l), Some(&no), false, false), (Status::Unfiltered, "msg".into()));
+        }
         let nx = Lookup::Answered { ok: false, err: "NXDOMAIN".into() };
         assert_eq!(
             v(Some(&nx), Some(&yes), true, true),
-            (Status::NotTested, "The resolver answered NXDOMAIN for the test name, which doesn't show route filtering".into())
+            not("The resolver answered NXDOMAIN for the test name, which doesn't show route filtering")
         );
         assert_eq!(v(Some(&nx), Some(&no), true, true), (Status::Unfiltered, "msg".into()));
-        assert_eq!(v(Some(&Lookup::Timeout), Some(&yes), true, true), (Status::Filtered, "msg".into()));
-        assert_eq!(v(Some(&ans), Some(&no), false, true), (Status::Unfiltered, "msg".into()));
-        assert_eq!(v(Some(&Lookup::Timeout), Some(&no), true, true), (Status::Unfiltered, "msg".into()));
-        assert_eq!(v(Some(&ans), None, true, true), (Status::NotTested, "Check My DNS didn't finish".into()));
-        assert_eq!(v(None, None, true, false), (Status::NotTested, "Check My DNS unreachable: refused".into()));
+        assert_eq!(v(Some(&ans), None, true, true), not("Check My DNS didn't finish"));
+        assert_eq!(verdict(None, None, false, false, Some("refused")), not("Check My DNS unreachable: refused"));
         let refused = Lookup::Answered { ok: false, err: "REFUSED".into() };
-        assert_eq!(v(Some(&refused), Some(&yes), true, true), (Status::NotTested, "The resolver refused the test name".into()));
+        assert_eq!(v(Some(&refused), Some(&yes), true, true), not("The resolver refused the test name"));
+    }
+
+    #[test]
+    fn families_come_from_outbound_addresses() {
+        let of = |a: &[&str]| Families::of(&a.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        assert_eq!(of(&[]), Families::default());
+        assert_eq!(of(&["192.0.2.1"]), Families { v4: true, v6: false });
+        assert_eq!(of(&["2001:db8::1", "192.0.2.1", "?"]), Families { v4: true, v6: true });
+    }
+
+    /// A stand-in for Check My DNS: drops the first connection, then says it saw only the IPv4 check's name, and only
+    /// over IPv6, and calls both checks "enabled".
+    #[tokio::test]
+    async fn a_dropped_session_is_retried_and_only_seen_names_count() {
+        crate::install_crypto_provider();
+        let server = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/", server.local_addr().unwrap());
+        tokio::spawn(async move {
+            for attempt in 0..2 {
+                let (mut s, _) = server.accept().await.unwrap();
+                assert!(s.read(&mut [0; 1024]).await.unwrap() > 0);
+                s.write_all(b"HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n").await.unwrap();
+                if attempt == 0 {
+                    continue;
+                }
+                for m in [
+                    json!({"prepare": {"done": false, "total": 2}}),
+                    json!({"prepare": {"done": true, "id": "a", "name": "RPKI IPv4"}}),
+                    json!({"prepare": {"done": true, "id": "b", "name": "RPKI IPv6"}}),
+                    json!({"lookup": {"id": "a", "dn": "one.beacon.example."}}),
+                    json!({"lookup": {"id": "b", "dn": "two.beacon.example."}}),
+                    json!({"dns": {"cid": "a", "ipv": 6}}),
+                    json!({"dns": {"cid": "b", "ipv": 4, "qr": true}}),
+                    json!({"complete": {"id": "a", "succ": true, "msg": "enabled"}}),
+                    json!({"complete": {"id": "b", "succ": true, "msg": "enabled"}}),
+                ] {
+                    let m = m.to_string();
+                    let mut f = vec![0x81, m.len() as u8];
+                    assert!(m.len() < 126);
+                    f.extend_from_slice(m.as_bytes());
+                    s.write_all(&f).await.unwrap();
+                }
+                // Hold the connection until the client is done with it.
+                while s.read(&mut [0; 1024]).await.is_ok_and(|n| n > 0) {}
+            }
+        });
+        let resolve = |_: &str| Lookup::Answered { ok: false, err: "SERVFAIL".into() };
+        let got = probe_at(&client(), &url, resolve, Families { v4: true, v6: false }).await;
+        assert_eq!((got.v4.status, got.v4.detail.as_str()), (Status::Filtered, "enabled"));
+        assert_eq!(got.v4.beacon.as_deref(), Some("beacon.example"));
+        assert_eq!((got.v6.status, got.v6.detail.as_str()), (Status::NotTested, "DNS-OARC never saw this resolver ask for the test name"));
     }
 
     #[tokio::test]

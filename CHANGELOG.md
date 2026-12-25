@@ -11,6 +11,8 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 - `recursa run` exits 1 when a run fails partway. The README lists the exit codes.
 - Exported runs carry a `schema_version`. In CSV it is the first column.
 - A database that a newer version of Recursa has used is refused, with a message to update.
+- Route filtering shows "Filtered" only when DNS-OARC saw the resolver ask for the test name. A resolver that was down or blocked could show as filtering.
+- A run that couldn't be saved says so on its page.
 
 ## 0.7.4 (2026-12-21)
 
