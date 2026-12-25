@@ -70,7 +70,7 @@ recursa run --resolvers quad9,cloudflare,google --transports udp,dot,doh
 recursa run --quick                       # up to 8 queries in flight to different resolvers
 recursa run --extended --resolvers quad9,cloudflare,google   # 25-minute comparison of two to four resolvers; --samples 10000 and --pace fast|standard|thorough change its length and pace
 recursa run --latency-only                # skip capability probes and CDN mapping
-recursa run --json > result.json          # full result as JSON
+recursa run --format json > result.json   # full result; --format is table, json or csv (one row per query)
 recursa run --cached-names example.com,wikipedia.org   # your own names for the Cached test
 recursa run --cached-names-file names.txt # or a file of them (one per line)
 recursa check                             # is port 53 direct, or answered on your LAN?
@@ -83,6 +83,10 @@ recursa calibrate                         # measure the timing floor
 recursa list                              # resolver ids
 recursa trace cloudflare                  # the route to a resolver (an id or an address)
 ```
+
+Exit codes: 0 when the command finished, whatever it found (`check` and `leak` print their verdict), 1 when it couldn't, including a run that failed partway, and 2 for bad arguments. `ntp --plugin` has its own, 0 to 3.
+
+JSON and CSV carry a `schema_version`, which goes up when a field is renamed, removed or changes meaning.
 
 ## Build
 
