@@ -4,6 +4,7 @@
   // Gaps and left-out stretches are hatched across every panel and named. A stretch where the series slowed together
   // keeps its data under a plain tint, with a cap whose shape says where the cause sits. Pointer and arrow keys share one cursor.
   import { flushSync, onDestroy, untrack } from 'svelte';
+  import { fromAction } from 'svelte/attachments';
   import { Tween } from 'svelte/motion';
   import type { OverTimeGap, OverTimeMark, OverTimeOutage, OverTimeSeries, OverTimeSlow } from '../lib/overtime';
   import { BUBBLES, FEED, POUR, REVEAL, ZOOM, feedDip, feedDots, feedPath, pourAt, ramp, reduceMotion, wander } from '../lib/motion';
@@ -689,8 +690,8 @@
             {const to = $derived(intake(b.y))}
             <!-- Poured in already leaning toward its line, where the flow picks it up. -->
             {const [cx, cy] = $derived(pf ? pf.at((b.x - warm.x0) / (warmEnd - warm.x0), (OV_BOTTOM - b.y - feedDip(b.x, feed.from, warmEnd, to.dy)) / OV_H) : [b.x, b.y])}
-            <g use:flow={{ on: feeding, still, x: b.x, dy: to.dy, along: to.along, p: b.p }}>
-              <circle class="bub {b.tint}" {cx} {cy} r={b.r} use:hang={{ on: growing && !reduceMotion, i }} />
+            <g {@attach fromAction(flow, () => ({ on: feeding, still, x: b.x, dy: to.dy, along: to.along, p: b.p }))}>
+              <circle class="bub {b.tint}" {cx} {cy} r={b.r} {@attach fromAction(hang, () => ({ on: growing && !reduceMotion, i }))} />
             </g>
           {/each}
         </g>

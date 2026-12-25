@@ -4,6 +4,7 @@
   import { api, confirmAction, mobile, loginItem, shell } from '../lib/api';
   import { dragRegion } from '../lib/drag';
   import type { ComponentProps } from 'svelte';
+  import { fromAction } from 'svelte/attachments';
   import { MediaQuery } from 'svelte/reactivity';
   import type { BorderMonitorConfig, Housekeeping, MonitorConfig, NtpEntry, NtpMonitorConfig } from '../lib/types';
   import { BORDER_INTERVAL_MIN, NTP_INTERVAL_MIN, RESOLVER_INTERVAL_MIN, RETENTION_DAYS, borderMonitor, ntpMonitor, resolverMonitor } from '../lib/monitor.svelte';
@@ -463,7 +464,7 @@
 
 {#if shell}
   <div class="window chrome">
-    <div class="grip" use:dragRegion={false}></div>
+    <div class="grip" {@attach fromAction(dragRegion, () => false)}></div>
     {@render body()}
   </div>
 {:else}

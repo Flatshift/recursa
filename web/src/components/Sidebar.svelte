@@ -1,5 +1,6 @@
 <script lang="ts">
   // Source list: the app's places, then its runs, newest first.
+  import { fromAction } from 'svelte/attachments';
   import { app } from '../lib/store.svelte';
   import { mac, mobile, openSettings, SEPARATOR, shell } from '../lib/api';
   import { shortcut } from '../lib/keys';
@@ -118,7 +119,7 @@
 </script>
 
 <nav class="side chrome" aria-label="Sidebar">
-  <div class="top" use:dragRegion>
+  <div class="top" {@attach fromAction(dragRegion)}>
     {#snippet mark()}
       <Mark size={mac ? 16 : 20} />
       <span>Recursa</span>

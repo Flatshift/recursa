@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import { fromAction } from 'svelte/attachments';
   import { Tween } from 'svelte/motion';
   import { fade } from 'svelte/transition';
   import { app } from '../lib/store.svelte';
@@ -407,14 +408,14 @@
               {#if live && !byLane[k]?.length && warmLane[k]?.length}
                 <g out:fade={{ duration: 500 }}>
                   {#each warmLane[k] ?? [] as w, j}
-                    <circle class="ring {k}" cx={x(w.us / 1000)} cy={ringY(w, j)} r={dotR} use:land={{ dx: 0, seed: seedOf(w.t, j, k), ring: true }} />
+                    <circle class="ring {k}" cx={x(w.us / 1000)} cy={ringY(w, j)} r={dotR} {@attach fromAction(land, () => ({ dx: 0, seed: seedOf(w.t, j, k), ring: true }))} />
                   {/each}
                 </g>
               {/if}
               {#if live}
                 <!-- Unkeyed: samples append (a cached Uncached answer judged afterwards drops out once, and the dots after it shift). -->
                 {#each byLane[k] ?? [] as s}
-                  <circle class="dot {k}" cx={x(s.us / 1000)} cy={dotY(s)} r={dotR} use:land={{ dx: x(s.us / 1000) - pad, seed: seedOf(s.t, s.i, k) }} />
+                  <circle class="dot {k}" cx={x(s.us / 1000)} cy={dotY(s)} r={dotR} {@attach fromAction(land, () => ({ dx: x(s.us / 1000) - pad, seed: seedOf(s.t, s.i, k) }))} />
                 {/each}
               {:else}
                 {@html still(byLane[k], k)}
