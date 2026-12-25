@@ -200,10 +200,24 @@ pub(crate) fn make_dir(dir: &Path) {
     let _ = std::fs::create_dir_all(dir);
 }
 
+/// The database's `user_version` once this build has opened it.
+const DB_VERSION: i64 = 2;
+
 impl Store {
     pub fn open(path: PathBuf) -> rusqlite::Result<Self> {
         if let Some(dir) = path.parent() {
             make_dir(dir);
+        }
+        let conn = Connection::open(&path)?;
+        // Before anything is changed: this version can't know what a newer one's data means.
+        let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+        if version > DB_VERSION {
+            return Err(rusqlite::Error::SqliteFailure(
+                rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_CANTOPEN),
+                Some("A newer version of Recursa has used it. Update Recursa to open it.".into()),
+            ));
+        }
+        if let Some(dir) = path.parent() {
             // The validator's cache is large: off this thread, and only from the default folder.
             if default_path().parent() == Some(dir) && dir.join("rpki").join("validator").exists() {
                 let dir = dir.to_path_buf();
@@ -212,7 +226,6 @@ impl Store {
                 remove_route_origin_files(dir, false);
             }
         }
-        let conn = Connection::open(&path)?;
         // Older builds kept the prefix tables unkeyed, with a separate index; drop those so the schema below makes
         // the keyed ones. The next refresh fills them.
         let unkeyed: bool = conn.query_row(
@@ -357,7 +370,7 @@ impl Store {
             }
         }
         if version == 1 {
-            conn.pragma_update(None, "user_version", 2)?;
+            conn.pragma_update(None, "user_version", DB_VERSION)?;
         }
         let reader = Store::open_reader(&path).ok().map(Mutex::new);
         Ok(Store { conn: Mutex::new(conn), reader, path })
@@ -1635,6 +1648,17 @@ pub(crate) mod tests {
         assert_eq!(fresh.setting(SYSTEM_KEYED).unwrap(), Some(serde_json::json!(true)));
         remove(&path);
         remove(&path2);
+    }
+
+    #[test]
+    fn a_database_from_a_newer_version_is_refused_untouched() {
+        let path = temp_path();
+        Connection::open(&path).unwrap().execute_batch("CREATE TABLE pfx2as(x); PRAGMA user_version = 3;").unwrap();
+        let before = std::fs::read(&path).unwrap();
+        let Err(e) = Store::open(path.clone()) else { panic!("opened a newer database") };
+        assert_eq!(e.to_string(), "A newer version of Recursa has used it. Update Recursa to open it.");
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+        remove(&path);
     }
 
     #[test]
