@@ -808,12 +808,14 @@ impl AppState {
             run_active: self.run_active.clone(),
             on_finish: Box::new(move |s| {
                 let body = serde_json::to_string(s).unwrap_or_default();
-                if let Err(e) = app.store.save_run(&s.id, s.started_at, s.finished_at, &s.status, &bench::summary(s), &body) {
+                let stored = app.store.save_run(&s.id, s.started_at, s.finished_at, &s.status, &bench::summary(s), &body);
+                if let Err(e) = &stored {
                     eprintln!("Couldn't save run {}: {e}", s.id);
                 }
                 *app.active_run.lock().unwrap() = None;
                 app.cleanup_runs();
                 drop(measure);
+                stored.map_err(|e| e.to_string())
             }),
             moved: {
                 let app = self.clone();

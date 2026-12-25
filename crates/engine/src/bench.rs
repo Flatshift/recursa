@@ -562,6 +562,9 @@ struct Snapshot<'a> {
 /// On a run that ended on another network than it started on.
 pub(crate) const MOVED_NOTE: &str = "The network changed during this run, so its results mix two connections. Run it again.";
 
+/// Stores a finished run, or says why it couldn't.
+pub type OnFinish = Box<dyn FnOnce(&RunState) -> Result<(), String> + Send>;
+
 pub struct Deps {
     pub resolvers: Vec<Resolver>,
     pub intel: Arc<Intel>,
@@ -571,7 +574,7 @@ pub struct Deps {
     pub measuring: Arc<AtomicBool>,
     pub run_active: Arc<AtomicBool>,
     pub store: Arc<crate::store::Store>,
-    pub on_finish: Box<dyn FnOnce(&RunState) + Send>,
+    pub on_finish: OnFinish,
     /// Whether the computer is on another network than the one the run started on. Asked once, when the run ends.
     pub moved: Box<dyn Fn() -> bool + Send>,
 }
@@ -642,7 +645,7 @@ pub(crate) fn spawn(mut cfg: RunConfig, mut deps: Deps) -> Arc<RunHandle> {
         .name("recursa-run".into())
         .spawn(move || {
             clock::prioritize_thread();
-            let on_finish = std::mem::replace(&mut deps.on_finish, Box::new(|_| {}));
+            let on_finish = std::mem::replace(&mut deps.on_finish, Box::new(|_| Ok(())));
             let (measuring, run_active) = (deps.measuring.clone(), deps.run_active.clone());
             let crashed = catch_unwind(AssertUnwindSafe(|| run(&hh, &cfg, &selected, &deps))).is_err();
             // Always leave the app able to start another run, even after a panic.
@@ -672,13 +675,21 @@ pub(crate) fn spawn(mut cfg: RunConfig, mut deps: Deps) -> Arc<RunHandle> {
                 s.cdn_timing = None;
                 s.cdn_naming = None;
             });
-            let final_state = hh.with(|s| s.clone());
-            let _ = catch_unwind(AssertUnwindSafe(|| on_finish(&final_state)));
+            store_run(&hh, on_finish);
             run_active.store(false, Ordering::SeqCst);
             hh.publish(|s| json!({"type": "done", "run": &*s}));
         })
         .expect("spawn run thread");
     h
+}
+
+/// Hand the finished run over to be stored, and say so on the run when it couldn't be.
+fn store_run(h: &RunHandle, on_finish: OnFinish) {
+    let finished = h.with(|s| s.clone());
+    let stored = catch_unwind(AssertUnwindSafe(|| on_finish(&finished))).unwrap_or(Err("internal error".into()));
+    if let Err(e) = stored {
+        h.note("warn", format!("Recursa couldn't save this run ({e}). Export it if you want to keep it."), None);
+    }
 }
 
 pub(crate) fn query_name(test: TestKind, round: u32) -> String {
@@ -1830,14 +1841,15 @@ fn run(h: &RunHandle, cfg: &RunConfig, selected: &[Resolver], deps: &Deps) {
         h.phase("intel", selected.len() as u32);
         let egress: BTreeMap<String, Option<String>> =
             h.with(|s| s.probes.iter().map(|(k, p)| (k.clone(), p.egress.first().cloned())).collect());
-        let answered: BTreeSet<String> = h.with(|s| s.probes.keys().cloned().collect());
+        let families: BTreeMap<String, rov::Families> =
+            h.with(|s| s.probes.iter().map(|(k, p)| (k.clone(), rov::Families::of(&p.egress))).collect());
         let jobs: Vec<_> = selected
             .iter()
             .map(|r| {
                 let (r, planned, avoid_udp) = (r.clone(), planned_for(&plan, &r.id), intercepted.contains(&r.id));
                 let plain = set.plain;
                 let id = r.id.clone();
-                let answered = answered.contains(&id);
+                let sends = families.get(&id).copied().unwrap_or_default();
                 let eg = egress.get(&id).cloned().flatten();
                 let ip = r.any_ip();
                 // The beacon name goes to the endpoint the run measured, over the run's transport.
@@ -1845,7 +1857,7 @@ fn run(h: &RunHandle, cfg: &RunConfig, selected: &[Resolver], deps: &Deps) {
                     let Some((mut x, _)) = open_for_run(&r, &planned, timeout, avoid_udp, plain) else {
                         return rov::Lookup::Local("no connection to this resolver for this run's transports".into());
                     };
-                    match dns::ask_msg(x.as_mut(), &QuerySpec::new(dn, dns::TYPE_A), Duration::from_secs(8)) {
+                    match dns::ask_msg(x.as_mut(), &QuerySpec::new(dn, dns::TYPE_A), rov::LOOKUP_WAIT) {
                         Ok(m) => {
                             let ok = m.rcode == dns::RCODE_NOERROR && !m.ipv4_answers().is_empty();
                             rov::Lookup::Answered { ok, err: if ok { String::new() } else { dns::rcode_name(m.rcode).into() } }
@@ -1854,7 +1866,7 @@ fn run(h: &RunHandle, cfg: &RunConfig, selected: &[Resolver], deps: &Deps) {
                         Err(e) => rov::Lookup::Local(e.to_string()),
                     }
                 };
-                (id, ip, eg, answered, resolve)
+                (id, ip, eg, sends, resolve)
             })
             .collect();
         // Each resolver reports as its checks finish, and the CDN edges are named meanwhile: naming
@@ -1862,10 +1874,10 @@ fn run(h: &RunHandle, cfg: &RunConfig, selected: &[Resolver], deps: &Deps) {
         h.mark("cdn-owners");
         let intel = deps.intel.clone();
         let owners = deps.rt.block_on(async {
-            let checks = futures_util::future::join_all(jobs.into_iter().map(|(id, ip, eg, answered, resolve)| {
+            let checks = futures_util::future::join_all(jobs.into_iter().map(|(id, ip, eg, sends, resolve)| {
                 let intel = intel.clone();
                 async move {
-                    let (mut v, rov) = tokio::join!(intel.resolver_intel(ip, eg), rov::probe(&intel.ws, resolve, answered));
+                    let (mut v, rov) = tokio::join!(intel.resolver_intel(ip, eg), rov::probe(&intel.ws, resolve, sends));
                     v["rov"] = rov.to_json();
                     h.publish(|s| {
                         s.intel.insert(id.clone(), v.clone());
@@ -3685,6 +3697,21 @@ mod tests {
         let s = rx.try_recv().unwrap();
         assert_eq!(s.o, Outcome::Timeout);
         assert!(s.at < 200, "at {}", s.at);
+    }
+
+    #[test]
+    fn a_run_that_could_not_be_saved_says_so() {
+        let (tx, _) = broadcast::channel(16);
+        let h = RunHandle { id: "t".into(), cancel: AtomicBool::new(false), state: Mutex::new(run_with(&["google"], &[])), tx };
+        store_run(&h, Box::new(|_| Ok(())));
+        assert!(h.state().notes.is_empty());
+        store_run(&h, Box::new(|_| Err("disk full".into())));
+        let notes = h.state().notes.clone();
+        assert_eq!((notes.len(), notes[0].level), (1, "warn"));
+        assert_eq!(notes[0].text, "Recursa couldn't save this run (disk full). Export it if you want to keep it.");
+        // A panic while saving is a failure to save too.
+        store_run(&h, Box::new(|_| panic!("test")));
+        assert_eq!(h.state().notes.len(), 2);
     }
 
     #[test]

@@ -463,10 +463,11 @@
         <li>
           <b>Route-origin filtering:</b> a live test with <a href="https://cmdns.dns-oarc.net/" target="_blank" rel="noreferrer">Check My DNS by DNS-OARC</a>.
           Recursa asks each resolver for a one-time name that is served only from an RPKI-invalid route, over IPv4 and over IPv6, and DNS-OARC reports
-          whether the query reached its server. DNS-OARC sees this computer's address and the resolver's outbound address. A resolver that never answers
-          the name counts only if it answered the rest of the run. Only a SERVFAIL or silence counts as filtering: another answer, such as
-          a blocklist's NXDOMAIN, shows "Not tested". A query that never left this computer shows "Not tested". Filtering anywhere between
-          the resolver and the DNS-OARC site counts, so this describes the resolver's path, not what its operator runs.
+          whether the query reached its server. DNS-OARC sees this computer's address and the resolver's outbound address. A resolver counts as
+          filtering when three things hold: its lookup ends in SERVFAIL or silence, DNS-OARC saw it ask for the name, and it was seen sending
+          queries over that address family during the run. Any other failure, such as a blocklist's NXDOMAIN or a query that never left this
+          computer, shows "Not tested". Filtering anywhere between the resolver and the DNS-OARC site counts, so this describes the resolver's
+          path, not what its operator runs.
         </li>
         <li>
           <b>Networks and holders:</b> IP-to-ASN mapping by <a href="https://team-cymru.com/community-services/ip-asn-mapping/" target="_blank" rel="noreferrer">Team Cymru</a>,
