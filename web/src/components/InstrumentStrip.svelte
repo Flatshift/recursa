@@ -131,7 +131,7 @@
     <span class="checks">
       {#if elsewhere}<span class="check flag"><span class="wide">Not your current network</span><span class="tight">Other network</span></span>{/if}
       {#if vpn}<span class="check flag">VPN <span class="dim wide">{iface?.interface}</span></span>{/if}
-      <span class="check" class:alert={caught} class:calm={!caught}>
+      <span class={['check', { alert: caught, calm: !caught }]}>
         {#if !icpt}<span class="dim">Port 53 …</span>
         {:else if icpt.verdict === 'direct'}<span class="dim">Port 53</span> not intercepted
         {:else if icpt.verdict === 'intercepted'}<Icon name="warn" size={12} /> Port 53 intercepted
@@ -154,7 +154,7 @@
     </span>
     <span class="open">
       <span class="full">Measurement conditions</span><span class="short">Conditions</span>
-      <span class="chev" class:up={!open}><Icon name="chevron-down" size={12} /></span>
+      <span class={['chev', { up: !open }]}><Icon name="chevron-down" size={12} /></span>
     </span>
   </button>
 </footer>
@@ -203,8 +203,8 @@
 
     {#if !frozen || leak}
       <dt>Leaks</dt>
-      <dd class="act" class:warn={leaking}>
-        <span class:dim={!leak && !failed}>
+      <dd class={['act', { warn: leaking }]}>
+        <span class={{ dim: !leak && !failed }}>
           {#if leaking}<Icon name="warn" size={13} />{/if}
           {failed
             ? "Couldn't run"
@@ -240,7 +240,7 @@
         {#if !failed && egress.length}
           <ul class="seen">
             {#each egress as s (s.ip)}
-              <li class:off={s.expected === false}>
+              <li class={{ off: s.expected === false }}>
                 <span class="mono">{s.ip}</span>
                 <span>{[s.asn ? `AS${s.asn}` : '', netName(s)].filter(Boolean).join(' ') || 'network unknown'}</span>
                 {#if s.expected === false}<span>not shown by the system resolvers</span>{/if}
@@ -256,7 +256,7 @@
     {/if}
 
     <dt>Port 53</dt>
-    <dd class:warn={caught}>
+    <dd class={{ warn: caught }}>
       {#if caught}<Icon name="warn" size={13} />{/if}
       {#if !icpt}Checking…
       {:else if icpt.verdict === 'direct'}No interception seen
@@ -272,7 +272,7 @@
     </dd>
 
     <dt>Link</dt>
-    <dd class:warn={noisy}>
+    <dd class={{ warn: noisy }}>
       {#if noisy}<Icon name="warn" size={13} />{/if}
       {#if iface}{vpn ? 'VPN' : kind} <span class="mono dim">{iface.interface}</span>{/if}
       {#if vpn}<small class="note">Traffic leaves through a VPN tunnel: the vantage and the latencies are the VPN's, not this network's.</small>{/if}

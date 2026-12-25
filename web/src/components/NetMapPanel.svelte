@@ -108,7 +108,7 @@
   {#if nm.error}
     <p class="err"><Icon name="warn" size={14} />{nm.error}{run ? ' Showing the last map.' : ''}</p>
   {/if}
-  {#if headline}<p class="headline" class:withheld={!run?.headline}>{headline}</p>{/if}
+  {#if headline}<p class={['headline', { withheld: !run?.headline }]}>{headline}</p>{/if}
   {#if movedNote}<p class="moved"><Icon name="info" size={13} />{movedNote}</p>{/if}
   {#if you}
     <p class="you">

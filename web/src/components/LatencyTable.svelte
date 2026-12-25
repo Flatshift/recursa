@@ -82,12 +82,12 @@
   <!-- Phone: one card per target, the columns folded into a small grid, sorted by a wrapping row of chips. -->
   <div class="sortbar" role="group" aria-label="Sort by">
     {#each sortKeys as [k, text] (k)}
-      <button class="chip" class:on={sortKey === k} aria-pressed={sortKey === k} onclick={() => sort(k)}>{text}{#if sortKey === k}<span class="arrow">{asc ? '↑' : '↓'}</span>{/if}</button>
+      <button class={['chip', { on: sortKey === k }]} aria-pressed={sortKey === k} onclick={() => sort(k)}>{text}{#if sortKey === k}<span class="arrow">{asc ? '↑' : '↓'}</span>{/if}</button>
     {/each}
   </div>
   <ol class="cards">
     {#each sorted as r (r.target.idx)}
-      <li class:flag={r.intercepted} class:sel={app.inspect === r.target.resolver_id} data-resolver={r.target.resolver_id}>
+      <li class={{ flag: r.intercepted, sel: app.inspect === r.target.resolver_id }} data-resolver={r.target.resolver_id}>
         <button class="card" onclick={() => onopen(r.target.resolver_id)}>
           <span class="cname">
             <b>{r.target.provider}</b> {r.target.variant}
@@ -102,9 +102,9 @@
               <span><span class="k">{TEST_LABEL[k]}</span><span class="v num">{ms(r.dist[k].p50, false)} <span class="dim">/ {ms(r.dist[k].p95, false)}</span></span></span>
             {/each}
             <span><span class="k">Jitter</span><span class="v num">{ms(iqr(r), false)}</span></span>
-            <span><span class="k">Answered</span><span class="v num" class:bad={r.success < RELIABLE}>{pct(r.success)}</span></span>
+            <span><span class="k">Answered</span><span class={['v num', { bad: r.success < RELIABLE }]}>{pct(r.success)}</span></span>
             {#if hasSetup}<span><span class="k">Connect</span><span class="v num dim">{r.target.setup_ms != null ? ms(r.target.setup_ms, false) : '—'}</span></span>{/if}
-            <span><span class="k">Hops</span><span class="v num" class:bad={r.intercepted && (r.target.hops ?? 99) <= 1}>{r.target.hops ?? '—'}</span></span>
+            <span><span class="k">Hops</span><span class={['v num', { bad: r.intercepted && (r.target.hops ?? 99) <= 1 }]}>{r.target.hops ?? '—'}</span></span>
           </span>
         </button>
       </li>
@@ -133,7 +133,7 @@
     </thead>
     <tbody>
       {#each sorted as r (r.target.idx)}
-        <tr class:flag={r.intercepted} data-resolver={r.target.resolver_id} class:sel={app.inspect === r.target.resolver_id}>
+        <tr class={{ flag: r.intercepted, sel: app.inspect === r.target.resolver_id }} data-resolver={r.target.resolver_id}>
           <th scope="row">
             <button onclick={() => onopen(r.target.resolver_id)}>
               <b>{r.target.provider}</b> {r.target.variant}
@@ -156,9 +156,9 @@
             {/if}
           {/each}
           <td class="num">{ms(iqr(r), false)}</td>
-          <td class="num" class:bad={r.success < RELIABLE}>{pct(r.success)}</td>
+          <td class={['num', { bad: r.success < RELIABLE }]}>{pct(r.success)}</td>
           {#if hasSetup}<td class="num dim">{r.target.setup_ms != null ? ms(r.target.setup_ms, false) : '—'}</td>{/if}
-          <td class="num" class:bad={r.intercepted && (r.target.hops ?? 99) <= 1}>{r.target.hops ?? '—'}</td>
+          <td class={['num', { bad: r.intercepted && (r.target.hops ?? 99) <= 1 }]}>{r.target.hops ?? '—'}</td>
         </tr>
       {/each}
     </tbody>

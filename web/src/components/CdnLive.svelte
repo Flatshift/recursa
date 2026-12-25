@@ -161,7 +161,7 @@
           {const ok = $derived(l ? Object.values(l.cells ?? {}).reduce((n, c) => n + c.ok.length, 0) : 0)}
           {const off = $derived(skipped.has(r.id))}
           {const dead = $derived(off || (!!l?.finished && l.answered === 0))}
-          <tr class:dead class:wait={stage === 'ask' && !l && !off} data-vtn style:--vtn="cdnr-{slot.get(r.id)}">
+          <tr class={{ dead, wait: stage === 'ask' && !l && !off }} data-vtn style:--vtn="cdnr-{slot.get(r.id)}">
             <th class="first" scope="row"><b>{r.provider}</b> <span class="muted">{r.variant}</span></th>
             <td class="names">
               {#if dead}
@@ -191,12 +191,10 @@
                 {const v = $derived(cellMs(cell))}
                 <td class="edge" title={cellTitle(c.name, cell)}>
                   <span class="cl" aria-hidden="true"><CdnLogo id={c.id} name={c.name} />{c.name}</span>
-                  <span class="track" class:timing={timed}>
+                  <span class={['track', { timing: timed }]}>
                     {#each cell?.ips ?? [] as ip, i (ip)}
                       <i
-                        class="dot"
-                        class:timed={best[ip] != null}
-                        class:silent={silent.has(ip)}
+                        class={['dot', { timed: best[ip] != null, silent: silent.has(ip) }]}
                         style:--c={heat(ip, c.id)}
                         style:--x={at(ip, i)}
                         style:--d="{i * 45}ms"

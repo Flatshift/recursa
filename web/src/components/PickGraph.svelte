@@ -103,14 +103,14 @@
         {const n = $derived(`${held[j]} of ${g.cols.length} resolvers`)}
         <span class="ck-name" data-h={row} data-v={n}>{row}</span>
         <span class="ck-cells">
-          {#each g.cols as c}<i class="cell" class:on={c.on[j]} class:win={c.win} data-h={c.name} data-v={c.on[j] ? 'Yes' : 'No'} data-s={row}></i>{/each}
+          {#each g.cols as c}<i class={['cell', { on: c.on[j], win: c.win }]} data-h={c.name} data-v={c.on[j] ? 'Yes' : 'No'} data-s={row}></i>{/each}
         </span>
         <span class="ck-n num" data-h={row} data-v={n}>{held[j]}/{g.cols.length}</span>
       {/each}
     </span>
   </span>
 {:else}
-  <span class="pg" class:axis class:strip bind:clientWidth={w} bind:clientHeight={H}>
+  <span class={['pg', { axis, strip }]} bind:clientWidth={w} bind:clientHeight={H}>
     <svg width={w} height={H} role="img" aria-label={label}>
       {#if g.kind === 'dots'}
         {#each ticks as t}<line class="grid-l" x1={x(t)} x2={x(t)} y1="0" y2={P} />{/each}
@@ -122,7 +122,7 @@
         <line class="base" x1="0" x2={w} y1={P / 2} y2={P / 2} />
         {#each marks as m}
           <g
-            class:win={m.win}
+            class={{ win: m.win }}
             data-h={m.names.join(', ')}
             data-v={g.kind === 'edges' ? edgeV(m.v) : g.kind === 'share' ? `${m.blocked} of ${m.tested}` : `±${ms(m.v)}`}
             data-s={g.kind === 'edges' ? 'per new connection, from the best CDN edges' : g.kind === 'share' ? 'live threats blocked' : 'answer-time standard deviation'}

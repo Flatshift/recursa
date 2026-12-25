@@ -19,7 +19,7 @@
 
 <ol class="stages" aria-label={label}>
   {#each stages as s}
-    <li class={s.state} class:toned={s.tone} style:--tone={s.tone}>
+    <li class={[s.state, { toned: s.tone }]} style:--tone={s.tone}>
       <span class="sl">{s.label}</span>
       <span class="sv num">{s.value}{#if s.note}, <span class="note">{s.note}</span>{/if}</span>
       <span class="meter" aria-hidden="true"><span style:scale="{s.share} 1"></span></span>

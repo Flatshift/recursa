@@ -316,7 +316,7 @@
         {#if extended}
           <p class="full" role="status">{app.extPick.length >= MAX_PICK ? `All ${MAX_PICK} slots are in use. Remove one to pick another.` : ''}</p>
         {:else if pickerOpen}
-        <div class="quick" class:seg={mobile} class:five={mobile}>
+        <div class={['quick', { seg: mobile, five: mobile }]}>
           <button class={pickCls} onclick={() => setAll(resolvers.filter((r) => r.default).map((r) => r.id))}>Defaults</button>
           <button class={pickCls} onclick={() => setAll(resolvers.filter((r) => r.group !== 'legacy').map((r) => r.id))}
             >{mobile ? 'All' : 'Everything'}</button
@@ -476,7 +476,7 @@
     {#if mobile}
       <!-- The phone's Start lives at the foot of the page so it stays in reach while scrolled. -->
       <div class="startbar">
-        <p class="est" class:blocked={!liveId && !!blocker}>
+        <p class={['est', { blocked: !liveId && !!blocker }]}>
           {liveId ? LIVE_NOTE : (blocker ?? `≈ ${duration(estimate.ms)} · ${estimate.queries.toLocaleString()} queries · ${estimate.targets} targets`)}
         </p>
         {#if liveId}
@@ -668,7 +668,7 @@
 
 {#snippet row(r: Resolver, removable = false)}
   {const why = $derived(blocked(r))}
-  <div class="rrow" class:on={selected.has(r.id)} class:off={!!why} data-resolver={r.id}>
+  <div class={['rrow', { on: selected.has(r.id), off: !!why }]} data-resolver={r.id}>
     <label title={why}>
       <input type="checkbox" aria-label="{label(r.provider, r.variant)}, {r.ipv4[0] ?? r.ipv6[0] ?? r.name}" checked={selected.has(r.id)} disabled={!!why} onchange={() => toggle(r.id)} />
       <span class="rname">{documented(r) ? r.variant || r.provider : label(r.provider, r.variant)}</span>

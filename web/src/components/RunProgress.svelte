@@ -94,7 +94,7 @@
     </p>
     <ol class="rail" aria-label="Run progress">
       {#each phases as p, i}
-        <li class:done={i < idx} class:now={i === idx} class:busy={i === idx && busy} aria-current={i === idx ? 'step' : undefined}>
+        <li class={{ done: i < idx, now: i === idx, busy: i === idx && busy }} aria-current={i === idx ? 'step' : undefined}>
           <span class="lbl">{phaseName(p)}</span>
           <span class="track"><span class="fill" style:transform="scaleX({i < idx ? 1 : i === idx ? frac : 0})"></span></span>
         </li>

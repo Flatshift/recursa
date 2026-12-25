@@ -718,13 +718,13 @@
         <g class="bands">
           {#each together as t (t.i)}
             {#if t.band && bandOn(t.i)}
-              <path class="ov-band" class:blend class:hot={blend && hot === t.i} class:faded={blend && hot != null && hot !== t.i} style:--c={colour(t.i)} d={t.band} />
+              <path class={['ov-band', { blend, hot: blend && hot === t.i, faded: blend && hot != null && hot !== t.i }]} style:--c={colour(t.i)} d={t.band} />
             {/if}
           {/each}
         </g>
         {#each together as t (t.i)}
           {#if t.d && !(many && sel === t.i)}
-            <path class="ln" class:neutral={many} class:dim={hot != null && hot !== t.i} style:--c={many ? 'var(--s-neutral)' : colour(t.i)} d={t.d} />
+            <path class={['ln', { neutral: many, dim: hot != null && hot !== t.i }]} style:--c={many ? 'var(--s-neutral)' : colour(t.i)} d={t.d} />
           {/if}
         {/each}
       </g>
@@ -739,8 +739,7 @@
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <g
           style:--c={colour(e.i)}
-          class="end"
-          class:dim={hot != null && hot !== e.i}
+          class={['end', { dim: hot != null && hot !== e.i }]}
           role="group"
           tabindex="0"
           aria-label="{series[e.i].name}: variation shown while focused"
@@ -821,8 +820,8 @@
               {#if p.bandOuter}<path class="band2" d={p.bandOuter} />{/if}
               {#if p.bandInner}<path class="band1" d={p.bandInner} />{/if}
               {#each p.outs as o}
-                <rect class="out" class:shared={o.shared} x={o.x0} y={p.top} width={o.x1 - o.x0} height={panelH} />
-                <line class="out-edge" class:shared={o.shared} x1={o.x0} x2={o.x0} y1={p.top} y2={p.bottom} />
+                <rect class={['out', { shared: o.shared }]} x={o.x0} y={p.top} width={o.x1 - o.x0} height={panelH} />
+                <line class={['out-edge', { shared: o.shared }]} x1={o.x0} x2={o.x0} y1={p.top} y2={p.bottom} />
               {/each}
             </g>
             {#if p.median}
@@ -849,13 +848,13 @@
     {/if}
 
     <!-- One row per series at rest and on hover alike, so picking a bin never moves the page. -->
-    <div class="read" style:opacity={chartIn} class:picking={many && sel != null} aria-hidden="true">
+    <div class={['read', { picking: many && sel != null }]} style:opacity={chartIn} aria-hidden="true">
       <p class="rhead">
         {#if cur != null}<b class="num">{formatTime(startOf(cur))}</b> · one {unit}{:else if totalsLabel}<b>{totalsLabel}</b> · p{hint}{:else}P{hint}{/if}
       </p>
       {#each series as s, k (k)}
         {const r = $derived(readParts(k, cur))}
-        <span class="rd" class:on={many && sel === k} style:--c={colour(k)}>
+        <span class={['rd', { on: many && sel === k }]} style:--c={colour(k)}>
           <span class="who">{#if !many}<svg class="sw" width="12" height="12" viewBox="-6 -6 12 12">{@render shape(k, 0, 0)}</svg>{/if}{s.name}</span>
           <span class="num med">{r[0]}</span>
           <span class="more">{r[1]}</span>

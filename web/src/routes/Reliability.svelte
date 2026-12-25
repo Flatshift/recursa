@@ -294,7 +294,7 @@
     <div class="content scroll wrap">
       <section class="verdict" aria-labelledby="rv-h">
         <div class="lead">
-          <h2 id="rv-h" class:long={(verdict?.sentence.length ?? 0) > 72}>{verdict?.sentence ?? (mon.data ? 'No record from this network yet.' : '')}</h2>
+          <h2 id="rv-h" class={{ long: (verdict?.sentence.length ?? 0) > 72 }}>{verdict?.sentence ?? (mon.data ? 'No record from this network yet.' : '')}</h2>
           {#if verdict}
             <p class="detail">{verdict.detail}</p>
           {:else if mon.data}

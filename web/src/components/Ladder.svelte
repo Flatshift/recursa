@@ -314,7 +314,7 @@
       {:else}
         <svg width={plotW} height="24">
           {#each ticks as t (t)}
-            <text x={x(t)} y="16" text-anchor={x(t) > plotW - 24 ? 'end' : 'middle'} class:hid={cross && Math.abs(x(t) - cross.px) < 26} in:fade={tickFade()} out:fade={tickFade()}>{tickLabel(t)}</text>
+            <text x={x(t)} y="16" text-anchor={x(t) > plotW - 24 ? 'end' : 'middle'} class={{ hid: cross && Math.abs(x(t) - cross.px) < 26 }} in:fade={tickFade()} out:fade={tickFade()}>{tickLabel(t)}</text>
           {/each}
           {#if cross}
             {const v = $derived(logInvert(domain, pad, plotW - pad, cross.px))}
@@ -348,13 +348,17 @@
       <div
         animate:flip={RERANK}
         in:rise={riseOn()}
-        class="row"
-        class:waitrow={!m}
-        class:sel={m && app.inspect === r.target.resolver_id}
+        class={[
+          'row',
+          {
+            waitrow: !m,
+            sel: m && app.inspect === r.target.resolver_id,
+            flag: r.intercepted,
+            climbed: rankDir.get(idx) === 1,
+            weak: m && !r.eligible && !r.intercepted,
+          },
+        ]}
         data-resolver={r.target.resolver_id}
-        class:flag={r.intercepted}
-        class:climbed={rankDir.get(idx) === 1}
-        class:weak={m && !r.eligible && !r.intercepted}
         role={m ? 'button' : undefined}
         tabindex={m ? 0 : undefined}
         data-ladder-row={m ? i : undefined}
@@ -368,7 +372,7 @@
       >
         <div class="lcol">
           <span class="rank num" aria-hidden="true">
-            {#if m && r.eligible}{#key i + 1}<span class="rn" class:up={rankDir.get(idx) === 1} in:roll={{ dir: rankDir.get(idx) ?? 0 }}>{i + 1}</span>{/key}{:else if r.intercepted}<Icon name="warn" size={13} />{:else}·{/if}
+            {#if m && r.eligible}{#key i + 1}<span class={['rn', { up: rankDir.get(idx) === 1 }]} in:roll={{ dir: rankDir.get(idx) ?? 0 }}>{i + 1}</span>{/key}{:else if r.intercepted}<Icon name="warn" size={13} />{:else}·{/if}
           </span>
           <span class="who">
             <span class="name"
@@ -391,7 +395,7 @@
               <line class="grid" x1={x(t)} x2={x(t)} y1="0" y2={rowH} in:fade={tickFade()} out:fade={tickFade()} />
             {/each}
             {#if m && floors[r.target.resolver_id] != null}
-              <line class="floor" class:enter={live} x1={x(floors[r.target.resolver_id])} x2={x(floors[r.target.resolver_id])} y1="3" y2={rowH - 3} />
+              <line class={['floor', { enter: live }]} x1={x(floors[r.target.resolver_id])} x2={x(floors[r.target.resolver_id])} y1="3" y2={rowH - 3} />
             {/if}
             {#each lanes as k}
               {const d = $derived(r.dist[k])}

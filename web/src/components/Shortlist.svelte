@@ -29,13 +29,13 @@
   const max = $derived(Math.max(0, ...groups.flatMap(([, ps]) => ps.map((p) => p.score ?? 0))));
 </script>
 
-<nav class="shortlist" class:collapsed aria-label="Resolvers">
+<nav class={['shortlist', { collapsed }]} aria-label="Resolvers">
   <button class="back" onclick={onback} title="Back to the full view (Esc)"><Icon name="chevron-left" size={14} /><span>{back}</span></button>
   <div class="rows scroll">
     {#each groups as [g, ps] (g)}
       {#if groups.length > 1}<h3>{g}</h3>{/if}
       {#each ps as p (p.id)}
-        <button class="row" class:sel={p.id === selected} data-resolver={p.id} aria-current={p.id === selected ? 'true' : undefined} onclick={() => onselect(p.id)}>
+        <button class={['row', { sel: p.id === selected }]} data-resolver={p.id} aria-current={p.id === selected ? 'true' : undefined} onclick={() => onselect(p.id)}>
           <span class="top">
             <span class="nm">{p.name}</span>
             {#if p.score != null}<span class="num sc">{score(p.score)}</span>{/if}

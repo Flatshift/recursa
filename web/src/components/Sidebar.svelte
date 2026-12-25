@@ -142,8 +142,7 @@
         {:else}
           <a
             href={p.href}
-            class="item"
-            class:on
+            class={['item', { on }]}
             aria-current={on ? 'page' : undefined}
             onclick={(e) => go(e, p.href)}
             title={shell ? `${p.label} (${shortcut(`cmd+${p.key}`)})` : undefined}
@@ -165,11 +164,10 @@
     {#each runs as r (r.id)}
       {const live = $derived(r.id === liveId)}
       {const on = $derived(r.id === current)}
-      <li class="row" class:on class:saved={r.saved}>
+      <li class={['row', { on, saved: r.saved }]}>
         <a
           href="/run/{r.id}"
-          class="item run"
-          class:on
+          class={['item run', { on }]}
           aria-current={on ? 'page' : undefined}
           onclick={(e) => go(e, `/run/${r.id}`)}
           oncontextmenu={(e) => runMenu(e, r)}
@@ -199,8 +197,7 @@
         {#if done(r)}
           <span class="acts">
             <button
-              class="act save"
-              class:on={r.saved}
+              class={['act save', { on: r.saved }]}
               aria-pressed={r.saved}
               aria-label={r.saved ? 'Unsave run' : 'Save run'}
               title={r.saved ? 'Saved: kept when runs are cleared. Click to unsave.' : 'Save run: keep it when runs are cleared or cleaned up'}
@@ -221,10 +218,9 @@
     <div class="mons">
     <span class="mons-h">Monitoring</span>
     <a
-      class="mon"
+      class={['mon', { on: monitoring?.enabled }]}
       href="/reliability"
       onclick={(e) => go(e, '/reliability')}
-      class:on={monitoring?.enabled}
       title={monitoring?.enabled ? `Background monitoring runs every ${monitoring.interval_min} min. Open Reliability.` : 'Background monitoring is off. Open Reliability to switch it on.'}
     >
       <span class="dot" aria-hidden="true"></span>
@@ -237,10 +233,9 @@
     </a>
     {#if clock}
       <a
-        class="mon"
+        class={['mon', { on: clock.enabled }]}
         href="/time/monitor"
         onclick={(e) => go(e, '/time/monitor')}
-        class:on={clock.enabled}
         title={clock.enabled ? `Time servers are checked every ${clock.interval_min} min. Open Time.` : 'Time monitoring is off. Open Time to switch it on.'}
       >
         <span class="dot" aria-hidden="true"></span>
@@ -254,10 +249,9 @@
     {/if}
     {#if border}
       <a
-        class="mon"
+        class={['mon', { on: border.enabled }]}
         href="/network/monitor"
         onclick={(e) => go(e, '/network/monitor')}
-        class:on={border.enabled}
         title={border.enabled ? `Border links are probed every ${border.interval_min} min. Open Peering.` : 'Border probing is off. Open Peering to switch it on.'}
       >
         <span class="dot" aria-hidden="true"></span>

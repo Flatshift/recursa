@@ -141,20 +141,16 @@
 {:else}
   <a class="skip" href="#main">Skip to content</a>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="shell" class:noside={!app.sidebar || narrow} ontouchstart={tStart} ontouchmove={tMove} ontouchend={tEnd} ontouchcancel={tEnd}>
+  <div class={['shell', { noside: !app.sidebar || narrow }]} ontouchstart={tStart} ontouchmove={tMove} ontouchend={tEnd} ontouchcancel={tEnd}>
     {#if mobile}
       <!-- svelte-ignore a11y_click_events_have_key_events -->
       <div
-        class="scrim fade"
-        class:on={app.sidebar}
-        class:dragging={drag !== null}
+        class={['scrim fade', { on: app.sidebar, dragging: drag !== null }]}
         style:opacity={drag === null ? undefined : drag / (drawer?.offsetWidth || 1)}
         onclick={() => app.setSidebar(false, false)}
       ></div>
       <div
-        class="side-slot drawer"
-        class:open={app.sidebar}
-        class:dragging={drag !== null}
+        class={['side-slot drawer', { open: app.sidebar, dragging: drag !== null }]}
         style:transform={drag === null ? undefined : `translateX(${drag - (drawer?.offsetWidth || 0)}px)`}
         bind:this={drawer}
         inert={!app.sidebar && drag === null}
@@ -163,7 +159,7 @@
       </div>
       <div class="edge"></div>
     {:else if app.sidebar}
-      <div class="side-slot" class:overlay={narrow}>
+      <div class={['side-slot', { overlay: narrow }]}>
         <Sidebar />
       </div>
       {#if narrow}

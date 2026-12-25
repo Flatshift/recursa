@@ -159,7 +159,7 @@
 
   <ol class="lanes" style:--cols={cols}>
     {#each view as l, n (l.r.id)}
-      <li class="lane cascade" class:waiting={live && canTrace && !l.t && !l.off} style:--i={n}>
+      <li class={['lane cascade', { waiting: live && canTrace && !l.t && !l.off }]} style:--i={n}>
         <div class="who">
           <span class="name">{l.r.name}</span>
           {#if l.r.variant}<span class="var">{l.r.variant}</span>{/if}
@@ -172,7 +172,7 @@
                 {#if n === 0}<text class="tick" x="-6" y={y(v) + 3}>{v} ms</text>{/if}
               {/each}
               {#each l.segs as s (`${s.a.i}-${s.b.i}`)}
-                <line class="seg {s.b.k}" class:gap={s.gap} x1={x(s.a.i)} y1={s.a.y} x2={x(s.b.i)} y2={s.b.y} pathLength="1" />
+                <line class={['seg', s.b.k, { gap: s.gap }]} x1={x(s.a.i)} y1={s.a.y} x2={x(s.b.i)} y2={s.b.y} pathLength="1" />
               {/each}
               {#each l.hops as q (q.h.ttl)}
                 <g class="hop {q.k}">
@@ -183,7 +183,7 @@
                     <circle class="ring" cx={x(q.i)} cy={H - PAD} r="3" />
                   {:else}
                     {#if q.hi < q.lo - 1}<line class="range" x1={x(q.i)} x2={x(q.i)} y1={q.hi} y2={q.lo} />{/if}
-                    <circle class="node" class:end={q === l.last} cx={x(q.i)} r={q === l.last ? 4.5 : 3.25} style:cy="{q.y}px" />
+                    <circle class={['node', { end: q === l.last }]} cx={x(q.i)} r={q === l.last ? 4.5 : 3.25} style:cy="{q.y}px" />
                   {/if}
                 </g>
               {/each}
@@ -202,7 +202,7 @@
             </span>
           {/if}
           <span class="shakes" aria-label="{l.shakes} of {HANDSHAKES} handshakes">
-            {#each { length: HANDSHAKES } as _, i}<i class:on={i < l.shakes}></i>{/each}
+            {#each { length: HANDSHAKES } as _, i}<i class={{ on: i < l.shakes }}></i>{/each}
           </span>
           <span class="rtt num">{l.rtt != null ? ms(l.rtt) : '–'}</span>
         </div>

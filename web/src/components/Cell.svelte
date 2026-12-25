@@ -11,7 +11,7 @@
 {#if blank}
   <span class="none" title="Unknown: not documented and not measured">—</span>
 {:else}
-  <span class="cell" class:compact class:sheet title={c.evidence ? `${c.text}: ${c.evidence}` : c.text}>
+  <span class={['cell', { compact, sheet }]} title={c.evidence ? `${c.text}: ${c.evidence}` : c.text}>
     <Glyph status={c.status} size={13} />
     {#if sheet}
       <span class="t">{c.text}{#if c.prov !== 'unknown' && c.prov !== 'verified'}&nbsp;<Provenance kind={c.prov} />{/if}</span>

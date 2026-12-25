@@ -246,7 +246,7 @@
       </div>
     {/if}
 
-    <p class="msg" class:err={message?.err} aria-live="polite">{message?.text ?? ''}</p>
+    <p class={['msg', { err: message?.err }]} aria-live="polite">{message?.text ?? ''}</p>
     <p class="fine">
       Every resolver you test is asked these names, so leave out any you don't want them to see. A name that doesn't resolve is left
       out of the run, and the run says so.

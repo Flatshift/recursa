@@ -280,8 +280,7 @@
           <button
             id="pane-tab-{p.id}"
             role="tab"
-            class="tab"
-            class:on
+            class={['tab', { on }]}
             aria-selected={on}
             aria-controls="pane-{p.id}"
             tabindex={on ? 0 : -1}
@@ -305,7 +304,7 @@
           <span class="lbl" id="theme-l">Theme</span>
           <div class="segmented" role="radiogroup" aria-labelledby="theme-l">
             {#each themes as t}
-              <button role="radio" aria-checked={app.theme === t.v} class:on={app.theme === t.v} onclick={() => app.setTheme(t.v)}>
+              <button role="radio" aria-checked={app.theme === t.v} class={{ on: app.theme === t.v }} onclick={() => app.setTheme(t.v)}>
                 <Icon name={t.icon} size={13} />{t.label}
               </button>
             {/each}
@@ -324,7 +323,7 @@
           <span class="lbl" id="mix-l">Traffic mix</span>
           <div class="segmented" role="radiogroup" aria-labelledby="mix-l">
             {#each mixes as m}
-              <button role="radio" aria-checked={app.mix === m} class:on={app.mix === m} onclick={() => app.setMix(m)}>{MIX_LABEL[m]}</button>
+              <button role="radio" aria-checked={app.mix === m} class={{ on: app.mix === m }} onclick={() => app.setMix(m)}>{MIX_LABEL[m]}</button>
             {/each}
           </div>
         </div>
