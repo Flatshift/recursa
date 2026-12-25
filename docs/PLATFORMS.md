@@ -3,6 +3,8 @@
 What each build of Recursa can do. Generated from `crates/engine/src/caps.rs` by
 `cargo test -p recursa-engine caps`; edit that file, not this one.
 
+The command line builds and is tested on Linux; the app is macOS and Windows. The iOS build is not released.
+
 | Feature | macOS | Windows | iOS | Browser (CLI) |
 |---|---|---|---|---|
 | Export runs as CSV or JSON | yes | yes | no | yes |

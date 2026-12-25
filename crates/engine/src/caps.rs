@@ -53,7 +53,7 @@ impl Caps {
     #[cfg(test)]
     fn table() -> String {
         let mut s = String::from(
-            "# Platforms\n\nWhat each build of Recursa can do. Generated from `crates/engine/src/caps.rs` by\n`cargo test -p recursa-engine caps`; edit that file, not this one.\n\n| Feature |",
+            "# Platforms\n\nWhat each build of Recursa can do. Generated from `crates/engine/src/caps.rs` by\n`cargo test -p recursa-engine caps`; edit that file, not this one.\n\nThe command line builds and is tested on Linux; the app is macOS and Windows. The iOS build is not released.\n\n| Feature |",
         );
         for (name, _) in BUILDS {
             s += &format!(" {name} |");

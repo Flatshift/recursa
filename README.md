@@ -15,9 +15,21 @@ It comes two ways, built from the same engine and interface:
 
 [docs/PLATFORMS.md](docs/PLATFORMS.md) lists what each build can do.
 
+## Why benchmark
+
+Which resolver is fastest depends on where you are: how far its nearest site is, how your ISP reaches it, and whether it
+already holds the answer. Google's [Public DNS FAQ](https://developers.google.com/speed/public-dns/faq) says this of its
+own service, and advises against judging a resolver by ping or traceroute alone, because the time it takes to resolve a
+name counts too. In its example, a resolver 300 ms away that resolves in 1 ms beats one 20 ms away that needs 500 ms.
+
+The choice also affects what happens after the lookup. Many CDNs send you to a server near the resolver that asked, so a
+distant resolver can mean a distant server. Recursa times lookups with and without the cache, and times the connection to
+the CDN servers each resolver returns.
+
 ## Install
 
-Download from the [Releases page](https://github.com/flatshift/recursa/releases).
+Download the app from the [Releases page](https://github.com/flatshift/recursa/releases). It runs on macOS 13 or later and
+on Windows. The command line builds and is tested on Linux too, but there is no Linux download: build it yourself, as below.
 
 * **macOS** (`Recursa_<version>_universal.dmg`, Apple silicon and Intel): open the DMG and drag Recursa to Applications.
   The app is Developer ID signed and notarized by Apple, so it opens without a warning.
@@ -25,7 +37,7 @@ Download from the [Releases page](https://github.com/flatshift/recursa/releases)
 * **Windows** (`Recursa_<version>_x64-setup.exe`, or `_arm64-setup.exe` for Windows on ARM): run the installer; it
   installs for the current user and needs no administrator rights. The installers are not yet signed with a
   certificate, so Windows warns once. When SmartScreen appears, choose **More info**, then
-  **Run anyway**.
+  **Run anyway**. The ARM installer has not been tested on an ARM computer.
 
 To update, install the newer version over the old one; your runs and settings stay. While Recursa is open it asks GitHub
 once a day for the number of the latest release and shows a link when yours is older. GitHub sees your public address and
@@ -93,6 +105,17 @@ recursa trace cloudflare                  # the route to a resolver (an id or an
 Exit codes: 0 when the command finished, whatever it found (`check` and `leak` print their verdict), 1 when it couldn't, including a run that failed partway, and 2 for bad arguments. `ntp --plugin` has its own, 0 to 3.
 
 JSON and CSV carry a `schema_version`, which goes up when a field is renamed, removed or changes meaning.
+
+### Stability
+
+From version 1.0, scripts can rely on these until the next major version:
+
+* the commands, their flags and their exit codes
+* the JSON and CSV that `run` and `ntp` write, for a given `schema_version`
+
+Every new version opens the databases of older ones. An older version refuses a database that a newer one has used.
+
+Anything else can change in any release, including the `/api` routes, the database schema and `data/catalog.json`.
 
 ## Build
 
@@ -208,6 +231,8 @@ if another run is in progress, and only one process records monitoring for a giv
   reports only how late its own ticks ran, not loopback echoes or interface counters.
 * Tracing a route needs CAP_NET_RAW or root on Linux; macOS and Windows run it as the user.
   Without it, the path check times handshakes only.
+* On a network with only IPv6, resolvers without an IPv6 address can't be measured: Recursa doesn't look for a NAT64
+  gateway to reach them through. Recursa has not been tested on such a network yet.
 * Background monitoring runs while Recursa is running; it isn't installed as a system service.
 
 ## License

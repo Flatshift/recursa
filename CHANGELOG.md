@@ -16,6 +16,7 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 - Recursa checks GitHub once a day for a newer release and links to it. Settings, General switches this off.
 - On a network without IPv4, Reliability tests both of a resolver's IPv6 addresses.
 - `recursa run` takes `--family v4|v6|both` and `--tests cached,uncached,tld`.
+- The README says what stays stable from version 1.0, and why to benchmark.
 
 ## 0.7.4 (2026-12-21)
 
