@@ -12,6 +12,7 @@
   import OverTime from './OverTime.svelte';
   import ExtEcdf from './ExtEcdf.svelte';
   import ResolverMark from './ResolverMark.svelte';
+  import Icon from './Icon.svelte';
 
   let { run }: { run: RunState } = $props();
 
@@ -136,6 +137,8 @@
   // Left-out bins come in stretches: the chart has already merged neighbours.
   const removedRuns = $derived(shownGaps.filter((g) => g.kind === 'removed').length);
   const endNotes = $derived(run.notes.filter((n) => n.level === 'warn'));
+  // Beside results, only the warnings about the whole run.
+  const runNotes = $derived(endNotes.filter((n) => !n.resolver_id));
 </script>
 
 {#snippet who(t: number)}
@@ -270,6 +273,9 @@
   </div>
 {:else}
   <div class="page">
+    {#each runNotes as n}
+      <div class="notice" role="status"><Icon name="warn" size={16} /><p>{n.text}</p></div>
+    {/each}
     {#if final && verdict}
       <div class="verdict">
         <div>
@@ -500,6 +506,24 @@
     font-size: var(--t-sm);
     color: var(--ink-2);
     line-height: 1.5;
+  }
+  .notice {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 12px 14px;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-lg);
+    background: var(--surface);
+    font-size: var(--t-sm);
+  }
+  .notice p {
+    margin: 0;
+  }
+  .notice :global(svg) {
+    flex: none;
+    margin-top: 2px;
+    color: var(--warning);
   }
   .h {
     margin: 0;
