@@ -201,11 +201,11 @@
             <svg class="lines" viewBox="0 0 {slots * CELL_W} {CHART_H}" preserveAspectRatio="none" aria-hidden="true">
               <g class="bands">
                 {#each chart.bands as d, n (rows[n].id)}
-                  <path class="band" class:hot={hot === rows[n].id} class:faded={hot != null && hot !== rows[n].id} style:--c={colour(n)} {d} />
+                  <path class={['band', { hot: hot === rows[n].id, faded: hot != null && hot !== rows[n].id }]} style:--c={colour(n)} {d} />
                 {/each}
               </g>
               {#each chart.lines as d, n (rows[n].id)}
-                <path class="ln" class:faded={hot != null && hot !== rows[n].id} style:--c={colour(n)} {d} />
+                <path class={['ln', { faded: hot != null && hot !== rows[n].id }]} style:--c={colour(n)} {d} />
               {/each}
             </svg>
             <span class="scale hi">{ms(chart.hi)}</span>
@@ -229,7 +229,7 @@
                 onblur={() => (hot = null)}
               >
                 <span class="name"><i class="sw-line" style:--c={colour(n)}></i>{r.name}</span>
-                <span class="val" class:bad={r.state === 'down'}>{r.state === 'down' ? 'no answer' : ms(r.p50)}</span>
+                <span class={['val', { bad: r.state === 'down' }]}>{r.state === 'down' ? 'no answer' : ms(r.p50)}</span>
               </button>
             </li>
           {/each}
@@ -283,7 +283,7 @@
               <span class="name">Border link</span>
               {#if pair}
                 {const v = $derived(borderHeadline(pair.verdict))}
-                <span class="note" class:warn={v.warn}>{v.text}</span>
+                <span class={['note', { warn: v.warn }]}>{v.text}</span>
                 <span class="val">{added == null ? '–' : signedMs(added, true)}</span>
               {:else}
                 <span class="note">{border.data ? 'Waiting for a probe' : ''}</span>

@@ -51,7 +51,7 @@
     {#each CATS as c}
       {const fc = $derived(live.categories[c.key])}
       {const miss = $derived(expects(rid, c.key))}
-      <div class="cat" class:miss>
+      <div class={['cat', { miss }]}>
         <h4>{c.label}</h4>
         {#if fc?.tested}
           <p class="rate">
@@ -71,10 +71,7 @@
                 {const detail = $derived(`${h.domain}: ${h.blocked === true ? 'blocked' : h.blocked === false ? 'resolved' : 'no answer'} · ${h.how}`)}
                 <button
                   type="button"
-                  class="cell"
-                  class:b={h.blocked === true}
-                  class:a={h.blocked === false}
-                  class:on={picked?.cat === `${rid}:${c.key}` && picked.text === detail}
+                  class={['cell', { b: h.blocked === true, a: h.blocked === false, on: picked?.cat === `${rid}:${c.key}` && picked.text === detail }]}
                   title={detail}
                   aria-label={detail}
                   onclick={() => (picked = { cat: `${rid}:${c.key}`, text: detail })}
@@ -105,7 +102,7 @@
             {#each fc.samples as s}
               <li>
                 <span class="mono">{s.domain}</span>
-                <span class:blocked={s.blocked === true} class="muted"
+                <span class={['muted', { blocked: s.blocked === true }]}
                   >{s.blocked === true ? 'Blocked' : s.blocked === false ? 'Resolved' : 'No answer'} · {s.how}</span
                 >
               </li>
@@ -121,12 +118,12 @@
         <thead><tr><th>Resolver</th>{#each CATS as c}<th>{c.label}</th>{/each}</tr></thead>
         <tbody>
           {#each peers as p (p.id)}
-            <tr class:me={p.id === rid}>
+            <tr class={{ me: p.id === rid }}>
               <td>
                 {#if p.id === rid}{p.name}{:else}<button class="name" onclick={() => app.showResolver(p.id)}>{p.name}</button>{/if}
               </td>
               {#each p.cats as f, i}
-                <td class:miss={expects(p.id, CATS[i].key)}>
+                <td class={{ miss: expects(p.id, CATS[i].key) }}>
                   {#if f?.tested}
                     <span class="meter sm" aria-hidden="true"><span style:width="{share(f.blocked, f.tested)}%"></span></span>
                     <span class="num">{f.blocked}/{f.tested}</span>

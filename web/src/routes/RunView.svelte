@@ -381,15 +381,14 @@
     {/snippet}
     {#snippet actions()}
       {#if run && running}
-        <button class="btn" class:primary={ext} onclick={() => app.cancelRun()}><Icon name="stop" size={11} />{ext ? 'Stop and keep results so far' : 'Stop'}</button>
+        <button class={['btn', { primary: ext }]} onclick={() => app.cancelRun()}><Icon name="stop" size={11} />{ext ? 'Stop and keep results so far' : 'Stop'}</button>
       {:else if run && mobile}
         <button class="tb-icon" aria-label="Run actions" onclick={(e) => runMenu(e, run.id)}><Icon name="more" size={18} /></button>
       {:else if run}
         {#if row}
           {const saved = $derived(row.saved)}
           <button
-            class="tb-icon save"
-            class:on={saved}
+            class={['tb-icon save', { on: saved }]}
             aria-pressed={saved}
             aria-label={saved ? 'Unsave run' : 'Save run'}
             title={saved ? 'Saved: kept when runs are cleared. Click to unsave.' : 'Save run: keep it when runs are cleared or cleaned up'}
@@ -420,7 +419,7 @@
         {#if mobile && !ext}
           <div class="viewstrip" role="tablist" aria-label="Results view">
             {#each PHONE_VIEWS as view}
-              <button role="tab" class="vtab" class:on={app.runView === view} aria-selected={app.runView === view} aria-controls="run-panel" onclick={() => app.setRunView(view)}
+              <button role="tab" class={['vtab', { on: app.runView === view }]} aria-selected={app.runView === view} aria-controls="run-panel" onclick={() => app.setRunView(view)}
                 >{VIEW_LABEL[view]}{#if liveTab === view}<span class="live" aria-hidden="true"></span><span class="visually-hidden">, in progress</span>{/if}</button
               >
             {/each}

@@ -168,12 +168,12 @@
     {:else}
       <div class="vessel" out:lift={{ on: running }} role="progressbar" aria-label="Caches filling" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(fill * 100)}>
         <div class="liquid" style:transform="translateY({(1 - fill) * 100}%)">
-          <div class="bubbles" class:moving={running} style:height="max(0px, calc({fill * 100}% - 10px))" aria-hidden="true">
+          <div class={['bubbles', { moving: running }]} style:height="max(0px, calc({fill * 100}% - 10px))" aria-hidden="true">
             {#each bubbles as b, i}
-              <span class="b" style:left="{b.x}%" style:top="{b.top}%" style:bottom="{b.bot}%" style:--d="{b.dur}s" style:--delay="{b.delay}s"><i class="d {b.tint}" class:off={i >= bubbleCount} style:--s="{b.size}px" style:--sw="{b.sway}s"></i></span>
+              <span class="b" style:left="{b.x}%" style:top="{b.top}%" style:bottom="{b.bot}%" style:--d="{b.dur}s" style:--delay="{b.delay}s"><i class={['d', b.tint, { off: i >= bubbleCount }]} style:--s="{b.size}px" style:--sw="{b.sway}s"></i></span>
             {/each}
           </div>
-          <svg class="crest" class:moving={running} viewBox="0 0 200 8" preserveAspectRatio="none" aria-hidden="true">
+          <svg class={['crest', { moving: running }]} viewBox="0 0 200 8" preserveAspectRatio="none" aria-hidden="true">
             <path class="body" d="{WAVE} V8 H0 Z" />
             <path class="line" d={WAVE} vector-effect="non-scaling-stroke" />
           </svg>

@@ -20,8 +20,7 @@
     {#if on || r.group !== 'legacy'}
       <button
         type="button"
-        class="chip"
-        class:on
+        class={['chip', { on }]}
         aria-pressed={on}
         {disabled}
         onclick={() => save({ ...cfg, resolvers: on ? cfg.resolvers.filter((x) => !mine.includes(x)) : [...cfg.resolvers, r.id] })}

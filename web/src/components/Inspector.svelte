@@ -72,8 +72,7 @@
 {/if}
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <aside
-  class="inspector"
-  class:pulling={pull !== null}
+  class={['inspector', { pulling: pull !== null }]}
   style:transform={pull ? `translateY(${pull}px)` : undefined}
   aria-labelledby="sheet-title"
   bind:this={sheet}

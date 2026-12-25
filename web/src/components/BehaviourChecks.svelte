@@ -108,7 +108,7 @@
           </span>
           <span class="num">{s.size_bytes != null ? `${s.size_bytes} B` : '—'}</span>
           <span class="verdict"
-            ><span class="g" class:good={v.ok === true} class:bad={v.ok === false}><Icon name={v.ok === true ? 'check' : v.ok === false ? 'cross' : 'dash'} size={13} /></span>{v.text}{#if s.ad}<span
+            ><span class={['g', { good: v.ok === true, bad: v.ok === false }]}><Icon name={v.ok === true ? 'check' : v.ok === false ? 'cross' : 'dash'} size={13} /></span>{v.text}{#if s.ad}<span
                 class="muted"> · AD</span
               >{/if}</span
           >
@@ -188,7 +188,7 @@
                 >{v.result}{#each c.ede as e}<span class="muted sub" title={e.text}>EDE {e.code} {e.name}</span>{/each}</td
               >
               <td class="verdict"
-                >{#if v.text}<span class="g" class:good={v.ok === true} class:bad={v.ok === false}><Icon name={v.ok === true ? 'check' : v.ok === false ? 'cross' : 'dash'} size={13} /></span>{v.text}{/if}</td
+                >{#if v.text}<span class={['g', { good: v.ok === true, bad: v.ok === false }]}><Icon name={v.ok === true ? 'check' : v.ok === false ? 'cross' : 'dash'} size={13} /></span>{v.text}{/if}</td
               >
             </tr>
           {/each}
@@ -219,10 +219,7 @@
               {const detail = $derived(`Name ${i + 1}, ask ${j + 1}: ${askText(a)}`)}
               <button
                 type="button"
-                class="cell"
-                class:b={a.fetched}
-                class:a={!a.fetched && a.ttl != null}
-                class:on={picked === `${rid}:${detail}`}
+                class={['cell', { b: a.fetched, a: !a.fetched && a.ttl != null, on: picked === `${rid}:${detail}` }]}
                 title={detail}
                 aria-label={detail}
                 onclick={() => (picked = `${rid}:${detail}`)}

@@ -23,11 +23,11 @@
     <span>Next network</span><span title="Best of three echo replies from the last router that answered">Round trip</span><span>Evidence</span>
   </div>
   {#each rows as d (d.target.id)}
-    <div class="row" class:soft={!d.claim}>
+    <div class={['row', { soft: !d.claim }]}>
       <span class="dest" data-label="Destination">{d.target.name}{#if isV6(d.target)} <span class="soft v6tag">IPv6</span>{/if}</span>
-      <span data-label="Served from" class:soft={!d.target.site}>{d.target.site ?? ''}</span>
+      <span data-label="Served from" class={{ soft: !d.target.site }}>{d.target.site ?? ''}</span>
       <span data-label="Leaves your ISP at" class="soft">{leavesAt(d.near)}</span>
-      <span data-label="Hand-off" class:soft={isV6(d.target) ? d.same_route : handoff(d) === 'IPv4 only'}>{handoff(d)}</span>
+      <span data-label="Hand-off" class={{ soft: isV6(d.target) ? d.same_route : handoff(d) === 'IPv4 only' }}>{handoff(d)}</span>
       <span data-label="Next network">{d.far?.label ?? ''}</span>
       <span data-label="Round trip" class="num">{endMs(d.trace) == null ? '' : ms(endMs(d.trace))}</span>
       <span data-label="Evidence" class="ev">

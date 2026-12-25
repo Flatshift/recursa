@@ -227,7 +227,7 @@
               {#each rs as r (r.id)}
                 {const feed = $derived(status.feedFor(r.status_feed))}
                 {const enc = $derived(encrypted(r))}
-                <div class="mitem" class:sel={app.inspect === r.id} data-resolver={r.id}>
+                <div class={['mitem', { sel: app.inspect === r.id }]} data-resolver={r.id}>
                   <button class="mrow" onclick={() => (app.inspect = r.id)}>
                     <span class="mtop">
                       <span class="nm">
@@ -276,7 +276,7 @@
                 {#each rs as r (r.id)}
                   {const feed = $derived(status.feedFor(r.status_feed))}
                   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (the first-column button is the keyboard target) -->
-                  <tr data-resolver={r.id} class:sel={app.inspect === r.id} onclick={() => (app.inspect = r.id)}>
+                  <tr data-resolver={r.id} class={{ sel: app.inspect === r.id }} onclick={() => (app.inspect = r.id)}>
                     <th class="first" scope="row">
                       <span class="who">
                         <input
@@ -350,7 +350,7 @@
   {:else if err}
     <span class="muted" title={err}>failed</span>
   {:else if o}
-    <span class:bad={o.bad} title={o.title}>{o.text}</span>
+    <span class={{ bad: o.bad }} title={o.title}>{o.text}</span>
   {:else}
     <span class="muted">—</span>
   {/if}

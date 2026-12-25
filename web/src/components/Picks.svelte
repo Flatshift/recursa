@@ -4,7 +4,7 @@
   let { picks, rows = false }: { picks: { goal: string; name: string; ev: string }[]; rows?: boolean } = $props();
 </script>
 
-<dl class="picks" class:rows>
+<dl class={['picks', { rows }]}>
   {#each picks as p}
     <div class="pick">
       <dt>{p.goal}</dt>

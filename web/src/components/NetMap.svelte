@@ -152,14 +152,14 @@
   const path = (ids: string[]) => groups.filter((g) => g.members.length && g.targets.some((t) => ids.includes(t))).sort((a, b) => a.ttl_from - b.ttl_from);
 </script>
 
-<div class="map panel" class:clipped class:running>
+<div class={['map panel', { clipped, running }]}>
   <div class="scroller" bind:clientWidth={viewW} onscroll={(e) => (scrolled = e.currentTarget.scrollLeft)}>
     {#if groups.length}
       <svg width={svgW} height={svgH} viewBox="0 0 {tree.width} {tree.height}" role="img" aria-label={label}>
         <title>{label}</title>
         {#each cdnClouds as c (c.cdn)}
           {#each blobs(c) as b (b.col)}
-            <g class="cloud" class:rev={!reduceMotion} style:animation-delay={delay(b.col)}>
+            <g class={['cloud', { rev: !reduceMotion }]} style:animation-delay={delay(b.col)}>
               <rect x={b.x} y={b.y} width={b.w} height={b.h} rx="14" />
               <text class="clabel" x={b.x + 10} y={b.y + b.h - 7}>{c.name}</text>
             </g>
@@ -171,7 +171,7 @@
           {const hid = $derived(l.silent_hops > 0)}
           {const lines = $derived((l.handoff ? 1 : 0) + (hid ? 1 : 0) + (l.rtt_step_ms != null ? 1 : 0))}
           {const way = $derived(linkWay(l, groups))}
-          <g class="edge" class:peer={way === 'peer'} class:transit={way === 'transit'} class:v6={v6Only(l.targets, run!)} class:rev={!reduceMotion} style:animation-delay={delay(to?.col ?? 0)}>
+          <g class={['edge', { peer: way === 'peer', transit: way === 'transit', v6: v6Only(l.targets, run!), rev: !reduceMotion }]} style:animation-delay={delay(to?.col ?? 0)}>
             <path
               d={e.d}
               fill="none"
@@ -195,7 +195,7 @@
           {const cy = $derived(n.y + n.h / 2)}
           {const sub = $derived(second(g))}
           {const hollow = $derived(g.role === 'silent' || !g.members.length)}
-          <g class="node" class:v6={onlyV6(g)} class:rev={!reduceMotion} style:animation-delay={delay(n.col)}>
+          <g class={['node', { v6: onlyV6(g), rev: !reduceMotion }]} style:animation-delay={delay(n.col)}>
             <title>{g.label}</title>
             <desc>{desc(g)}</desc>
             {#if g.role === 'exchange'}
@@ -227,7 +227,7 @@
                 stroke-dasharray={hollow ? '4 3' : undefined}
               />
               <foreignObject x={n.x} y={n.y} width={n.w} height={n.h}>
-                <div class="nbox" class:pill={g.role === 'content'} class:lone={!sub && g.rtt_ms == null}>
+                <div class={['nbox', { pill: g.role === 'content', lone: !sub && g.rtt_ms == null }]}>
                   <span class="nlabel">{g.label}</span>
                   {#if sub || g.rtt_ms != null}
                     <span class="meta">

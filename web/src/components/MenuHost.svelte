@@ -61,7 +61,7 @@
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (Escape closes it) -->
   <div class="scrim" onclick={() => menu.close()} oncontextmenu={(e) => (e.preventDefault(), menu.close())}></div>
   <!-- On the phone it is an action sheet at the bottom; the position effect still runs, harmlessly. -->
-  <div class="menu chrome" class:sheet={mobile} role="menu" bind:this={el} style:left={mobile ? undefined : `${pos.x}px`} style:top={mobile ? undefined : `${pos.y}px`}>
+  <div class={['menu chrome', { sheet: mobile }]} role="menu" bind:this={el} style:left={mobile ? undefined : `${pos.x}px`} style:top={mobile ? undefined : `${pos.y}px`}>
     {#each menu.open.items as item}
       {#if item.id === '-'}
         <hr />

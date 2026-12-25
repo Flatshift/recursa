@@ -63,7 +63,7 @@
   }
 </script>
 
-<figure class="trace" class:measured={!!dive} class:busy aria-label={dive ? 'Each query in the order sent, by round trip' : 'The 18 queries the sample sends'}>
+<figure class={['trace', { measured: !!dive, busy }]} aria-label={dive ? 'Each query in the order sent, by round trip' : 'The 18 queries the sample sends'}>
   <div class="row">
     {#each groups as g (g.kind)}
       {#if g.kind === 'last'}
@@ -74,9 +74,7 @@
           {#each g.slots as s (s.i)}
             <span class="slot" title={tip(s, g.label)}>
               <span
-                class="bar {s.tone}"
-                class:miss={dive && s.sent && s.ms == null}
-                class:unsent={dive && !s.sent}
+                class={['bar', s.tone, { miss: dive && s.sent && s.ms == null, unsent: dive && !s.sent }]}
                 style:height={height(s)}
                 style:--d="{s.i * STAGGER}ms"
               ></span>

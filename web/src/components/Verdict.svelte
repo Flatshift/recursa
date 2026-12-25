@@ -74,9 +74,9 @@
 <section class="verdict" aria-labelledby="verdict-h" aria-busy={!v}>
   <div class="grid">
     <div class="lead">
-      <h2 id="verdict-h" class:long={sentence.length > 72}>{sentence}</h2>
+      <h2 id="verdict-h" class={{ long: sentence.length > 72 }}>{sentence}</h2>
       {#if detail}
-        <p class="detail" class:clamp>{detail}</p>
+        <p class={['detail', { clamp }]}>{detail}</p>
         {#if clamp}<button class="more" onclick={() => (more = true)}>More</button>{/if}
       {/if}
       {#if caution && mobile}
@@ -153,7 +153,7 @@
       <dl class="picks">
         {#each v.picks as p, i}
           <!-- svelte-ignore a11y_no_static_element_interactions (pointer tooltip only; the evidence is also in the row's text) -->
-          <div class="pick" class:sum={p.parts} onpointermove={(e) => hover(e, p)} onpointerleave={() => (tip = null)}>
+          <div class={['pick', { sum: p.parts }]} onpointermove={(e) => hover(e, p)} onpointerleave={() => (tip = null)}>
             <dt>{p.goal}</dt>
             <dd>
               <button class="name" onclick={() => onopen(p.resolverId)}>{p.name}</button>

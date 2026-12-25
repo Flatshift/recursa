@@ -7,7 +7,7 @@
   );
 </script>
 
-<span class="bchip" class:lead {title}><span class="visually-hidden">{lead ? '' : ', '}</span>baseline<span class="visually-hidden">{lead ? ', ' : ''}</span></span>
+<span class={['bchip', { lead }]} {title}><span class="visually-hidden">{lead ? '' : ', '}</span>baseline<span class="visually-hidden">{lead ? ', ' : ''}</span></span>
 
 <style>
   .bchip {

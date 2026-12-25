@@ -94,7 +94,7 @@
   <ol class="slots" aria-label="Resolvers to compare" tabindex="-1" bind:this={slots}>
     {#each { length: MAX_PICK } as _, i}
       {const r = $derived(picked[i])}
-      <li class="slot" class:empty={!r}>
+      <li class={['slot', { empty: !r }]}>
         {#if r}
           <ResolverMark t={i} />
           <span class="sname" title={r.name}><b>{r.provider}</b>{#if r.variant}<span>{r.variant}</span>{/if}</span>

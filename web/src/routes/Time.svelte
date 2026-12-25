@@ -584,7 +584,7 @@
                   <ul class="picker">
                     {#each catalog.filter((e) => e.kind === kind) as e (e.id)}
                       <li>
-                        <label class:on={picked.includes(e.id)}>
+                        <label class={{ on: picked.includes(e.id) }}>
                           <input type="checkbox" checked={picked.includes(e.id)} disabled={running} onchange={() => toggle(e.id)} aria-label={e.name} />
                           <span class="nm">{e.name}{#if e.nts}<span class="tag" title="Offers authenticated time (NTS)">NTS</span>{/if}</span>
                           <span class="host mono">{e.host}</span>
@@ -617,7 +617,7 @@
             <div class="axis">
               {#each ticks as t (t)}<span style:left="{(t / span) * 100}%">{t} s</span>{/each}
             </div>
-            <div class="rows" class:tuning>
+            <div class={['rows', { tuning }]}>
               {#each liveRows as l, i (i)}
                 <div class="lrow">
                   <div class="who">
@@ -632,7 +632,7 @@
                   <div class="lane">
                     {#each { length: run.samples } as _, j (j)}
                       {const t = $derived(l.first + j * l.gap)}
-                      <i class="q" class:sent={elapsed >= t} style:left="{(t / span) * 100}%"></i>
+                      <i class={['q', { sent: elapsed >= t }]} style:left="{(t / span) * 100}%"></i>
                     {/each}
                   </div>
                   <div class="ncol">
@@ -747,7 +747,7 @@
             {#each sorted as x (x.e.id)}
               {#if view === 'accuracy'}
                 {const r = $derived(x.r!)}
-                <div class="mrow" class:none={r.ok === 0}>
+                <div class={['mrow', { none: r.ok === 0 }]}>
                   <div class="mtop">
                     {#if r.ok > 0 && !r.nts_only}
                       <button class="how" aria-expanded={worked.has(x.e.id)} aria-controls="work-{x.e.id}" onclick={() => toggleWork(x.e.id)}>
@@ -781,7 +781,7 @@
                     <dl class="mm">
                       <div><dt>Offset</dt><dd class="num">{sgn(r.offset_ms)} ms</dd></div>
                       <div><dt>±</dt><dd class="num">{num(r.bound_ms)}</dd></div>
-                      <div><dt>Error ≤</dt><dd class="num" class:win={picks.accurate?.r === r}>{num(reachMs(r))}</dd></div>
+                      <div><dt>Error ≤</dt><dd class={['num', { win: picks.accurate?.r === r }]}>{num(reachMs(r))}</dd></div>
                       <div>
                         <dt>vs others</dt>
                         <dd class="num">
@@ -790,8 +790,8 @@
                           {:else if r.agrees === false}<span class="off" aria-label="disagrees"><Icon name="warn" size={12} /></span>{/if}
                         </dd>
                       </div>
-                      <div><dt>Latency</dt><dd class="num" class:win={picks.fastest?.r === r}>{num(r.delay_min_ms)} ms</dd></div>
-                      <div><dt>Jitter</dt><dd class="num" class:win={picks.steadiest?.r === r}>{r.jitter_ms == null ? '—' : `${num(r.jitter_ms, 2)} ms`}</dd></div>
+                      <div><dt>Latency</dt><dd class={['num', { win: picks.fastest?.r === r }]}>{num(r.delay_min_ms)} ms</dd></div>
+                      <div><dt>Jitter</dt><dd class={['num', { win: picks.steadiest?.r === r }]}>{r.jitter_ms == null ? '—' : `${num(r.jitter_ms, 2)} ms`}</dd></div>
                       <div><dt>Source</dt><dd><span class="num">{r.stratum}</span> <span class="mono muted">{r.refid}</span></dd></div>
                       <div><dt>Answered</dt><dd class="num">{r.ok}/{r.sent}</dd></div>
                     </dl>
@@ -858,7 +858,7 @@
               <tbody>
                 {#each sorted as x (x.e.id)}
                   {const r = $derived(x.r!)}
-                  <tr class:none={r.ok === 0}>
+                  <tr class={{ none: r.ok === 0 }}>
                     <th scope="row" class="first">
                       {#if r.ok > 0 && !r.nts_only}
                         <button class="how" aria-expanded={worked.has(x.e.id)} aria-controls="work-{x.e.id}" onclick={() => toggleWork(x.e.id)} title="Show how this server's numbers are worked out">
@@ -891,14 +891,14 @@
                       <td class="src"><span class="num">{r.stratum}</span> <span class="mono muted">{r.refid}</span></td>
                       <td class="r num">{sgn(r.offset_ms)} ms</td>
                       <td class="r num muted">{num(r.bound_ms)}</td>
-                      <td class="r num muted" class:win={picks.accurate?.r === r}>{num(reachMs(r))}</td>
+                      <td class={['r num muted', { win: picks.accurate?.r === r }]}>{num(reachMs(r))}</td>
                       <td class="r num">
                         {sgn(r.deviation_ms)}
                         {#if r.agrees === true}<span class="ok" title="Within what this server's error ceiling and the consensus's allow, so it agrees." aria-label="agrees"><Icon name="check" size={12} /></span>
                         {:else if r.agrees === false}<span class="off" title="Further from the consensus than both error ceilings can explain." aria-label="disagrees"><Icon name="warn" size={12} /></span>{/if}
                       </td>
-                      <td class="r num" class:win={picks.fastest?.r === r}>{num(r.delay_min_ms)} ms{#if r.delay_p95_ms != null}<span class="muted">&nbsp;·&nbsp;p95 {num(r.delay_p95_ms)}</span>{/if}</td>
-                      <td class="r num" class:win={picks.steadiest?.r === r} title={r.jitter_ms == null ? 'Needs two answers to compare.' : undefined}>{r.jitter_ms == null ? '—' : `${num(r.jitter_ms, 2)} ms`}</td>
+                      <td class={['r num', { win: picks.fastest?.r === r }]}>{num(r.delay_min_ms)} ms{#if r.delay_p95_ms != null}<span class="muted">&nbsp;·&nbsp;p95 {num(r.delay_p95_ms)}</span>{/if}</td>
+                      <td class={['r num', { win: picks.steadiest?.r === r }]} title={r.jitter_ms == null ? 'Needs two answers to compare.' : undefined}>{r.jitter_ms == null ? '—' : `${num(r.jitter_ms, 2)} ms`}</td>
                       <td class="r num">{r.ok}/{r.sent}</td>
                     {/if}
                   </tr>

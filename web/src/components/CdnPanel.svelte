@@ -228,7 +228,7 @@
       {/if}
       {#each rows as { id, r, res } (id)}
         {const e = $derived(ecs(id))}
-        <details class="mrow" data-resolver={id} class:sel={app.inspect === id}>
+        <details class={['mrow', { sel: app.inspect === id }]} data-resolver={id}>
           <summary>
             <span class="mname"><b>{res?.provider}</b> <span>{res?.variant}</span></span>
             <span class="chip {e.tone}">{e.text}</span>
@@ -316,7 +316,7 @@
         {/if}
         {#each rows as { id, r, res } (id)}
           {const e = $derived(ecs(id))}
-          <tr data-resolver={id} class:sel={app.inspect === id} data-vtn style:--vtn="cdnr-{run.resolvers.findIndex((x) => x.id === id)}">
+          <tr data-resolver={id} class={{ sel: app.inspect === id }} data-vtn style:--vtn="cdnr-{run.resolvers.findIndex((x) => x.id === id)}">
             <th class="first" scope="row">
               <button onclick={() => onopen(id)}><b>{res?.provider}</b> <span>{res?.variant}</span></button>
             </th>

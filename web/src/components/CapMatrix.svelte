@@ -274,9 +274,9 @@
             <p class="mval"><Cell c={l.cells[0]} sheet /><span class="who">every resolver</span></p>
           {:else}
             {#each bucket(l) as b}
-              <p class="mval" class:arrive={running && !b.wait}>
+              <p class={['mval', { arrive: running && !b.wait }]}>
                 {#if b.wait}
-                  <span class="skel" class:now={busy(l.line.key)}></span>
+                  <span class={['skel', { now: busy(l.line.key) }]}></span>
                 {:else if b.s}
                   <span class="blk">
                     <Glyph status={b.c.status} size={13} />
@@ -296,13 +296,13 @@
   </div>
 {:else}
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (scrollable region must be keyboard-reachable) -->
-<div class="wrap" class:across role="region" aria-label="Capabilities by resolver" tabindex="0" style:--n={resolvers.length} bind:clientWidth={wrapW}>
+<div class={['wrap', { across }]} role="region" aria-label="Capabilities by resolver" tabindex="0" style:--n={resolvers.length} bind:clientWidth={wrapW}>
   <table bind:clientWidth={tableW}>
     <thead>
       <tr>
         <th class="first" scope="col"><span class="vh">Capability</span></th>
         {#each resolvers as r (r.id)}
-          <th scope="col" class:sel={app.inspect === r.id}>
+          <th scope="col" class={{ sel: app.inspect === r.id }}>
             <button onclick={() => onopen(r.id)}><b>{r.provider}</b><span>{r.variant}</span></button>
           </th>
         {/each}
@@ -327,9 +327,9 @@
             {:else}
               {#each resolvers as r, i (r.id)}
                 {const s = $derived(share(l.line.key, r))}
-                <td class:sel={app.inspect === r.id} class:arrive={running && !l.wait[i]}>
+                <td class={{ sel: app.inspect === r.id, arrive: running && !l.wait[i] }}>
                   {#if l.wait[i]}
-                    <span class="skel" class:now={busy(l.line.key)}></span>
+                    <span class={['skel', { now: busy(l.line.key) }]}></span>
                   {:else if s}
                     {const c = $derived(l.cells[i])}
                     <span class="blk" title={c.evidence ? `${c.text}: ${c.evidence}` : c.text}>

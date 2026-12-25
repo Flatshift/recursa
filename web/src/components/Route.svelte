@@ -175,7 +175,7 @@
   }
 </script>
 
-<figure class="route" class:busy bind:clientWidth={w}>
+<figure class={['route', { busy }]} bind:clientWidth={w}>
   {#key trace}
     <svg width={w} {height} role="img" aria-label={aria()} onpointermove={trace ? move : undefined} onpointerleave={leave}>
       <!-- Networks: alternating washes behind the rows, the holder once per band. -->
@@ -183,7 +183,7 @@
         {#if r.kind === 'band'}
           {const next = $derived(rows.slice(j + 1).findIndex((n) => n.kind === 'band'))}
           {const end = $derived(next < 0 ? rows[rows.length - 1].y + (rows[rows.length - 1].kind === 'end' ? 0 : ROW) : rows[j + 1 + next].y)}
-          <rect class="band" class:alt={rows.slice(0, j).filter((n) => n.kind === 'band').length % 2 === 1} x="0" y={r.y} width={w} height={end - r.y} />
+          <rect class={['band', { alt: rows.slice(0, j).filter((n) => n.kind === 'band').length % 2 === 1 }]} x="0" y={r.y} width={w} height={end - r.y} />
           <text class="holder" x={TEXT_X} y={r.y + BAND - 4}>{fit(r.label, axX0 - TEXT_X - 8)}</text>
         {/if}
       {/each}
@@ -203,7 +203,7 @@
       <!-- Spine, drawn downward. -->
       <g use:draw={!!trace}>
         {#each spine as s, i (i)}
-          <line class="spine" class:gap={s.gap} x1={SPINE_X} x2={SPINE_X} y1={s.y1} y2={s.y2} />
+          <line class={['spine', { gap: s.gap }]} x1={SPINE_X} x2={SPINE_X} y1={s.y1} y2={s.y2} />
         {/each}
       </g>
 

@@ -120,7 +120,7 @@
 
   <PhaseStages {stages} label={stagesLabel} />
 
-  <div class="board" class:upright role="list" style:--ask-step="{askMs}ms" style:--turn-step="{turnMs}ms">
+  <div class={['board', { upright }]} role="list" style:--ask-step="{askMs}ms" style:--turn-step="{turnMs}ms">
     <div class="lane head" aria-hidden="true">
       <span></span>
       <span class="tiles">
@@ -137,7 +137,7 @@
     {#each lanes as r, n (r.id)}
       {const st = $derived(phase(r))}
       {const got = $derived(answers[r.id])}
-      <div class="lane {st}" class:cascade role="listitem" aria-label="{r.provider} {r.variant}: {spoken(got, st)}" style:--i={n}>
+      <div class={['lane', st, { cascade }]} role="listitem" aria-label="{r.provider} {r.variant}: {spoken(got, st)}" style:--i={n}>
         <span class="who">
           <span class="name"><b>{r.provider}</b> <span class="var">{r.variant}</span></span>
           {#if cached.get(r.id) != null}<span class="lat num">{ms(cached.get(r.id))} cached</span>{/if}
@@ -153,8 +153,7 @@
                   {const k = $derived(start[gi] + ci)}
                   {const a = $derived(mine?.[ci])}
                   <span
-                    class="tile {a ? (g.named ? 'info' : a.status) : ''}"
-                    class:net={g.named}
+                    class={['tile', a ? (g.named ? 'info' : a.status) : '', { net: g.named }]}
                     style:--k={k}
                     title={a?.tip}
                     role={announce && a ? 'img' : undefined}

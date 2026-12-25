@@ -24,7 +24,7 @@
   }
 </script>
 
-<header class="toolbar chrome" class:bare={!app.sidebar} use:dragRegion>
+<header class={['toolbar chrome', { bare: !app.sidebar }]} use:dragRegion>
   {#if back}
     <button class="tb-icon" aria-label="Back" onclick={goBack}><Icon name="chevron-left" size={22} /></button>
   {:else}

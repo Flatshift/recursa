@@ -101,7 +101,7 @@
         <div>
           <dt>Flags</dt>
           <dd class="flags">
-            {#each FLAGS as f}<span class="flag" class:on={r.flags[f]} title={r.flags[f] ? 'Set' : 'Not set'}>{f.toUpperCase()}</span>{/each}
+            {#each FLAGS as f}<span class={['flag', { on: r.flags[f] }]} title={r.flags[f] ? 'Set' : 'Not set'}>{f.toUpperCase()}</span>{/each}
           </dd>
         </div>
         <div><dt>Records</dt><dd>{r.answers} answer · {r.authority} authority · {r.additional} additional</dd></div>

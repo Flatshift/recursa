@@ -588,11 +588,11 @@
       {#each sheet as s (s.view)}
         {const kind = $derived(VIEW_CHECK[s.view])}
         {const err = $derived(kind ? errorOf(kind, id) : null)}
-        <li class="srow" class:problem={s.bad}>
+        <li class={['srow', { problem: s.bad }]}>
           <button class="sname" aria-describedby="rd-{id}-{s.view}" onclick={() => onview?.(s.view)}>
             {RESOLVER_VIEW_LABEL[s.view]}{#if s.bad}<span class="visually-hidden">, needs a look</span>{/if}
           </button>
-          <span class="sfind" class:bad={!!err} id="rd-{id}-{s.view}">
+          <span class={['sfind', { bad: !!err }]} id="rd-{id}-{s.view}">
             {#if kind && isRunning(kind, id)}{phase(kind, name, ip)}{:else if err}{err}{:else}{s.text || 'Nothing measured yet'}{/if}
           </span>
           <span class="stest">{#if kind}{@render test(kind)}{/if}</span>
@@ -604,7 +604,7 @@
     {const kind = $derived(VIEW_CHECK[view])}
     {#if kind && (kind !== 'trace' || traceable)}
       <div class="testbar">
-        <p class="tb-text" class:bad={!!errorOf(kind, id)} role="status">{barText(kind)}</p>
+        <p class={['tb-text', { bad: !!errorOf(kind, id) }]} role="status">{barText(kind)}</p>
         {@render test(kind)}
       </div>
       {@render result(kind)}

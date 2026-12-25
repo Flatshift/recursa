@@ -11,7 +11,7 @@
   <div class="nets" aria-live={live ? 'polite' : undefined}>
     <span class="nets-h">Edge networks</span>
     {#each nets as x (x.key)}
-      <span class="net" class:live class:you={x.you} style:animation-delay={enter ? `${enter.get(x.key) ?? 0}ms` : undefined}
+      <span class={['net', { live, you: x.you }]} style:animation-delay={enter ? `${enter.get(x.key) ?? 0}ms` : undefined}
         >{x.name} <span class="num nn">{x.n}</span>{#if x.you}<span class="nyou">your ISP</span>{/if}</span
       >
     {/each}

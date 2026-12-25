@@ -143,7 +143,7 @@
     <h2 id="rank-h">By speed score</h2>
     <button class="more" onclick={onmore}>Full chart in Latency{hidden > 0 ? `, ${hidden} more` : ''}</button>
   </header>
-  <ol class:withcdn={withCdn}>
+  <ol class={{ withcdn: withCdn }}>
     <li class="axis" aria-hidden="true">
       <span></span><span></span>
       <span class="strip" bind:clientWidth={stripW}>
@@ -160,14 +160,12 @@
         {#if r.measured}
           <button
             in:fade={{ duration: live && ready ? 350 : 0 }}
-            class="row"
-            class:sel={app.inspect === r.target.resolver_id}
-            class:weak={!r.eligible}
+            class={['row', { sel: app.inspect === r.target.resolver_id, weak: !r.eligible }]}
             data-resolver={r.target.resolver_id}
             onclick={() => onopen(r.target.resolver_id)}
           >
             <span class="n num"
-              >{#if rankNo.has(idx)}{#key rankNo.get(idx)}<span class="rn" class:up={rankDir.get(idx) === 1} in:roll={{ dir: rankDir.get(idx) ?? 0 }}>{rankNo.get(idx)}</span>{/key}{:else}·{/if}</span
+              >{#if rankNo.has(idx)}{#key rankNo.get(idx)}<span class={['rn', { up: rankDir.get(idx) === 1 }]} in:roll={{ dir: rankDir.get(idx) ?? 0 }}>{rankNo.get(idx)}</span>{/key}{:else}·{/if}</span
             >
             <span class="who">
               {#if r.baseline}<BaselineChip what={r.forwarder} lead />{/if}<b>{r.target.provider}</b>
@@ -183,7 +181,7 @@
             {#if withCdn}<span class="cdn num" title={r.cdn == null ? 'No CDN result for this resolver' : `CDN edges ${r.cdn < 0.05 ? 'as near as any resolver found' : `${ms(r.cdn)} farther than the nearest`}; this has its own pick and doesn’t move the order`}
                 >{r.cdn == null ? '—' : r.cdn < 0.05 ? 'best' : `+${ms(r.cdn, false)}`}</span
               >{/if}
-            <span class="ok num" class:bad={r.success < RELIABLE}>{pct(r.success)}</span>
+            <span class={['ok num', { bad: r.success < RELIABLE }]}>{pct(r.success)}</span>
           </button>
         {:else}
           <div
