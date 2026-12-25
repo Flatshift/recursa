@@ -305,6 +305,8 @@ class AppState {
       this.bootError = null;
       // The menu-bar panel only reads the monitors; it has no setup and must not announce a run the main window does.
       if (this.route.name === 'panel') return;
+      // As stored, so Settings has its switch without waiting for GitHub.
+      if (!mobile) this.update = this.boot.update;
       this.loadUpdate();
       let saved = readLocal<RunConfig | null>('recursa.draft', null);
       // A malformed saved draft would throw below and keep boot failing; drop it and start from the defaults.

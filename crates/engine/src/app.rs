@@ -932,7 +932,13 @@ impl AppState {
                 }
                 ok(json!({ "id": id, "saved": saved }))
             }
-            ("GET", ["update"]) => ok(self.update().await),
+            ("GET", ["update"]) => {
+                if self.update()["on"] == true {
+                    self.intel.check_release().await;
+                }
+                // Read again: the check may have been switched off while GitHub was asked.
+                ok(self.update())
+            }
             ("PUT", ["update"]) => {
                 #[derive(Deserialize)]
                 struct On {
@@ -940,7 +946,7 @@ impl AppState {
                 }
                 let On { on } = parse(body)?;
                 self.store.put(UPDATE_CHECK, &on);
-                ok(self.update().await)
+                ok(self.update())
             }
             ("GET", ["housekeeping"]) => ok(json!(stored_housekeeping(&self.store))),
             ("PUT", ["housekeeping"]) => {
@@ -1353,10 +1359,10 @@ impl AppState {
         Ok(())
     }
 
-    /// Whether Recursa may look for a newer release, and the version of one it found.
-    async fn update(&self) -> Value {
+    /// Whether Recursa may look for a newer release, and the version of one it has found. Asks nobody.
+    fn update(&self) -> Value {
         let on = self.store.get::<bool>(UPDATE_CHECK).unwrap_or(true);
-        let latest = if on { self.intel.latest_release().await } else { None };
+        let latest = if on { self.intel.latest_release() } else { None };
         json!({ "on": on, "available": latest.filter(|v| crate::intel::is_newer(v, env!("CARGO_PKG_VERSION"))) })
     }
 
@@ -1371,6 +1377,7 @@ impl AppState {
             "monitor": *self.monitor.borrow(),
             "border_monitor": *self.border_monitor.borrow(),
             "ntp_monitor": self.ntp_monitor.borrow().clone(),
+            "update": self.update(),
             "active_run": *self.active_run.lock().unwrap(),
             "runs": self.store.list_runs(200),
             "method": {
@@ -2263,6 +2270,7 @@ pub(crate) mod tests {
         assert_eq!(get().await, json!({ "on": false, "available": null }));
         a.call("PUT", "/api/update", json!({ "on": true })).await.unwrap();
         assert_eq!(get().await, json!({ "on": true, "available": "999.0.0" }));
+        assert_eq!(a.bootstrap()["update"], json!({ "on": true, "available": "999.0.0" }));
         a.store.cache_put("release:latest", &json!(env!("CARGO_PKG_VERSION")));
         assert_eq!(get().await, json!({ "on": true, "available": null }));
         let _ = std::fs::remove_dir_all(dir);

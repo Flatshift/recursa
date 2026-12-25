@@ -764,6 +764,7 @@ export interface Bootstrap {
   border_monitor?: BorderMonitorConfig;
   /** The time monitor's config, for the sidebar's footer. */
   ntp_monitor?: NtpMonitorConfig;
+  update: Update;
   active_run: string | null;
   runs: RunRow[];
   method: {

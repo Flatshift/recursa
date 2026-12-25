@@ -206,19 +206,26 @@ impl Intel {
         self.store.cache_get_any(key)
     }
 
-    /// The latest published release, asked of GitHub at most once a day. Its `latest` leaves out drafts and pre-releases.
-    pub async fn latest_release(&self) -> Option<String> {
-        let (v, _) = self
-            .cached("release:latest", 24 * HOUR, async {
-                let r = self.get_json("https://api.github.com/repos/Flatshift/recursa/releases/latest").await;
-                match r.as_ref().and_then(|r| r["tag_name"].as_str()) {
-                    Some(tag) => Some(json!(tag.strip_prefix('v').unwrap_or(tag))),
-                    // A failed check counts as the day's: keep the last answer rather than ask at every window focus.
-                    None => Some(self.store.cache_get_any("release:latest").map_or(Value::Null, |(v, _)| v)),
-                }
-            })
-            .await?;
-        v.as_str().map(str::to_string)
+    /// Ask GitHub for the latest published release if today's answer isn't in yet. Its `latest` leaves out drafts and
+    /// pre-releases.
+    pub async fn check_release(&self) {
+        if !release_due(&self.store) {
+            return;
+        }
+        self.cached(RELEASE, 24 * HOUR, async {
+            let r = self.get_json("https://api.github.com/repos/Flatshift/recursa/releases/latest").await;
+            let tag = r.as_ref().and_then(|r| r["tag_name"].as_str());
+            if tag.is_none() {
+                self.store.cache_put(RELEASE_FAILED, &Value::Null);
+            }
+            tag.map(|t| json!(t.strip_prefix('v').unwrap_or(t)))
+        })
+        .await;
+    }
+
+    /// The latest release as last heard from GitHub.
+    pub fn latest_release(&self) -> Option<String> {
+        self.store.cache_get_any(RELEASE)?.0.as_str().map(str::to_string)
     }
 
     pub async fn threat_feed(&self) -> Feed {
@@ -698,6 +705,15 @@ pub fn curated_incidents() -> Value {
     PARSED.get_or_init(|| serde_json::from_str(include_str!("../../../data/incidents.json")).unwrap_or(Value::Array(vec![]))).clone()
 }
 
+/// Where the cache keeps the latest release's number, and when a check for it last failed.
+const RELEASE: &str = "release:latest";
+const RELEASE_FAILED: &str = "release:failed";
+
+/// Whether to ask GitHub again: once a day, and an hour after a failed check (the network may not have been up yet).
+fn release_due(store: &Store) -> bool {
+    store.cache_get(RELEASE, 24 * HOUR).is_none() && store.cache_get(RELEASE_FAILED, HOUR).is_none()
+}
+
 /// Whether release `latest` is newer than `current`. False unless both are plain `major.minor.patch` numbers.
 pub fn is_newer(latest: &str, current: &str) -> bool {
     let version = |s: &str| -> Option<Vec<u32>> {
@@ -724,6 +740,30 @@ mod tests {
             ("", "0.7.4", false),
         ] {
             assert_eq!(is_newer(latest, current), newer, "{latest} after {current}");
+        }
+    }
+
+    #[test]
+    fn a_failed_release_check_waits_an_hour_and_an_answer_a_day() {
+        let path = std::env::temp_dir().join(format!("recursa-release-{:x}.db", fastrand::u64(..)));
+        let store = Store::open(path.clone()).unwrap();
+        let set = |key: &str, minutes_ago: i64| {
+            store.cache_put(key, &Value::Null);
+            let at = crate::bench::now_ms() - minutes_ago * 60_000;
+            store.with_conn(|c| c.execute("UPDATE cache SET fetched_at = ?1 WHERE key = ?2", rusqlite::params![at, key]).unwrap());
+        };
+        assert!(release_due(&store));
+        set(RELEASE_FAILED, 50);
+        assert!(!release_due(&store));
+        set(RELEASE_FAILED, 70);
+        assert!(release_due(&store));
+        set(RELEASE, 23 * 60);
+        assert!(!release_due(&store));
+        set(RELEASE, 25 * 60);
+        assert!(release_due(&store));
+        drop(store);
+        for ext in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{ext}", path.display()));
         }
     }
 
