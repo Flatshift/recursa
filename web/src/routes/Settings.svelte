@@ -85,15 +85,19 @@
       saving = false;
     }
   }
-  async function setUpdateCheck(on: boolean) {
+  async function setUpdateCheck(box: HTMLInputElement) {
+    const on = box.checked;
     saving = true;
     error = null;
     try {
       app.update = await api.put<Update>('/api/update', { on });
+      if (app.update.on !== on) error = "Couldn't save the setting.";
+      else if (on) app.loadUpdate();
     } catch (e) {
       error = (e as Error).message;
-      await app.loadUpdate();
     } finally {
+      // Not saved: `on` is as it was, so the box has to be put back by hand.
+      box.checked = !!app.update?.on;
       saving = false;
     }
   }
@@ -332,7 +336,7 @@
         {/if}
         {#if app.update}
           <label class="row check">
-            <input type="checkbox" checked={app.update.on} disabled={saving} onchange={(e) => setUpdateCheck((e.currentTarget as HTMLInputElement).checked)} />
+            <input type="checkbox" checked={app.update.on} disabled={saving} onchange={(e) => setUpdateCheck(e.currentTarget as HTMLInputElement)} />
             <span>Check for a new version once a day</span>
           </label>
           <p class="note">Recursa asks GitHub for the latest release and shows a link when it is newer. It never downloads or installs anything itself.</p>
