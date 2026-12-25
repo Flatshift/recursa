@@ -702,9 +702,14 @@ fn print_extended(s: &bench::RunState, e: &recursa_engine::extended::ExtendedSta
     }
 }
 
+/// The table's `via` column: the transport, with IPv6 marked as the app marks it.
+fn via(t: net::Transport, family: &str) -> String {
+    if family == "v6" { format!("{}·v6", t.label()) } else { t.label().into() }
+}
+
 fn print_table(s: &bench::RunState) {
     println!(
-        "\n{:<34} {:>5} {:>9} {:>9} {:>9} {:>9} {:>8} {:>8}",
+        "\n{:<34} {:>6} {:>9} {:>9} {:>9} {:>9} {:>8} {:>8}",
         "resolver", "via", "score", "cached", "uncached", "tld", "cdn", "answered"
     );
     let f = |t: &bench::TargetInfo, k: &str| {
@@ -722,7 +727,7 @@ fn print_table(s: &bench::RunState) {
         let t = r.target;
         let name = format!("{} {}", t.provider, t.variant);
         if t.state != "ready" {
-            println!("{:<34} {:>5}  {}", name, t.transport.label(), t.reason.clone().unwrap_or_else(|| t.state.clone()));
+            println!("{:<34} {:>6}  {}", name, via(t.transport, t.family), t.reason.clone().unwrap_or_else(|| t.state.clone()));
             continue;
         }
         let cdn = match bench::cdn_penalty(s, t) {
@@ -750,9 +755,9 @@ fn print_table(s: &bench::RunState) {
             ""
         };
         println!(
-            "{:<34} {:>5} {:>9} {:>9} {:>9} {:>9} {:>8} {:>7.1}%{flag}",
+            "{:<34} {:>6} {:>9} {:>9} {:>9} {:>9} {:>8} {:>7.1}%{flag}",
             name,
-            t.transport.label(),
+            via(t.transport, t.family),
             r.composite.map(|c| format!("{c:.1} ms")).unwrap_or_else(|| "—".into()),
             f(t, "cached"),
             f(t, "uncached"),
@@ -839,5 +844,16 @@ async fn serve(cli: Cli) {
     app.close();
     if let Some(p) = page {
         let _ = std::fs::remove_file(p);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_table_tells_a_resolvers_ipv4_and_ipv6_rows_apart() {
+        assert_eq!(via(net::Transport::Udp, "v4"), "UDP");
+        assert_eq!(via(net::Transport::Udp, "v6"), "UDP·v6");
     }
 }
