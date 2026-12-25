@@ -3,7 +3,7 @@
   "private": true,
   "license": "GPL-3.0-or-later",
   "repository": "github:flatshift/recursa",
-  "version": "0.7.4",
+  "version": "0.8.0",
   "type": "module",
   "scripts": {
     "dev": "vite",

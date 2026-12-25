@@ -2,7 +2,7 @@
 
 Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.8.0 (2026-12-25)
 
 - On a network without IPv4, the capability checks and CDN map use each resolver's IPv6 address, where they used to come back empty.
 - `recursa run --json` leaves out the database path and your public address, as exports from the app do.
