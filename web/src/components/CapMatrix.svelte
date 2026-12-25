@@ -326,12 +326,12 @@
               </td>
             {:else}
               {#each resolvers as r, i (r.id)}
-                {@const s = share(l.line.key, r)}
+                {const s = $derived(share(l.line.key, r))}
                 <td class:sel={app.inspect === r.id} class:arrive={running && !l.wait[i]}>
                   {#if l.wait[i]}
                     <span class="skel" class:now={busy(l.line.key)}></span>
                   {:else if s}
-                    {@const c = l.cells[i]}
+                    {const c = $derived(l.cells[i])}
                     <span class="blk" title={c.evidence ? `${c.text}: ${c.evidence}` : c.text}>
                       <Glyph status={c.status} size={13} />
                       <span class="track" aria-hidden="true"><span style:width="{(s.blocked / s.tested) * 100}%"></span></span>

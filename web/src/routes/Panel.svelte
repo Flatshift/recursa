@@ -282,7 +282,7 @@
             <button class="row also" onclick={() => panel.openMain('/network')}>
               <span class="name">Border link</span>
               {#if pair}
-                {@const v = borderHeadline(pair.verdict)}
+                {const v = $derived(borderHeadline(pair.verdict))}
                 <span class="note" class:warn={v.warn}>{v.text}</span>
                 <span class="val">{added == null ? '–' : signedMs(added, true)}</span>
               {:else}

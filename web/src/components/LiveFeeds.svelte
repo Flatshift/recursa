@@ -49,8 +49,8 @@
     <p class="meta">Over {live.transport}, {(live.duration_ms / 1000).toFixed(1)} s.</p>
     {#each live.notes as n}<p class="note">{n}</p>{/each}
     {#each CATS as c}
-      {@const fc = live.categories[c.key]}
-      {@const miss = expects(rid, c.key)}
+      {const fc = $derived(live.categories[c.key])}
+      {const miss = $derived(expects(rid, c.key))}
       <div class="cat" class:miss>
         <h4>{c.label}</h4>
         {#if fc?.tested}
@@ -63,12 +63,12 @@
           <p class="rate"><span class="pct">Not tested</span></p>
         {/if}
         {#if fc?.samples.length}
-          {@const g = hostRow(fc)}
+          {const g = $derived(hostRow(fc))}
           <div class="ages">
             <span class="age">{g.label}</span>
             <span class="cells">
               {#each g.hosts as h}
-                {@const detail = `${h.domain}: ${h.blocked === true ? 'blocked' : h.blocked === false ? 'resolved' : 'no answer'} · ${h.how}`}
+                {const detail = $derived(`${h.domain}: ${h.blocked === true ? 'blocked' : h.blocked === false ? 'resolved' : 'no answer'} · ${h.how}`)}
                 <button
                   type="button"
                   class="cell"
@@ -97,7 +97,7 @@
       <span class="muted">One square per host. Tap or click one for the name and the answer.</span>
     </p>
     {#each CATS as c}
-      {@const fc = live.categories[c.key]}
+      {const fc = $derived(live.categories[c.key])}
       {#if fc?.samples.length}
         <details>
           <summary>{c.label} hosts, one by one</summary>

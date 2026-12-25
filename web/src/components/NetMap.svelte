@@ -166,11 +166,11 @@
           {/each}
         {/each}
         {#each tree.edges as e (e.index)}
-          {@const l = run!.edges[e.index]}
-          {@const to = at.get(l.to)}
-          {@const hid = l.silent_hops > 0}
-          {@const lines = (l.handoff ? 1 : 0) + (hid ? 1 : 0) + (l.rtt_step_ms != null ? 1 : 0)}
-          {@const way = linkWay(l, groups)}
+          {const l = $derived(run!.edges[e.index])}
+          {const to = $derived(at.get(l.to))}
+          {const hid = $derived(l.silent_hops > 0)}
+          {const lines = $derived((l.handoff ? 1 : 0) + (hid ? 1 : 0) + (l.rtt_step_ms != null ? 1 : 0))}
+          {const way = $derived(linkWay(l, groups))}
           <g class="edge" class:peer={way === 'peer'} class:transit={way === 'transit'} class:v6={v6Only(l.targets, run!)} class:rev={!reduceMotion} style:animation-delay={delay(to?.col ?? 0)}>
             <path
               d={e.d}
@@ -191,10 +191,10 @@
         {/each}
 
         {#each groups as g (g.id)}
-          {@const n = at.get(g.id)!}
-          {@const cy = n.y + n.h / 2}
-          {@const sub = second(g)}
-          {@const hollow = g.role === 'silent' || !g.members.length}
+          {const n = $derived(at.get(g.id)!)}
+          {const cy = $derived(n.y + n.h / 2)}
+          {const sub = $derived(second(g))}
+          {const hollow = $derived(g.role === 'silent' || !g.members.length)}
           <g class="node" class:v6={onlyV6(g)} class:rev={!reduceMotion} style:animation-delay={delay(n.col)}>
             <title>{g.label}</title>
             <desc>{desc(g)}</desc>
@@ -255,7 +255,7 @@
     {/if}
   </div>
   {#if starting}
-    {@const phase = fetching ? 'Fetching the prefix tables' : 'Finding the first routes'}
+    {const phase = $derived(fetching ? 'Fetching the prefix tables' : 'Finding the first routes')}
     <div class="starting" role="img" aria-label="{label}. {phase}" aria-busy="true">
       <SetupDial />
       <p>{phase}</p>
@@ -282,14 +282,14 @@
 {#if findings.length}
   <section class="findings panel" aria-label="Findings">
     {#each findings as f (f.key)}
-      {@const routers = path(f.ids)}
+      {const routers = $derived(path(f.ids))}
       <article class="finding">
         <h3>{f.names.join(', ')}</h3>
         <div class="body">
           <p class="said">{f.claim.text}</p>
           <div class="chips">
             {#each f.claim.evidence as ev, i}
-              {@const k = `${f.key}:${i}`}
+              {const k = $derived(`${f.key}:${i}`)}
               <button
                 class="chip"
                 aria-expanded={!!open[k]}

@@ -212,7 +212,7 @@
           </summary>
           <ul class="medges">
             {#each tableCols as c}
-              {@const y = you(c)}
+              {const y = $derived(you(c))}
               <li style:--shade={shade(y?.penalty_ms)}>
                 <span class="mcdn"><CdnLogo id={c.id} name={short(c)} /><span>{short(c)}</span></span>
                 {#if y?.rtt_ms != null}
@@ -227,7 +227,7 @@
         </details>
       {/if}
       {#each rows as { id, r, res } (id)}
-        {@const e = ecs(id)}
+        {const e = $derived(ecs(id))}
         <details class="mrow" data-resolver={id} class:sel={app.inspect === id}>
           <summary>
             <span class="mname"><b>{res?.provider}</b> <span>{res?.variant}</span></span>
@@ -248,9 +248,9 @@
           <p class="mecs muted">{e.title}</p>
           <ul class="medges">
             {#each tableCols as c}
-              {@const m = r.mappings[c.id]}
-              {@const k = cell(c, m)}
-              {@const mine = m?.as_you}
+              {const m = $derived(r.mappings[c.id])}
+              {const k = $derived(cell(c, m))}
+              {const mine = $derived(m?.as_you)}
               <li style:--shade={shade(k.level ? 0 : k.pen)}>
                 <span class="mcdn"
                   ><CdnLogo id={c.id} name={short(c)} /><span>{short(c)}</span>{#if c.role === 'control'}<span class="muted any">anycast</span>{/if}</span
@@ -283,7 +283,7 @@
           <th scope="col" class="ecs-h" title="The client subnet the resolver forwards (EDNS Client Subnet)">ECS</th>
           <th scope="col" class="pen-h">Penalty</th>
           {#each tableCols as c}
-            {@const any = c.role === 'control'}
+            {const any = $derived(c.role === 'control')}
             <th scope="col" class="cdn-h" title={headTitle(c)}>
               <CdnLogo id={c.id} name={short(c)} />
               <span class="cn">{short(c)}</span>
@@ -302,7 +302,7 @@
             <td class="ecs"><span class="muted">—</span></td>
             <td class="pen"><span class="muted small">asked directly: the CDN's own pick</span></td>
             {#each tableCols as c}
-              {@const y = you(c)}
+              {const y = $derived(you(c))}
               <td class="edge num" style:--shade={shade(y?.penalty_ms)} title={refTitle(c, y)}>
                 {#if y?.rtt_ms != null}
                   <span class="rt">{ms(y.rtt_ms, false)}</span>
@@ -315,7 +315,7 @@
           </tr>
         {/if}
         {#each rows as { id, r, res } (id)}
-          {@const e = ecs(id)}
+          {const e = $derived(ecs(id))}
           <tr data-resolver={id} class:sel={app.inspect === id} data-vtn style:--vtn="cdnr-{run.resolvers.findIndex((x) => x.id === id)}">
             <th class="first" scope="row">
               <button onclick={() => onopen(id)}><b>{res?.provider}</b> <span>{res?.variant}</span></button>
@@ -336,9 +336,9 @@
               {/if}
             </td>
             {#each tableCols as c}
-              {@const m = r.mappings[c.id]}
-              {@const k = cell(c, m)}
-              {@const mine = m?.as_you}
+              {const m = $derived(r.mappings[c.id])}
+              {const k = $derived(cell(c, m))}
+              {const mine = $derived(m?.as_you)}
               <td class="edge num" style:--shade={shade(k.level ? 0 : k.pen)} title={cellTitle(c, m, name(id))}>
                 {#if m?.rtt_ms != null}
                   <span class="rt"

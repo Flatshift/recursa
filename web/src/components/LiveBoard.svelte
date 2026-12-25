@@ -135,8 +135,8 @@
     </div>
 
     {#each lanes as r, n (r.id)}
-      {@const st = phase(r)}
-      {@const got = answers[r.id]}
+      {const st = $derived(phase(r))}
+      {const got = $derived(answers[r.id])}
       <div class="lane {st}" class:cascade role="listitem" aria-label="{r.provider} {r.variant}: {spoken(got, st)}" style:--i={n}>
         <span class="who">
           <span class="name"><b>{r.provider}</b> <span class="var">{r.variant}</span></span>
@@ -144,14 +144,14 @@
         </span>
         <span class="tiles" aria-hidden={announce ? undefined : 'true'}>
           {#each groups as g, gi}
-            {@const mine = got?.slice(start[gi], start[gi] + g.checks.length)}
+            {const mine = $derived(got?.slice(start[gi], start[gi] + g.checks.length))}
             <span class="group" style:--tone={g.tone} style:--n={g.n ?? g.checks.length} style:--cols={g.n ? g.checks.length : undefined}>
               {#if g.none && mine?.every((a) => a.status === 'info')}
                 <span class="tile na" style:--k={start[gi]} title={mine.map((a) => a.tip).join('\n')}>{g.none}</span>
               {:else}
                 {#each g.checks as _, ci}
-                  {@const k = start[gi] + ci}
-                  {@const a = mine?.[ci]}
+                  {const k = $derived(start[gi] + ci)}
+                  {const a = $derived(mine?.[ci])}
                   <span
                     class="tile {a ? (g.named ? 'info' : a.status) : ''}"
                     class:net={g.named}
@@ -185,7 +185,7 @@
               <span class="count nets"><span class="num">{namedCount}</span> {namedCount === 1 ? g.named.noun : `${g.named.noun}s`}</span>
             {:else}
               {#each g.checks as _, ci}
-                {@const c = tally[start[gi] + ci]}
+                {const c = $derived(tally[start[gi] + ci])}
                 <span class="count">
                   <span class="col" style:--share={reported ? c / reported : 0}></span>
                   <span class="num">{c}</span>

@@ -15,8 +15,8 @@
 
 <div class="chips">
   {#each resolvers as r (r.id)}
-    {@const mine = monitorIds(r)}
-    {@const on = mine.some((c) => cfg.resolvers.includes(c))}
+    {const mine = $derived(monitorIds(r))}
+    {const on = $derived(mine.some((c) => cfg.resolvers.includes(c)))}
     {#if on || r.group !== 'legacy'}
       <button
         type="button"

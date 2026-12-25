@@ -154,8 +154,8 @@
       <span class="h" title="Speed score, in ms: cached, uncached and TLD lookups weighted together, each test's mean with every answer capped at four times its median. The list is sorted by it.">score</span>{#if withCdn}<span class="h cdnh" title="CDN edges compared with the nearest any resolver found">CDN</span>{/if}<span class="h">answered</span>
     </li>
     {#each order as idx (idx)}
-      {@const r = byIdx.get(idx)!}
-      {@const wn = warmCount(warmBy, idx, tests)}
+      {const r = $derived(byIdx.get(idx)!)}
+      {const wn = $derived(warmCount(warmBy, idx, tests))}
       <li animate:flip={RERANK} in:rise={riseOn()}>
         {#if r.measured}
           <button
@@ -220,7 +220,7 @@
   </ol>
 
   {#snippet ghostCells(seed: number)}
-    {@const b = ghostBand(seed)}
+    {const b = $derived(ghostBand(seed))}
     <span class="strip gstrip"><span class="ghost" style:margin-left="{b.left}%" style:width="{b.width}%"></span></span>
     <span class="ghost gv" style:width="44px"></span>
     {#if withCdn}<span class="ghost gv" style:width="32px"></span>{/if}

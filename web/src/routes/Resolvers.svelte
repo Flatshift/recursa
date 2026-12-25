@@ -225,8 +225,8 @@
             {#each groups as [g, rs]}
               <h3 class="mgrp">{g}</h3>
               {#each rs as r (r.id)}
-                {@const feed = status.feedFor(r.status_feed)}
-                {@const enc = encrypted(r)}
+                {const feed = $derived(status.feedFor(r.status_feed))}
+                {const enc = $derived(encrypted(r))}
                 <div class="mitem" class:sel={app.inspect === r.id} data-resolver={r.id}>
                   <button class="mrow" onclick={() => (app.inspect = r.id)}>
                     <span class="mtop">
@@ -274,7 +274,7 @@
               <tbody>
                 <tr class="grp"><th colspan={3 + caps.length + resultCols.length} class="first">{g}</th></tr>
                 {#each rs as r (r.id)}
-                  {@const feed = status.feedFor(r.status_feed)}
+                  {const feed = $derived(status.feedFor(r.status_feed))}
                   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (the first-column button is the keyboard target) -->
                   <tr data-resolver={r.id} class:sel={app.inspect === r.id} onclick={() => (app.inspect = r.id)}>
                     <th class="first" scope="row">
@@ -343,8 +343,8 @@
 
 <!-- A check's cell: a dot while it runs, its error on hover, or what it found. -->
 {#snippet result(kind: CheckKind, id: string)}
-  {@const o = outcome(kind, id)}
-  {@const err = errorOf(kind, id)}
+  {const o = $derived(outcome(kind, id))}
+  {const err = $derived(errorOf(kind, id))}
   {#if isRunning(kind, id)}
     <span class="live-dot" title="Checking…"></span><span class="visually-hidden">Checking</span>
   {:else if err}

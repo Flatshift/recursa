@@ -686,9 +686,9 @@
         <!-- The warm-up's dots, under the lines they feed. -->
         <g class="gap" clip-path="url(#{uid}-{pf ? 'liquid' : 'feed'})">
           {#each feed.dots as b, i (i)}
-            {@const to = intake(b.y)}
+            {const to = $derived(intake(b.y))}
             <!-- Poured in already leaning toward its line, where the flow picks it up. -->
-            {@const [cx, cy] = pf ? pf.at((b.x - warm.x0) / (warmEnd - warm.x0), (OV_BOTTOM - b.y - feedDip(b.x, feed.from, warmEnd, to.dy)) / OV_H) : [b.x, b.y]}
+            {const [cx, cy] = $derived(pf ? pf.at((b.x - warm.x0) / (warmEnd - warm.x0), (OV_BOTTOM - b.y - feedDip(b.x, feed.from, warmEnd, to.dy)) / OV_H) : [b.x, b.y])}
             <g use:flow={{ on: feeding, still, x: b.x, dy: to.dy, along: to.along, p: b.p }}>
               <circle class="bub {b.tint}" {cx} {cy} r={b.r} use:hang={{ on: growing && !reduceMotion, i }} />
             </g>
@@ -807,7 +807,7 @@
         {/each}
 
         {#each panels as p (p.i)}
-          {@const s = series[p.i]}
+          {const s = $derived(series[p.i])}
           <g style:--c={colour(p.i)}>
             {#if !many}{@render shape(p.i, PAD_L + 4, p.top - 14)}{/if}
             <text class="rowname" x={PAD_L + (many ? 0 : 14)} y={p.top - 10}>{s.name}{#if s.sub}<tspan class="sub" dx="8">{clip(s.sub, Math.max(8, Math.floor(pw / 6.2) - s.name.length - 4))}</tspan>{/if}</text>
@@ -854,7 +854,7 @@
         {#if cur != null}<b class="num">{formatTime(startOf(cur))}</b> · one {unit}{:else if totalsLabel}<b>{totalsLabel}</b> · p{hint}{:else}P{hint}{/if}
       </p>
       {#each series as s, k (k)}
-        {@const r = readParts(k, cur)}
+        {const r = $derived(readParts(k, cur))}
         <span class="rd" class:on={many && sel === k} style:--c={colour(k)}>
           <span class="who">{#if !many}<svg class="sw" width="12" height="12" viewBox="-6 -6 12 12">{@render shape(k, 0, 0)}</svg>{/if}{s.name}</span>
           <span class="num med">{r[0]}</span>

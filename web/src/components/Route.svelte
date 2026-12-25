@@ -181,14 +181,14 @@
       <!-- Networks: alternating washes behind the rows, the holder once per band. -->
       {#each rows as r, j (j)}
         {#if r.kind === 'band'}
-          {@const next = rows.slice(j + 1).findIndex((n) => n.kind === 'band')}
-          {@const end = next < 0 ? rows[rows.length - 1].y + (rows[rows.length - 1].kind === 'end' ? 0 : ROW) : rows[j + 1 + next].y}
+          {const next = $derived(rows.slice(j + 1).findIndex((n) => n.kind === 'band'))}
+          {const end = $derived(next < 0 ? rows[rows.length - 1].y + (rows[rows.length - 1].kind === 'end' ? 0 : ROW) : rows[j + 1 + next].y)}
           <rect class="band" class:alt={rows.slice(0, j).filter((n) => n.kind === 'band').length % 2 === 1} x="0" y={r.y} width={w} height={end - r.y} />
           <text class="holder" x={TEXT_X} y={r.y + BAND - 4}>{fit(r.label, axX0 - TEXT_X - 8)}</text>
         {/if}
       {/each}
       {#if hover != null}
-        {@const hr = hopRows[hover]}
+        {const hr = $derived(hopRows[hover])}
         <rect class="lift" x="0" y={hr.y} width={w} height={ROW} />
       {/if}
 
@@ -215,10 +215,10 @@
           <circle class="ring gap" cx={SPINE_X} cy={cy(r)} r="3.5" />
           <text class="label" x={TEXT_X} y={cy(r) + 3.5}>{trace ? `no reply after hop ${r.after}` : 'tracing…'}</text>
         {:else if r.kind === 'hop'}
-          {@const h = r.hop}
-          {@const y = cy(r)}
-          {@const med = median(h)}
-          {@const loss = lossClass(h)}
+          {const h = $derived(r.hop)}
+          {const y = $derived(cy(r))}
+          {const med = $derived(median(h))}
+          {const loss = $derived(lossClass(h))}
           <g class="hop" style:--d="{delayOf(r.i)}ms">
             <text class="ttl" x={TTL_X} y={y + 3.5} text-anchor="end">{h.ttl}</text>
             {#if !h.addrs.length}

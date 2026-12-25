@@ -95,7 +95,7 @@
   <div class="block" in:reveal={{ n: 3 }}>
     <h4>One response, in detail</h4>
     {#if dive.response}
-      {@const r = dive.response}
+      {const r = $derived(dive.response)}
       <dl class="facts">
         <div><dt>Result</dt><dd><span class="mono">{r.rcode_name}</span> <span class="muted">· code {r.rcode}</span></dd></div>
         <div>

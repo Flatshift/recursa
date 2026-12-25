@@ -285,12 +285,12 @@
               <p>Too few lookups were answered to compare the resolvers.</p>
             {/if}
           {:else if lead && verdict.next?.vs}
-            {@const next = verdict.next}
-            {@const vs = verdict.next.vs}
-            {@const others = rows.slice(1)}
-            {@const lossy = others.reduce((a, b) => (b.loss_pct < a.loss_pct ? b : a), others[0])}
-            {@const fewer = lead.lost <= next.lost ? lead : next}
-            {@const more = fewer === lead ? next : lead}
+            {const next = $derived(verdict.next)}
+            {const vs = $derived(verdict.next.vs)}
+            {const others = $derived(rows.slice(1))}
+            {const lossy = $derived(others.reduce((a, b) => (b.loss_pct < a.loss_pct ? b : a), others[0]))}
+            {const fewer = $derived(lead.lost <= next.lost ? lead : next)}
+            {const more = $derived(fewer === lead ? next : lead)}
             {#if verdict.kind === 'Practical tie for first'}
               <p>
                 {verdict.head.length > 2 ? `${names[lead.t]} and ${names[next.t]} have medians` : 'Their medians are'} <span class="num">{f1(Math.abs(vs.diff))} ms</span> apart (<span class="num">{rangeOf(vs)}</span>), under the <span class="num">{ms(res.margin)}</span> this test counts as a real difference.{#if fewer.lost !== more.lost}

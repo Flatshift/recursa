@@ -267,7 +267,7 @@
 <!-- A check's result. The view's bar carries what it does, its progress and its error, so this shows only what came
      back. -->
 {#snippet result(kind: CheckKind)}
-  {@const busy = isRunning(kind, id)}
+  {const busy = $derived(isRunning(kind, id))}
   {#if kind === 'live'}
     <div class="result">
       <p class="warn">
@@ -372,11 +372,11 @@
           <thead><tr><th>CDN</th><th>Edge</th><th>Round trip</th><th>Your address</th></tr></thead>
           <tbody>
             {#each runState.cdn.cdns as c}
-              {@const m = cdn.mappings[c.id]}
-              {@const ips = edgeIps(m)}
-              {@const pen = cellPenalty(c, m)}
-              {@const asYou = m?.as_you}
-              {@const y = youOf(c)}
+              {const m = $derived(cdn.mappings[c.id])}
+              {const ips = $derived(edgeIps(m))}
+              {const pen = $derived(cellPenalty(c, m))}
+              {const asYou = $derived(m?.as_you)}
+              {const y = $derived(youOf(c))}
               <tr>
                 <th>{c.name.replace(' (anycast control)', '')}{#if c.role === 'control'} <span class="muted">anycast</span>{/if}</th>
                 <td class="mono small">{ips.join(', ') || m?.error || '—'}<br /><span class="muted">{holder(runState.cdn.edges[ips[0] ?? '']?.holder)}</span></td>
@@ -427,7 +427,7 @@
             <thead><tr><th></th><th>p50</th><th>p95</th><th>min</th><th>answered</th></tr></thead>
             <tbody>
               {#each runState.config.tests as k}
-                {@const d = r.dist[k as TestKind]}
+                {const d = $derived(r.dist[k as TestKind])}
                 <tr>
                   <th><i class="key {k}"></i>{TEST_LABEL[k as TestKind]}</th>
                   <td class="num">{ms(d.p50)}</td>
@@ -450,11 +450,11 @@
   {:else if key === 'behaviour'}
     {#if !probe}<p class="muted small">No probes in this view, so these are the operator's published claims.</p>{/if}
     {#each groups as g}
-      {@const caps = CAPS.filter((c) => c.group === g)}
+      {const caps = $derived(CAPS.filter((c) => c.group === g))}
       <h4>{g}</h4>
       <ul class="caps">
         {#each caps as c}
-          {@const cell = capCell(runState, resolver, c.key)}
+          {const cell = $derived(capCell(runState, resolver, c.key))}
           {#if !(c.group === 'Identity' && cell.prov === 'unknown')}
             <li>
               <div class="cap-top">
@@ -476,7 +476,7 @@
     <h4>Published only</h4>
     <ul class="caps">
       {#each PUBLISHED_ONLY as p}
-        {@const v = p.get(resolver.published)}
+        {const v = $derived(p.get(resolver.published))}
         <li>
           <div class="cap-top">
             <span class="cap-l">{p.label}{#if p.ref}<span class="ref">{p.ref}</span>{/if}</span>
@@ -586,8 +586,8 @@
     <!-- A line per view: what it found, with its check beside it. The whole line opens the view. -->
     <ul class="sheet">
       {#each sheet as s (s.view)}
-        {@const kind = VIEW_CHECK[s.view]}
-        {@const err = kind ? errorOf(kind, id) : null}
+        {const kind = $derived(VIEW_CHECK[s.view])}
+        {const err = $derived(kind ? errorOf(kind, id) : null)}
         <li class="srow" class:problem={s.bad}>
           <button class="sname" aria-describedby="rd-{id}-{s.view}" onclick={() => onview?.(s.view)}>
             {RESOLVER_VIEW_LABEL[s.view]}{#if s.bad}<span class="visually-hidden">, needs a look</span>{/if}
@@ -601,7 +601,7 @@
       {/each}
     </ul>
   {:else}
-    {@const kind = VIEW_CHECK[view]}
+    {const kind = $derived(VIEW_CHECK[view])}
     {#if kind && (kind !== 'trace' || traceable)}
       <div class="testbar">
         <p class="tb-text" class:bad={!!errorOf(kind, id)} role="status">{barText(kind)}</p>

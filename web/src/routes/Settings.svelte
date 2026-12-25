@@ -276,7 +276,7 @@
     <nav class="nav" aria-label="Settings sections">
       <div role="tablist" aria-orientation={narrow.current ? 'horizontal' : 'vertical'}>
         {#each panes as p (p.id)}
-          {@const on = p.id === current}
+          {const on = $derived(p.id === current)}
           <button
             id="pane-tab-{p.id}"
             role="tab"

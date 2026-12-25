@@ -384,7 +384,7 @@
         <h3>Public resolvers</h3>
         {#if filter.trim() && !providers.some(([, list]) => list.some(matches))}<p class="hint">No public resolver matches “{filter.trim()}”.</p>{/if}
         {#each providers as [provider, list] (provider)}
-          {@const visible = list.filter(matches)}
+          {const visible = $derived(list.filter(matches))}
           {#if visible.length}
             {#if mobile}
               <details class="provider" {@attach openWhile(filterOn)}>
@@ -667,7 +667,7 @@
 {/snippet}
 
 {#snippet row(r: Resolver, removable = false)}
-  {@const why = blocked(r)}
+  {const why = $derived(blocked(r))}
   <div class="rrow" class:on={selected.has(r.id)} class:off={!!why} data-resolver={r.id}>
     <label title={why}>
       <input type="checkbox" aria-label="{label(r.provider, r.variant)}, {r.ipv4[0] ?? r.ipv6[0] ?? r.name}" checked={selected.has(r.id)} disabled={!!why} onchange={() => toggle(r.id)} />
