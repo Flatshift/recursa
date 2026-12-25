@@ -690,12 +690,14 @@
       <pre class="mono"><code>recursa                     # open the interface
 recursa run --samples 30    # benchmark the default set in the terminal
 recursa run --resolvers quad9,cloudflare --transports udp,doh --json
+recursa run --format csv    # one row per query; table, json or csv
 recursa run --extended --resolvers quad9,cloudflare     # the Extended test, about 25 minutes
 recursa run --extended --samples 10000 --pace fast ... # 10,000 lookups at the Fast pace, about 13 minutes
 recursa run --cached-names example.com,wikipedia.org    # your own names for the Cached test
 recursa run --cached-names-file names.txt               # or a file of them
 recursa check               # is port 53 direct or answered locally?
 recursa leak                # do lookups leave through the resolvers this computer is set to use?
+recursa trace cloudflare    # the route to a resolver (an id or an address)
 recursa calibrate           # measure the timing floor
 recursa ntp --samples 4     # measure the default time servers (skips servers asked in the last 10 minutes)
 recursa ntp --servers time.cloudflare.com,pool.ntp.org --no-nts   # chosen servers, without the NTS check

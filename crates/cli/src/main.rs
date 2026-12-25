@@ -35,8 +35,8 @@ struct Cli {
     db: Option<std::path::PathBuf>,
 }
 
-#[derive(Clone, Copy, ValueEnum)]
-enum NtpFormat {
+#[derive(Clone, Copy, PartialEq, ValueEnum)]
+enum Format {
     Table,
     Json,
     Csv,
@@ -72,8 +72,11 @@ enum Cmd {
         /// Skip capability probes and CDN mapping.
         #[arg(long)]
         latency_only: bool,
-        /// Print the full result as JSON.
-        #[arg(long)]
+        /// Output: table (default), json (the full result, with a schema_version) or csv (one row per query).
+        #[arg(long, value_enum, default_value = "table")]
+        format: Format,
+        /// The same as --format json.
+        #[arg(long, conflicts_with = "format")]
         json: bool,
         /// Comma-separated names for the Cached test instead of the default sites.
         #[arg(long, value_delimiter = ',', conflicts_with = "extended")]
@@ -98,8 +101,8 @@ enum Cmd {
         #[arg(long)]
         no_nts: bool,
         /// Output: table (default), json (with a schema_version) or csv (one row per server).
-        #[arg(long, value_enum)]
-        format: Option<NtpFormat>,
+        #[arg(long, value_enum, default_value = "table")]
+        format: Format,
         /// Act as a monitoring check: print one line with performance data and exit 0 OK, 1 WARNING, 2 CRITICAL or
         /// 3 UNKNOWN. Judges how far the clock is off beyond its own measurement error, not the raw offset.
         #[arg(long)]
@@ -158,7 +161,7 @@ async fn trace(cli: &Cli, target: &str) {
             let ip = match app.find_resolver(target) {
                 Err(_) => {
                     eprintln!("No resolver or address called {target}.");
-                    exit(&app, 1)
+                    exit(&app, 2)
                 }
                 Ok(r) => r.primary(false).unwrap_or_else(|| {
                     eprintln!("This resolver has no IPv4 address.");
@@ -386,10 +389,10 @@ async fn main() {
                 println!("{}", c.line);
                 exit(&app, c.state.into());
             }
-            match format.unwrap_or(NtpFormat::Table) {
-                NtpFormat::Json => println!("{}", recursa_engine::ntp_report::to_json(&results, consensus.as_ref())),
-                NtpFormat::Csv => print!("{}", recursa_engine::ntp_report::to_csv(&results)),
-                NtpFormat::Table => print_ntp(&results, consensus.as_ref()),
+            match format {
+                Format::Json => println!("{}", recursa_engine::ntp_report::to_json(&results, consensus.as_ref())),
+                Format::Csv => print!("{}", recursa_engine::ntp_report::to_csv(&results)),
+                Format::Table => print_ntp(&results, consensus.as_ref()),
             }
             app.close();
         }
@@ -410,10 +413,12 @@ async fn main() {
             aa,
             quick,
             latency_only,
+            format,
             json,
             ref cached_names,
             ref cached_names_file,
         }) => {
+            let format = if json { Format::Json } else { format };
             // Bad arguments fail before anything touches the database or the network.
             let mut parsed: Vec<net::Transport> = Vec::new();
             for t in transports.iter().map(|t| t.trim().to_ascii_lowercase()).filter(|t| !t.is_empty()) {
@@ -482,7 +487,8 @@ async fn main() {
                 Ok(h) => h,
                 Err(e) => {
                     eprintln!("{}", e.error);
-                    exit(&app, 2);
+                    // 400 is a bad argument; anything else (another measurement is running) is not the caller's mistake.
+                    exit(&app, if e.status == 400 { 2 } else { 1 });
                 }
             };
             let (mut rx, _) = h.subscribe();
@@ -493,7 +499,7 @@ async fn main() {
                     Ok(ev) => {
                         let v: serde_json::Value = serde_json::from_str(&ev).unwrap_or_default();
                         match v["type"].as_str() {
-                            Some("phase") if !json => eprintln!("· {}", v["phase"].as_str().unwrap_or("")),
+                            Some("phase") if format == Format::Table => eprintln!("· {}", v["phase"].as_str().unwrap_or("")),
                             Some("done") => live = false,
                             _ => {}
                         }
@@ -504,12 +510,18 @@ async fn main() {
                 }
             }
             let s = h.state().clone();
-            if json {
-                println!("{}", serde_json::to_string_pretty(&s).unwrap());
-            } else if let Some(e) = &s.extended {
-                print_extended(&s, e);
-            } else {
-                print_table(&s);
+            match (format, &s.extended) {
+                (Format::Json, _) => {
+                    let run = recursa_engine::app::run_export(serde_json::to_value(&s).unwrap());
+                    println!("{}", serde_json::to_string_pretty(&run).unwrap());
+                }
+                (Format::Csv, _) => print!("{}", app.export(&s.id, true).map(|x| x.body).unwrap_or_default()),
+                (Format::Table, Some(e)) => print_extended(&s, e),
+                (Format::Table, None) => print_table(&s),
+            }
+            if s.status != "done" {
+                eprintln!("The run didn't finish ({}). These are the results so far.", s.status);
+                exit(&app, 1);
             }
             app.close();
         }

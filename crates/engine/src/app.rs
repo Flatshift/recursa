@@ -308,6 +308,18 @@ fn scrub_own_prefix(run: &mut Value) {
     }
 }
 
+/// Version of a run's exported JSON and CSV. Raised when a field is renamed or removed, or changes meaning.
+const RUN_SCHEMA_VERSION: u32 = 1;
+
+/// A run as its exported JSON: versioned, and without what [`leave_out_network`] removes.
+pub fn run_export(mut run: Value) -> Value {
+    leave_out_network(&mut run);
+    if let Some(o) = run.as_object_mut() {
+        o.insert("schema_version".into(), RUN_SCHEMA_VERSION.into());
+    }
+    run
+}
+
 /// An export is made to be shared, so it leaves out the database path (it names the home folder), the public address
 /// and any other address of this network's IPv6 prefix.
 fn leave_out_network(run: &mut Value) {
@@ -1467,9 +1479,8 @@ impl AppState {
         }
         if !csv {
             let mut body = self.run_json(id)?;
-            if let Ok(mut v) = serde_json::from_str::<Value>(&body) {
-                leave_out_network(&mut v);
-                body = v.to_string();
+            if let Ok(v) = serde_json::from_str::<Value>(&body) {
+                body = run_export(v).to_string();
             }
             return Some(Export { filename: format!("recursa-{id}.json"), mime: "application/json", body });
         }
@@ -1483,14 +1494,14 @@ impl AppState {
         let q = |x: &Value| crate::ntp_report::csv_field(x.as_str().unwrap_or(""));
         let mut out = String::with_capacity(64 + samples.len() * 96);
         let ext = v["extended"].is_object();
-        out.push_str("resolver_id,provider,variant,transport,family,ip,test,round,outcome,rtt_ms,at_ms,excused");
+        out.push_str("schema_version,resolver_id,provider,variant,transport,family,ip,test,round,outcome,rtt_ms,at_ms,excused");
         out.push_str(if ext { ",name,position\n" } else { "\n" });
         for s in samples {
             let Some(t) = s["t"].as_u64().and_then(|i| targets.get(i as usize)) else { continue };
             let us = s["us"].as_u64().unwrap_or(0);
             let rtt = if us > 0 { format!("{:.3}", us as f64 / 1000.0) } else { String::new() };
             out.push_str(&format!(
-                "{},{},{},{},{},{},{},{},{},{},{},{}\n",
+                "{RUN_SCHEMA_VERSION},{},{},{},{},{},{},{},{},{},{},{},{}\n",
                 q(&t["resolver_id"]),
                 q(&t["provider"]),
                 q(&t["variant"]),
@@ -1972,7 +1983,11 @@ pub(crate) mod tests {
         });
         a.store.save_run("r1", bench::now_ms(), None, "done", &json!({}), &body.to_string()).unwrap();
         let csv = a.export("r1", true).unwrap().body;
-        assert_eq!(csv.lines().nth(1), Some("custom-1,\"'=HYPERLINK(\"\"x\"\")\",\"'@home, v2\",udp,v4,192.0.2.1,cached,0,ok,1.500,10,0"));
+        assert!(csv.starts_with("schema_version,resolver_id,"));
+        assert_eq!(
+            csv.lines().nth(1),
+            Some("1,custom-1,\"'=HYPERLINK(\"\"x\"\")\",\"'@home, v2\",udp,v4,192.0.2.1,cached,0,ok,1.500,10,0")
+        );
         for ext in ["", "-wal", "-shm"] {
             let _ = std::fs::remove_file(format!("{}{ext}", a.store.path.display()));
         }
@@ -2002,6 +2017,7 @@ pub(crate) mod tests {
         });
         a.store.save_run("r1", bench::now_ms(), None, "done", &json!({}), &body.to_string()).unwrap();
         let out: Value = serde_json::from_str(&a.export("r1", false).unwrap().body).unwrap();
+        assert_eq!(out["schema_version"], RUN_SCHEMA_VERSION);
         assert_eq!(
             out["env"],
             json!({ "platform": "macos", "vantage": { "ipv6_reachable": true, "network": { "asn": 64500, "holder": "Example" } } })

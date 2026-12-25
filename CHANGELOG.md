@@ -5,6 +5,10 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 ## Unreleased
 
 - On a network without IPv4, the capability checks and CDN map use each resolver's IPv6 address, where they used to come back empty.
+- `recursa run --json` leaves out the database path and your public address, as exports from the app do.
+- `recursa run` takes `--format table|json|csv`, like `recursa ntp`. `--json` still works.
+- `recursa run` exits 1 when a run fails partway. The README lists the exit codes.
+- Exported runs carry a `schema_version`. In CSV it is the first column.
 - A database that a newer version of Recursa has used is refused, with a message to update.
 
 ## 0.7.4 (2026-12-21)
