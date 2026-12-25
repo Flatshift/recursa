@@ -5,6 +5,7 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 ## Unreleased
 
 - On a network without IPv4, the capability checks and CDN map use each resolver's IPv6 address, where they used to come back empty.
+- A database that a newer version of Recursa has used is refused, with a message to update.
 
 ## 0.7.4 (2026-12-21)
 
