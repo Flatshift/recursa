@@ -672,6 +672,12 @@ export interface Housekeeping {
   keep_days: number | null;
 }
 
+/** The check for a newer release: whether it is on, and the version it found. */
+export interface Update {
+  on: boolean;
+  available: string | null;
+}
+
 export interface MonitorConfig {
   enabled: boolean;
   interval_min: number;

@@ -2,6 +2,7 @@
 //!
 //! * Team Cymru DNS ([`crate::cymru`]): origin AS, BGP prefix and AS name for an address.
 //! * Operator status pages: Cloudflare, Quad9 and Cisco Umbrella (OpenDNS).
+//! * GitHub: the number of the latest Recursa release.
 //! * Threat feeds for filtering probes: URLhaus (through the malware-filter mirror) and ThreatView (malware).
 //!
 //! Nothing here runs while a measured phase is active: callers get the cached copy.
@@ -203,6 +204,21 @@ impl Intel {
             return Some((v, crate::bench::now_ms()));
         }
         self.store.cache_get_any(key)
+    }
+
+    /// The latest published release, asked of GitHub at most once a day. Its `latest` leaves out drafts and pre-releases.
+    pub async fn latest_release(&self) -> Option<String> {
+        let (v, _) = self
+            .cached("release:latest", 24 * HOUR, async {
+                let r = self.get_json("https://api.github.com/repos/Flatshift/recursa/releases/latest").await;
+                match r.as_ref().and_then(|r| r["tag_name"].as_str()) {
+                    Some(tag) => Some(json!(tag.strip_prefix('v').unwrap_or(tag))),
+                    // A failed check counts as the day's: keep the last answer rather than ask at every window focus.
+                    None => Some(self.store.cache_get_any("release:latest").map_or(Value::Null, |(v, _)| v)),
+                }
+            })
+            .await?;
+        v.as_str().map(str::to_string)
     }
 
     pub async fn threat_feed(&self) -> Feed {
@@ -682,9 +698,34 @@ pub fn curated_incidents() -> Value {
     PARSED.get_or_init(|| serde_json::from_str(include_str!("../../../data/incidents.json")).unwrap_or(Value::Array(vec![]))).clone()
 }
 
+/// Whether release `latest` is newer than `current`. False unless both are plain `major.minor.patch` numbers.
+pub fn is_newer(latest: &str, current: &str) -> bool {
+    let version = |s: &str| -> Option<Vec<u32>> {
+        let parts = s.split('.').map(|p| p.parse().ok()).collect::<Option<Vec<u32>>>()?;
+        (parts.len() == 3).then_some(parts)
+    };
+    matches!((version(latest), version(current)), (Some(l), Some(c)) if l > c)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_release_is_newer_by_number() {
+        for (latest, current, newer) in [
+            ("0.7.5", "0.7.4", true),
+            ("0.7.10", "0.7.9", true),
+            ("1.0.0", "0.9.9", true),
+            ("0.7.4", "0.7.4", false),
+            ("0.7.3", "0.7.4", false),
+            ("0.8", "0.7.4", false),
+            ("0.8.0-rc1", "0.7.4", false),
+            ("", "0.7.4", false),
+        ] {
+            assert_eq!(is_newer(latest, current), newer, "{latest} after {current}");
+        }
+    }
 
     #[test]
     fn a_network_gets_its_brand_only_once_peeringdb_is_allowed() {

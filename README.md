@@ -27,6 +27,10 @@ Download from the [Releases page](https://github.com/flatshift/recursa/releases)
   certificate, so Windows warns once. When SmartScreen appears, choose **More info**, then
   **Run anyway**.
 
+To update, install the newer version over the old one; your runs and settings stay. While Recursa is open it asks GitHub
+once a day for the number of the latest release and shows a link when yours is older. GitHub sees your public address and
+the version you run. Settings, General switches this off.
+
 Or build it yourself (Rust 1.90+, Node 22.12+, Python 3.11+):
 
 ```bash

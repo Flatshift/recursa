@@ -197,6 +197,9 @@ impl Housekeeping {
     }
 }
 
+/// The setting that lets Recursa ask GitHub for the latest release. On unless switched off.
+const UPDATE_CHECK: &str = "update_check";
+
 /// The housekeeping setting as saved, else the default.
 fn stored_housekeeping(store: &Store) -> Housekeeping {
     store.get::<Housekeeping>("housekeeping").map(Housekeeping::clamped).unwrap_or_default()
@@ -929,6 +932,16 @@ impl AppState {
                 }
                 ok(json!({ "id": id, "saved": saved }))
             }
+            ("GET", ["update"]) => ok(self.update().await),
+            ("PUT", ["update"]) => {
+                #[derive(Deserialize)]
+                struct On {
+                    on: bool,
+                }
+                let On { on } = parse(body)?;
+                self.store.put(UPDATE_CHECK, &on);
+                ok(self.update().await)
+            }
             ("GET", ["housekeeping"]) => ok(json!(stored_housekeeping(&self.store))),
             ("PUT", ["housekeeping"]) => {
                 // A key left out keeps that rule as it is; null switches it off.
@@ -1338,6 +1351,13 @@ impl AppState {
             return Err(ApiError::new(409, RUN_ACTIVE));
         }
         Ok(())
+    }
+
+    /// Whether Recursa may look for a newer release, and the version of one it found.
+    async fn update(&self) -> Value {
+        let on = self.store.get::<bool>(UPDATE_CHECK).unwrap_or(true);
+        let latest = if on { self.intel.latest_release().await } else { None };
+        json!({ "on": on, "available": latest.filter(|v| crate::intel::is_newer(v, env!("CARGO_PKG_VERSION"))) })
     }
 
     fn bootstrap(&self) -> Value {
@@ -2157,6 +2177,7 @@ pub(crate) mod tests {
         a.store.put("cached_lists", &json!([{ "name": "Home", "names": ["a.com"] }]));
         a.store.put("housekeeping", &json!({ "keep_runs": 5, "keep_days": null }));
         a.store.put("ntp_asked", &json!({ "s": 1 }));
+        a.store.put(UPDATE_CHECK, &false);
         std::fs::create_dir_all(dir.join("isp")).unwrap();
         std::fs::write(dir.join("isp").join("x.json"), "{}").unwrap();
         (a, dir)
@@ -2188,9 +2209,16 @@ pub(crate) mod tests {
         for gone in forgotten_settings() {
             assert!(!keys.iter().any(|k| k == gone), "{gone}");
         }
-        for kept in
-            ["netmap.peeringdb_accepted", "netmap.rdap_accepted", "netmap.rdns", "monitor", "cached_lists", "housekeeping", "ntp_asked"]
-        {
+        for kept in [
+            "netmap.peeringdb_accepted",
+            "netmap.rdap_accepted",
+            "netmap.rdns",
+            "monitor",
+            "cached_lists",
+            "housekeeping",
+            "ntp_asked",
+            UPDATE_CHECK,
+        ] {
             assert!(keys.iter().any(|k| k == kept), "{kept}");
         }
         assert!(a.monitor.borrow().enabled);
@@ -2224,6 +2252,19 @@ pub(crate) mod tests {
         for t in q.query_map([], |r| r.get::<_, String>(0)).unwrap().map(Result::unwrap) {
             assert!(t == "settings" || DOWNLOADED.contains(&t.as_str()) || HISTORY.contains(&t.as_str()), "{t}");
         }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn a_newer_release_is_offered_unless_the_check_is_off() {
+        let (a, dir) = seeded();
+        let get = async || serde_json::from_str::<Value>(&a.call("GET", "/api/update", Value::Null).await.unwrap()).unwrap();
+        a.store.cache_put("release:latest", &json!("999.0.0"));
+        assert_eq!(get().await, json!({ "on": false, "available": null }));
+        a.call("PUT", "/api/update", json!({ "on": true })).await.unwrap();
+        assert_eq!(get().await, json!({ "on": true, "available": "999.0.0" }));
+        a.store.cache_put("release:latest", &json!(env!("CARGO_PKG_VERSION")));
+        assert_eq!(get().await, json!({ "on": true, "available": null }));
         let _ = std::fs::remove_dir_all(dir);
     }
 

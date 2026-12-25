@@ -106,6 +106,11 @@
     if (e.key === 'recursa.reset' && e.newValue) location.reload();
   }
 
+  // A window left open for days, or one behind Settings while the check was switched, catches up when it is used again.
+  function onFocus() {
+    if (app.boot && app.route.name !== 'panel') app.loadUpdate();
+  }
+
   // The pages with a filter for Find (⌘F) to focus. Elsewhere the key is left to the WebView, whose find bar searches the page.
   const FILTERED = ['bench', 'resolvers'];
 
@@ -132,7 +137,7 @@
   }
 </script>
 
-<svelte:window bind:innerWidth={width} onstorage={onStorage} oncontextmenu={onContext} onkeydown={onShortcut} />
+<svelte:window bind:innerWidth={width} onstorage={onStorage} onfocus={onFocus} oncontextmenu={onContext} onkeydown={onShortcut} />
 
 {#if app.route.name === 'panel'}
   <Panel />
