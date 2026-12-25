@@ -159,6 +159,13 @@
 
     <section id="tests">
       <h3>The three tests</h3>
+      <p>
+        A ping gives the distance to a resolver, but not the time it needs to find an answer. Google's
+        <a href="https://developers.google.com/speed/public-dns/faq" target="_blank" rel="noreferrer">Public DNS FAQ</a> says that both count, and that results depend on
+        where you are. The three tests time complete lookups from your computer: one for names that the resolver already holds, and two for names
+        that it must ask for. The FAQ also advises more than 5,000 names for a comparison that holds up statistically. The three tests use far fewer, so a small
+        gap can be a tie. The Extended test sends 5,000 or 10,000 lookups.
+      </p>
       <dl class="tests">
         <div>
           <dt><i class="key cached"></i>Cached</dt>
