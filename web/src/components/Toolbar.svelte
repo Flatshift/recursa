@@ -2,6 +2,7 @@
   // The window's toolbar, which is also its title bar in the desktop app: a title on the
   // left, the page's view switcher in the middle, its actions on the right.
   import type { Snippet } from 'svelte';
+  import { fromAction } from 'svelte/attachments';
   import { app } from '../lib/store.svelte';
   import { menuHint, mobile } from '../lib/api';
   import { dragRegion } from '../lib/drag';
@@ -24,7 +25,7 @@
   }
 </script>
 
-<header class={['toolbar chrome', { bare: !app.sidebar }]} use:dragRegion>
+<header class={['toolbar chrome', { bare: !app.sidebar }]} {@attach fromAction(dragRegion)}>
   {#if back}
     <button class="tb-icon" aria-label="Back" onclick={goBack}><Icon name="chevron-left" size={22} /></button>
   {:else}

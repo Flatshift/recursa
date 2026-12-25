@@ -1,6 +1,7 @@
 <script lang="ts">
   // The route to a resolver: a spine of hops on the left, grouped into the networks that carry them, and every round's
   // round trip on a shared log axis to the right. Ink throughout; only the resolver's answer wears the brand colour.
+  import { fromAction } from 'svelte/attachments';
   import type { Trace, TraceHop } from '../lib/types';
   import { app } from '../lib/store.svelte';
   import { isMac } from '../lib/keys';
@@ -201,7 +202,7 @@
       {/if}
 
       <!-- Spine, drawn downward. -->
-      <g use:draw={!!trace}>
+      <g {@attach fromAction(draw, () => !!trace)}>
         {#each spine as s, i (i)}
           <line class={['spine', { gap: s.gap }]} x1={SPINE_X} x2={SPINE_X} y1={s.y1} y2={s.y2} />
         {/each}
@@ -227,7 +228,7 @@
             {:else}
               {#if r.last && trace?.reached}
                 <circle class="halo" cx={SPINE_X} cy={y} r="5.5" />
-                <circle class="answer" cx={SPINE_X} cy={y} r="3.5" use:contract={delayOf(r.i) + 200} />
+                <circle class="answer" cx={SPINE_X} cy={y} r="3.5" {@attach fromAction(contract, () => delayOf(r.i) + 200)} />
               {:else}
                 <circle class="dot" cx={SPINE_X} cy={y} r="3" />
               {/if}
@@ -238,7 +239,7 @@
             {#if x}
               {#each h.samples_ms as s, k}
                 {#if s != null}
-                  <circle class="rt" cx={x(s)} cy={y + jitter(h.ttl, k)} r="1.8" use:stream={{ dx: x(s) - axX0, delay: delayOf(r.i) + k * 40 }} />
+                  <circle class="rt" cx={x(s)} cy={y + jitter(h.ttl, k)} r="1.8" {@attach fromAction(stream, () => ({ dx: x(s) - axX0, delay: delayOf(r.i) + k * 40 }))} />
                 {/if}
               {/each}
               {#if med != null}

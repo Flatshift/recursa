@@ -46,6 +46,7 @@
 </script>
 
 <script lang="ts">
+  import { fromAction } from 'svelte/attachments';
   import { fade } from 'svelte/transition';
   import { reduceMotion } from '../lib/motion';
 
@@ -150,17 +151,17 @@
   <svg viewBox="170 170 684 684" width="132" height="132" fill="none" stroke-width={W} stroke-linecap="round" in:fade={{ duration: reduceMotion ? 0 : 360 }} out:fade={{ duration: reduceMotion ? 0 : 220 }}>
     <circle class="root" cx="512" cy="512" r={RADII[0]} pathLength="1" />
     {#each RINGS as ring, i}
-      <g class="ring" use:turn={{ i, still }}>
+      <g class="ring" {@attach fromAction(turn, () => ({ i, still }))}>
         {#each ring.arcs as a}
           {#if a.d}
             <path class="arc" d={a.d} />
-            {#if a.on}<path class="path" d={a.d} use:light={{ i, still }} />{/if}
+            {#if a.on}<path class="path" d={a.d} {@attach fromAction(light, () => ({ i, still }))} />{/if}
           {:else if a.dot}
             <circle class="arc" cx={a.dot[0]} cy={a.dot[1]} r={a.dot[2]} />
           {/if}
         {/each}
         {#if ring.stop}
-          <circle class="stop {STOP[i]}" cx={ring.stop[0]} cy={ring.stop[1]} r={ring.stop[2]} style:transform-origin="{ring.stop[0]}px {ring.stop[1]}px" use:light={{ i, stop: true, still }} />
+          <circle class="stop {STOP[i]}" cx={ring.stop[0]} cy={ring.stop[1]} r={ring.stop[2]} style:transform-origin="{ring.stop[0]}px {ring.stop[1]}px" {@attach fromAction(light, () => ({ i, stop: true, still }))} />
         {/if}
       </g>
     {/each}
