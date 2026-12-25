@@ -54,6 +54,13 @@ enum Cmd {
         /// Comma-separated transports: udp,tcp,dot,doh
         #[arg(long, value_delimiter = ',', default_value = "udp")]
         transports: Vec<String>,
+        /// The address family to measure over: v4, v6 or both. With --extended, v4 or v6.
+        #[arg(long, value_parser = ["v4", "v6", "both"], default_value = "v4")]
+        family: String,
+        /// Comma-separated latency tests: cached,uncached,tld
+        #[arg(long, value_delimiter = ',', conflicts_with = "extended", value_parser = ["cached", "uncached", "tld"],
+            default_value = "cached,uncached,tld")]
+        tests: Vec<String>,
         /// Queries per test per target (60), or lookups per resolver with --extended (500 to 10000, in steps of 50).
         #[arg(long)]
         samples: Option<u32>,
@@ -407,6 +414,8 @@ async fn main() {
         Some(Cmd::Run {
             ref resolvers,
             ref transports,
+            ref family,
+            ref tests,
             samples,
             extended,
             ref pace,
@@ -432,6 +441,10 @@ async fn main() {
             }
             if extended && parsed.len() > 1 {
                 eprintln!("--extended measures one transport. Give one.");
+                std::process::exit(2);
+            }
+            if extended && family == "both" {
+                eprintln!("--extended measures one address family. Give v4 or v6.");
                 std::process::exit(2);
             }
             if extended && samples.is_some_and(|n| !(500..=10000).contains(&n) || n % 50 != 0) {
@@ -467,6 +480,11 @@ async fn main() {
             let mut cfg = bench::RunConfig::with_resolvers(ids);
             if !parsed.is_empty() {
                 cfg.transports = parsed;
+            }
+            // clap has checked both against the same lowercase names.
+            cfg.family = serde_json::from_value(family.as_str().into()).unwrap_or_default();
+            if let Ok(tests) = tests.iter().map(|t| serde_json::from_value(t.as_str().into())).collect() {
+                cfg.tests = tests;
             }
             cfg.samples = samples.unwrap_or(if extended { 5000 } else { 60 });
             cfg.mode = if extended {

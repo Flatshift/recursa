@@ -294,7 +294,7 @@ fn label_causes(rows: &mut [MonitorRow], resolvers: &[Resolver], egress: &HashMa
 /// One `whoami.akamai.net` query through the resolver: the address it reaches authoritative servers from.
 fn egress_of(r: &Resolver, avoid_udp: bool) -> Option<IpAddr> {
     let timeout = Duration::from_millis(2000);
-    let (mut x, _) = endpoints::open_best(&r.only_server(0), &[], timeout, avoid_udp)?;
+    let (mut x, _) = endpoints::open_best(&r.only_server(endpoints::over_v6(r), 0), &[], timeout, avoid_udp)?;
     let m = dns::ask_msg(x.as_mut(), &QuerySpec::new("whoami.akamai.net", dns::TYPE_A), timeout).ok()?;
     m.ipv4_answers().first().map(|a| IpAddr::V4(*a))
 }
@@ -342,7 +342,7 @@ fn refresh_egress(
 }
 
 /// One cached, one uncached and one TLD query per resolver address: the primary and the
-/// secondary when a resolver lists both. Both servers' samples are recorded under the
+/// secondary when a resolver lists both, over IPv6 only where IPv4 has no route. Both servers' samples are recorded under the
 /// resolver's one id, so each line on the Reliability page weighs the two together.
 pub fn cycle(resolvers: &[Resolver], avoid_udp: bool, every: i64) -> Vec<MonitorRow> {
     let ts = bench::now_ms();
@@ -356,8 +356,9 @@ pub fn cycle(resolvers: &[Resolver], avoid_udp: bool, every: i64) -> Vec<Monitor
 
 fn probe_one(r: &Resolver, ts: i64, round: u32, timeout: Duration, avoid_udp: bool, every: i64) -> Vec<MonitorRow> {
     let mut rows = Vec::new();
-    for i in 0..r.plain_servers().len().max(1) {
-        let opened = endpoints::open_best(&r.only_server(i), &[], timeout, avoid_udp);
+    let v6 = endpoints::over_v6(r);
+    for i in 0..r.plain_servers(v6).len().max(1) {
+        let opened = endpoints::open_best(&r.only_server(v6, i), &[], timeout, avoid_udp);
         // Over DoT or DoH a resolver has one endpoint however many addresses it lists, so a
         // second probe would only repeat the first.
         let plain = opened.as_ref().is_some_and(|(_, how)| matches!(*how, "UDP" | "TCP"));
