@@ -1419,11 +1419,13 @@ impl AppState {
     pub(crate) fn cleanup_runs(&self) -> usize {
         let cfg = stored_housekeeping(&self.store);
         let since = cfg.keep_days.map(|d| bench::now_ms() - d as i64 * 86_400_000);
+        // Recent runs are held in memory too; a deleted one mustn't answer GET /runs/:id. One with no row before the
+        // cleanup is still running or couldn't be saved, and memory is the only place it can be exported from.
+        let held: Vec<String> = self.runs.lock().unwrap().keys().cloned().collect();
+        let stored: Vec<String> = held.into_iter().filter(|id| self.store.has_run(id)).collect();
         let n = self.store.cleanup_runs(cfg.keep_runs, since);
         if n > 0 {
-            // Recent runs are held in memory too; a deleted one mustn't answer GET /runs/:id.
-            let active = self.active_run.lock().unwrap().clone();
-            self.runs.lock().unwrap().retain(|id, _| Some(id) == active.as_ref() || self.store.has_run(id));
+            self.runs.lock().unwrap().retain(|id, _| !stored.contains(id) || self.store.has_run(id));
         }
         n
     }
@@ -1918,6 +1920,19 @@ pub(crate) mod tests {
         assert_eq!(v["last"].as_i64(), Some(now - 3_600_000));
         a.call("DELETE", "/api/ntp/monitor/history", Value::Null).await.unwrap();
         assert_eq!(get("1").await["history"]["cycles"].as_u64(), Some(0));
+    }
+
+    #[test]
+    fn a_cleanup_keeps_a_run_that_could_not_be_saved() {
+        let a = app();
+        let old = bench::now_ms() - 200 * 86_400_000;
+        a.store.save_run("old", old, None, "done", &json!({}), "{}").unwrap();
+        for id in ["old", "unsaved"] {
+            a.runs.lock().unwrap().insert(id.into(), Arc::new(bench::tests::handle(&["google"])));
+        }
+        assert_eq!(a.cleanup_runs(), 1);
+        assert!(a.run_handle("old").is_none());
+        assert!(a.export("unsaved", false).is_some());
     }
 
     #[tokio::test]

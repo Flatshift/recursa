@@ -509,10 +509,12 @@ async fn probe_at(
     let resolve = Arc::new(resolve);
     let mut got = Collected::default();
     if let Ok(_permit) = SESSIONS.acquire().await {
-        // A connection that fails or drops is the service's trouble, not the resolver's: once more, from the start.
+        // A connection that fails or drops is the service's trouble, not the resolver's: once more, from the start,
+        // unless a check had finished by then.
         for _ in 0..2 {
             got = Collected { unreachable: Some(format!("no answer in {} s", SESSION_CAP.as_secs())), ..Default::default() };
-            if !matches!(tokio::time::timeout(SESSION_CAP, session(ws, url, &resolve, &mut got)).await, Ok(None)) {
+            let ended = tokio::time::timeout(SESSION_CAP, session(ws, url, &resolve, &mut got)).await;
+            if ended != Ok(None) || !got.completes.is_empty() {
                 break;
             }
         }
@@ -630,6 +632,52 @@ mod tests {
         assert_eq!(of(&["2001:db8::1", "192.0.2.1", "?"]), Families { v4: true, v6: true });
     }
 
+    /// Accept one websocket and send it these messages.
+    async fn serve_one(server: &tokio::net::TcpListener, messages: &[Value]) -> tokio::net::TcpStream {
+        let (mut s, _) = server.accept().await.unwrap();
+        assert!(s.read(&mut [0; 1024]).await.unwrap() > 0);
+        s.write_all(b"HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n").await.unwrap();
+        for m in messages {
+            let m = m.to_string();
+            assert!(m.len() < 126);
+            s.write_all(&[&[0x81, m.len() as u8], m.as_bytes()].concat()).await.unwrap();
+        }
+        s
+    }
+
+    #[tokio::test]
+    async fn a_check_that_finished_before_the_drop_is_kept() {
+        crate::install_crypto_provider();
+        let server = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/", server.local_addr().unwrap());
+        tokio::spawn(async move {
+            let messages = [
+                json!({"prepare": {"done": false, "total": 1}}),
+                json!({"prepare": {"done": true, "id": "a", "name": "RPKI IPv4"}}),
+                json!({"lookup": {"id": "a", "dn": "one.beacon.example."}}),
+            ];
+            let mut s = serve_one(&server, &messages).await;
+            // The hello, the start, then the reply to the lookup: read until the reply is in.
+            let mut seen = 0;
+            while seen < 3 {
+                let mut head = [0; 6];
+                s.read_exact(&mut head).await.unwrap();
+                let mut n = (head[1] & 0x7f) as usize;
+                if n == 126 {
+                    n = u16::from_be_bytes([head[2], head[3]]) as usize + 2;
+                }
+                s.read_exact(&mut vec![0; n]).await.unwrap();
+                seen += 1;
+            }
+            let done = json!({"complete": {"id": "a", "succ": false, "msg": "not enabled"}}).to_string();
+            s.write_all(&[&[0x81, done.len() as u8], done.as_bytes()].concat()).await.unwrap();
+        });
+        let resolve = |_: &str| Lookup::Answered { ok: true, err: String::new() };
+        let got = probe_at(&client(), &url, resolve, Families::default()).await;
+        assert_eq!((got.v4.status, got.v4.detail.as_str()), (Status::Unfiltered, "not enabled"));
+        assert_eq!(got.v6.status, Status::NotTested);
+    }
+
     /// A stand-in for Check My DNS: drops the first connection, then says it saw only the IPv4 check's name, and only
     /// over IPv6, and calls both checks "enabled".
     #[tokio::test]
@@ -638,33 +686,21 @@ mod tests {
         let server = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}/", server.local_addr().unwrap());
         tokio::spawn(async move {
-            for attempt in 0..2 {
-                let (mut s, _) = server.accept().await.unwrap();
-                assert!(s.read(&mut [0; 1024]).await.unwrap() > 0);
-                s.write_all(b"HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n").await.unwrap();
-                if attempt == 0 {
-                    continue;
-                }
-                for m in [
-                    json!({"prepare": {"done": false, "total": 2}}),
-                    json!({"prepare": {"done": true, "id": "a", "name": "RPKI IPv4"}}),
-                    json!({"prepare": {"done": true, "id": "b", "name": "RPKI IPv6"}}),
-                    json!({"lookup": {"id": "a", "dn": "one.beacon.example."}}),
-                    json!({"lookup": {"id": "b", "dn": "two.beacon.example."}}),
-                    json!({"dns": {"cid": "a", "ipv": 6}}),
-                    json!({"dns": {"cid": "b", "ipv": 4, "qr": true}}),
-                    json!({"complete": {"id": "a", "succ": true, "msg": "enabled"}}),
-                    json!({"complete": {"id": "b", "succ": true, "msg": "enabled"}}),
-                ] {
-                    let m = m.to_string();
-                    let mut f = vec![0x81, m.len() as u8];
-                    assert!(m.len() < 126);
-                    f.extend_from_slice(m.as_bytes());
-                    s.write_all(&f).await.unwrap();
-                }
-                // Hold the connection until the client is done with it.
-                while s.read(&mut [0; 1024]).await.is_ok_and(|n| n > 0) {}
-            }
+            serve_one(&server, &[]).await;
+            let messages = [
+                json!({"prepare": {"done": false, "total": 2}}),
+                json!({"prepare": {"done": true, "id": "a", "name": "RPKI IPv4"}}),
+                json!({"prepare": {"done": true, "id": "b", "name": "RPKI IPv6"}}),
+                json!({"lookup": {"id": "a", "dn": "one.beacon.example."}}),
+                json!({"lookup": {"id": "b", "dn": "two.beacon.example."}}),
+                json!({"dns": {"cid": "a", "ipv": 6}}),
+                json!({"dns": {"cid": "b", "ipv": 4, "qr": true}}),
+                json!({"complete": {"id": "a", "succ": true, "msg": "enabled"}}),
+                json!({"complete": {"id": "b", "succ": true, "msg": "enabled"}}),
+            ];
+            let mut s = serve_one(&server, &messages).await;
+            // Hold the connection until the client is done with it.
+            while s.read(&mut [0; 1024]).await.is_ok_and(|n| n > 0) {}
         });
         let resolve = |_: &str| Lookup::Answered { ok: false, err: "SERVFAIL".into() };
         let got = probe_at(&client(), &url, resolve, Families { v4: true, v6: false }).await;

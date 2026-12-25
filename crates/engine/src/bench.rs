@@ -3325,7 +3325,7 @@ pub(crate) fn summary(s: &RunState) -> Value {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     #[test]
@@ -3699,10 +3699,15 @@ mod tests {
         assert!(s.at < 200, "at {}", s.at);
     }
 
+    /// The handle of a run with the given resolvers and no samples.
+    pub(crate) fn handle(ids: &[&str]) -> RunHandle {
+        let (tx, _) = broadcast::channel(16);
+        RunHandle { id: "t".into(), cancel: AtomicBool::new(false), state: Mutex::new(run_with(ids, &[])), tx }
+    }
+
     #[test]
     fn a_run_that_could_not_be_saved_says_so() {
-        let (tx, _) = broadcast::channel(16);
-        let h = RunHandle { id: "t".into(), cancel: AtomicBool::new(false), state: Mutex::new(run_with(&["google"], &[])), tx };
+        let h = handle(&["google"]);
         store_run(&h, Box::new(|_| Ok(())));
         assert!(h.state().notes.is_empty());
         store_run(&h, Box::new(|_| Err("disk full".into())));
