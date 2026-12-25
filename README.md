@@ -113,7 +113,8 @@ From version 1.0, scripts can rely on these until the next major version:
 * the commands, their flags and their exit codes
 * the JSON and CSV that `run` and `ntp` write, for a given `schema_version`
 
-Every new version opens the databases of older ones. An older version refuses a database that a newer one has used.
+Every new version opens the databases of older ones. Versions after 0.7.4 refuse a database that a newer
+version has used.
 
 Anything else can change in any release, including the `/api` routes, the database schema and `data/catalog.json`.
 
