@@ -1,12 +1,12 @@
 <script lang="ts">
   // App settings. In the desktop app this is its own window (⌘, or Ctrl+,); in the browser, a page.
-  import { app, reloadOthers, resetLocal } from '../lib/store.svelte';
+  import { app, RELEASES, reloadOthers, resetLocal } from '../lib/store.svelte';
   import { api, confirmAction, mobile, loginItem, shell } from '../lib/api';
   import { dragRegion } from '../lib/drag';
   import type { ComponentProps } from 'svelte';
   import { fromAction } from 'svelte/attachments';
   import { MediaQuery } from 'svelte/reactivity';
-  import type { BorderMonitorConfig, Housekeeping, MonitorConfig, NtpEntry, NtpMonitorConfig } from '../lib/types';
+  import type { BorderMonitorConfig, Housekeeping, MonitorConfig, NtpEntry, NtpMonitorConfig, Update } from '../lib/types';
   import { BORDER_INTERVAL_MIN, NTP_INTERVAL_MIN, RESOLVER_INTERVAL_MIN, RETENTION_DAYS, borderMonitor, ntpMonitor, resolverMonitor } from '../lib/monitor.svelte';
   import { MAX_SERVERS } from '../lib/ntp';
   import { monitoredCount, pct, plural } from '../lib/format';
@@ -81,6 +81,18 @@
     } catch (e) {
       error = (e as Error).message;
       await loadKeep();
+    } finally {
+      saving = false;
+    }
+  }
+  async function setUpdateCheck(on: boolean) {
+    saving = true;
+    error = null;
+    try {
+      app.update = await api.put<Update>('/api/update', { on });
+    } catch (e) {
+      error = (e as Error).message;
+      await app.loadUpdate();
     } finally {
       saving = false;
     }
@@ -318,6 +330,13 @@
           </label>
           <p class="note">Recursa keeps monitoring from the {tray} when its window is closed.</p>
         {/if}
+        {#if app.update}
+          <label class="row check">
+            <input type="checkbox" checked={app.update.on} disabled={saving} onchange={(e) => setUpdateCheck((e.currentTarget as HTMLInputElement).checked)} />
+            <span>Check for a new version once a day</span>
+          </label>
+          <p class="note">Recursa asks GitHub for the latest release and shows a link when it is newer. It never downloads or installs anything itself.</p>
+        {/if}
       {:else if current === 'benchmark'}
         <h2>Benchmark</h2>
         <div class="row">
@@ -435,6 +454,9 @@
           <span><b>Recursa</b>{app.env ? ` ${app.env.version}` : ''} <span class="by">by Brian Morisette</span></span>
         </p>
         <p>Find the fastest, best-placed DNS resolver for your network.</p>
+        {#if app.update?.available}
+          <p><a href={RELEASES} target="_blank" rel="noreferrer">Download Recursa {app.update.available} <Icon name="external" size={12} /></a></p>
+        {/if}
         {#if app.env?.build}<p class="note">Build {app.env.build}</p>{/if}
         <p class="note">
           Copyright © 2026 Brian Morisette. Free software under the GNU General Public License, version 3 or later, with

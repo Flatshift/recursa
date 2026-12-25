@@ -1,7 +1,7 @@
 <script lang="ts">
   // Source list: the app's places, then its runs, newest first.
   import { fromAction } from 'svelte/attachments';
-  import { app } from '../lib/store.svelte';
+  import { app, RELEASES } from '../lib/store.svelte';
   import { mac, mobile, openSettings, SEPARATOR, shell } from '../lib/api';
   import { shortcut } from '../lib/keys';
   import { dragRegion } from '../lib/drag';
@@ -217,6 +217,9 @@
 
   <div class="foot">
     <div class="mons">
+    {#if app.update?.available}
+      <a class="update" href={RELEASES} target="_blank" rel="noreferrer">Recursa {app.update.available} is available <Icon name="external" size={12} /></a>
+    {/if}
     <span class="mons-h">Monitoring</span>
     <a
       class={['mon', { on: monitoring?.enabled }]}
@@ -673,6 +676,13 @@
     min-width: 0;
     display: grid;
     gap: 6px;
+  }
+  .update {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 8px 4px;
+    font-size: var(--t-xs);
   }
   /* Same voice as the Runs heading, on the same left edge. */
   .mons-h {

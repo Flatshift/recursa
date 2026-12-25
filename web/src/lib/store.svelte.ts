@@ -6,7 +6,10 @@ import { resolverCount } from './format';
 import { reduceMotion } from './motion';
 import { phaseTab } from './phases';
 import { listBest, type Mix } from './verdict';
-import type { Bootstrap, Env, Outcome, Resolver, RunConfig, RunRow, RunState, Sample } from './types';
+import type { Bootstrap, Env, Outcome, Resolver, RunConfig, RunRow, RunState, Sample, Update } from './types';
+
+/** Where new versions are downloaded. */
+export const RELEASES = 'https://github.com/Flatshift/recursa/releases/latest';
 
 type Route =
   | { name: 'bench' }
@@ -91,6 +94,7 @@ class AppState {
   revised = new SvelteMap<string, RunRow['summary']['best']>();
   #reviewed = new Set<string>();
   bootError = $state<string | null>(null);
+  update = $state<Update | null>(null);
   route = $state<Route>(parse(location.pathname));
   theme = $state<Theme>(readLocal<Theme>('recursa.theme', 'system'));
   /** The kind of network the per-lookup figure is for. */
@@ -301,6 +305,7 @@ class AppState {
       this.bootError = null;
       // The menu-bar panel only reads the monitors; it has no setup and must not announce a run the main window does.
       if (this.route.name === 'panel') return;
+      this.loadUpdate();
       let saved = readLocal<RunConfig | null>('recursa.draft', null);
       // A malformed saved draft would throw below and keep boot failing; drop it and start from the defaults.
       if (saved && !Array.isArray(saved.resolvers)) {
@@ -342,6 +347,12 @@ class AppState {
     } catch (e) {
       this.bootError = (e as Error).message;
     }
+  }
+
+  /** Ask whether a newer release is out; the engine asks GitHub at most once a day. A phone gets updates from its store. */
+  async loadUpdate() {
+    if (mobile) return;
+    this.update = await api.get<Update>('/api/update').catch(() => this.update);
   }
 
   /** Background detection and calibration have all reported. A vantage counts once it has an address, or when offline. */

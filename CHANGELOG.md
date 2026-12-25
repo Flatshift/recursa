@@ -13,6 +13,7 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 - A database that a newer version of Recursa has used is refused, with a message to update.
 - Route filtering shows "Filtered" only when DNS-OARC saw the resolver ask for the test name. A resolver that was down or blocked could show as filtering.
 - A run that couldn't be saved says so on its page.
+- Recursa checks GitHub once a day for a newer release and links to it. Settings, General switches this off.
 
 ## 0.7.4 (2026-12-21)
 
