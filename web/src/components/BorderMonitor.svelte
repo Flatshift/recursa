@@ -128,9 +128,9 @@
         </div>
       {:else if h}
         {#each h.pairs as ph (ph.pair.id)}
-          {@const c = chart(ph, h.since, h.until)}
-          {@const v = verdict(ph)}
-          {@const home = homeOf(ph.pair)}
+          {const c = $derived(chart(ph, h.since, h.until))}
+          {const v = $derived(verdict(ph))}
+          {const home = $derived(homeOf(ph.pair))}
           <section class="card panel">
             <div class="ch">
               <span class="cdn"><CdnLogo id={ph.pair.cdn} name={name(ph.pair.cdn)} />{name(ph.pair.cdn)}</span>

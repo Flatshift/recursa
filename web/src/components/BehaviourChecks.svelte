@@ -100,7 +100,7 @@
       <h4>Large answers and TCP fallback</h4>
       <div class="sizes">
         {#each res.truncation as s}
-          {@const v = sizeVerdict(s)}
+          {const v = $derived(sizeVerdict(s))}
           <span class="lab">{s.transport}{s.buffer != null ? `, ${s.buffer}-byte buffer` : ''}</span>
           <span class="bar" aria-hidden="true">
             {#if s.size_bytes}<span class="fill" style:width="{(100 * s.size_bytes) / sizeScale}%"></span>{/if}
@@ -150,7 +150,7 @@
     {/if}
 
     {#if res.negative}
-      {@const n = res.negative}
+      {const n = $derived(res.negative)}
       <h4>Negative caching <span class="tag">Inferred</span></h4>
       <dl class="stats">
         <div><dt>Zone's negative TTL</dt><dd class="num">{ttl(n.authoritative)}</dd></div>
@@ -181,7 +181,7 @@
         <thead><tr><th>Case</th><th>Answer</th><th></th></tr></thead>
         <tbody>
           {#each res.dnssec as c}
-            {@const v = dnssecVerdict(c)}
+            {const v = $derived(dnssecVerdict(c))}
             <tr>
               <td>{c.label}<span class="mono muted sub">{c.name}</span></td>
               <td
@@ -201,7 +201,7 @@
     {/if}
 
     {#if res.caches}
-      {@const c = res.caches}
+      {const c = $derived(res.caches)}
       <h4>Caches behind the address <span class="tag">Inferred</span></h4>
       <p>
         {#if c.caches == null}The TTLs didn't count down, so a fresh fetch can't be told from a cached answer.
@@ -216,7 +216,7 @@
           <span class="lab">Name {i + 1}</span>
           <span class="cells">
             {#each row.asks as a, j}
-              {@const detail = `Name ${i + 1}, ask ${j + 1}: ${askText(a)}`}
+              {const detail = $derived(`Name ${i + 1}, ask ${j + 1}: ${askText(a)}`)}
               <button
                 type="button"
                 class="cell"

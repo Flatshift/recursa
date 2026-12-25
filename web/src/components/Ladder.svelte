@@ -317,9 +317,9 @@
             <text x={x(t)} y="16" text-anchor={x(t) > plotW - 24 ? 'end' : 'middle'} class:hid={cross && Math.abs(x(t) - cross.px) < 26} in:fade={tickFade()} out:fade={tickFade()}>{tickLabel(t)}</text>
           {/each}
           {#if cross}
-            {@const v = logInvert(domain, pad, plotW - pad, cross.px)}
-            {@const s = v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2)}
-            {@const w = s.length * 6.6 + 22}
+            {const v = $derived(logInvert(domain, pad, plotW - pad, cross.px))}
+            {const s = $derived(v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2))}
+            {const w = $derived(s.length * 6.6 + 22)}
             <g class="readout" transform="translate({Math.min(plotW - w / 2 - 1, Math.max(w / 2 + 1, cross.px))} 0)">
               <rect x={-w / 2} y="4" width={w} height="16" rx="8" />
               <text y="16" text-anchor="middle">{s} ms</text>
@@ -336,13 +336,13 @@
 
   <div class="rows" role="group" aria-label={test === 'all' ? 'Resolvers ranked by speed score' : `Resolvers ranked by ${TEST_LABEL[test]} median`}>
     {#each order as idx, i (idx)}
-      {@const r = byIdx.get(idx)!}
-      {@const m = r.measured}
-      {@const byLane = dots.get(idx) ?? {}}
-      {@const warmLane = warmBy.get(idx) ?? {}}
-      {@const wn = warmCount(warmBy, idx, lanes)}
-      {@const to = timeouts(r)}
-      {@const er = errors(r)}
+      {const r = $derived(byIdx.get(idx)!)}
+      {const m = $derived(r.measured)}
+      {const byLane = $derived(dots.get(idx) ?? {})}
+      {const warmLane = $derived(warmBy.get(idx) ?? {})}
+      {const wn = $derived(warmCount(warmBy, idx, lanes))}
+      {const to = $derived(timeouts(r))}
+      {const er = $derived(errors(r))}
       <!-- A waiting row has no role or tab stop until it has answers; clicks on it do nothing. -->
       <!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_tabindex -->
       <div
@@ -394,9 +394,9 @@
               <line class="floor" class:enter={live} x1={x(floors[r.target.resolver_id])} x2={x(floors[r.target.resolver_id])} y1="3" y2={rowH - 3} />
             {/if}
             {#each lanes as k}
-              {@const d = r.dist[k]}
-              {@const y = laneY(k)}
-              {@const ridge = ridges.get(idx)?.[k]}
+              {const d = $derived(r.dist[k])}
+              {const y = $derived(laneY(k))}
+              {const ridge = $derived(ridges.get(idx)?.[k])}
               <line class="lane-rule" x1={pad} x2={plotW - pad} y1={y} y2={y} />
               {#if ridge}<path class="ridge {k}" d={ridgePath(ridge, k)} />{/if}
               <!-- A lane keeps its warm-up rings until its own answers arrive, then lets them go. -->
@@ -430,7 +430,7 @@
           {#if !m && !wn}
             <div class="ghost-lanes" style:--lane-h="{laneH}px" out:fade={{ duration: 300 }}>
               {#each lanes as _, j}
-                {@const b = band(idx, j)}
+                {const b = $derived(band(idx, j))}
                 <span class="lane"><span class="ghost" style:margin-left="{b.left}%" style:width="{b.width}%"></span></span>
               {/each}
             </div>
@@ -464,7 +464,7 @@
         </div>
         <div class="pcol ghost-lanes" style:height="{rowH}px" style:--lane-h="{laneH}px">
           {#each lanes as _, j}
-            {@const b = band(i, j)}
+            {const b = $derived(band(i, j))}
             <span class="lane"><span class="ghost" style:margin-left="{b.left}%" style:width="{b.width}%"></span></span>
           {/each}
         </div>

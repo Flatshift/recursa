@@ -164,7 +164,7 @@
               {#if p.parts?.length}
                 <ul class="parts">
                   {#each p.parts as [k, val]}
-                    {@const c = swatch(p, k)}
+                    {const c = $derived(swatch(p, k))}
                     <li>{#if c}<i class="sw {c}"></i>{/if}<span class="k">{k}</span> {val}</li>
                   {/each}
                 </ul>

@@ -100,7 +100,7 @@
   <span class="pg checks" role="img" aria-label={label}>
     <span class="ck">
       {#each g.rows as row, j}
-        {@const n = `${held[j]} of ${g.cols.length} resolvers`}
+        {const n = $derived(`${held[j]} of ${g.cols.length} resolvers`)}
         <span class="ck-name" data-h={row} data-v={n}>{row}</span>
         <span class="ck-cells">
           {#each g.cols as c}<i class="cell" class:on={c.on[j]} class:win={c.win} data-h={c.name} data-v={c.on[j] ? 'Yes' : 'No'} data-s={row}></i>{/each}
@@ -143,7 +143,7 @@
         {/if}
       {:else}
         {#each g.terms as t, i}
-          {@const x0 = g.terms.slice(0, i).reduce((a, u) => a + u.v, 0)}
+          {const x0 = $derived(g.terms.slice(0, i).reduce((a, u) => a + u.v, 0))}
           <rect class="seg {t.c}" data-h={t.label} data-v={ms(t.v)} x={(w * x0) / (stackSum || 1)} y={(H - bar) / 2} width={Math.max(0, (w * t.v) / (stackSum || 1) - 1)} height={bar} />
         {/each}
       {/if}

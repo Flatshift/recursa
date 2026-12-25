@@ -160,7 +160,7 @@
           <span class="charts">Offset · delay, oldest left</span>
         </div>
         {#each h.servers as s (s.id)}
-          {@const c = charts(s, h.since, h.until)}
+          {const c = $derived(charts(s, h.since, h.until))}
           <div class="hrow">
             <span class="hn">
               {nameOf(byId, s.id)}

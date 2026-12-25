@@ -93,7 +93,7 @@
 
   <ol class="slots" aria-label="Resolvers to compare" tabindex="-1" bind:this={slots}>
     {#each { length: MAX_PICK } as _, i}
-      {@const r = picked[i]}
+      {const r = $derived(picked[i])}
       <li class="slot" class:empty={!r}>
         {#if r}
           <ResolverMark t={i} />

@@ -130,7 +130,7 @@
   <ul class="places" bind:this={placesEl}>
     <li class="pill" aria-hidden="true"></li>
     {#each places as p}
-      {@const on = app.route.name === p.match}
+      {const on = $derived(app.route.name === p.match)}
       <li>
         {#if p.match === 'settings' && app.boot?.caps.settings_window}
           <!-- On the desktop Settings opens its own window, so it is a button rather than a link to a place: set a step
@@ -163,8 +163,8 @@
   </div>
   <ol class="runs scroll" aria-label="Runs">
     {#each runs as r (r.id)}
-      {@const live = r.id === liveId}
-      {@const on = r.id === current}
+      {const live = $derived(r.id === liveId)}
+      {const on = $derived(r.id === current)}
       <li class="row" class:on class:saved={r.saved}>
         <a
           href="/run/{r.id}"

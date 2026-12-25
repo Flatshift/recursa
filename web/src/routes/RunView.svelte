@@ -386,7 +386,7 @@
         <button class="tb-icon" aria-label="Run actions" onclick={(e) => runMenu(e, run.id)}><Icon name="more" size={18} /></button>
       {:else if run}
         {#if row}
-          {@const saved = row.saved}
+          {const saved = $derived(row.saved)}
           <button
             class="tb-icon save"
             class:on={saved}

@@ -157,10 +157,10 @@
       </thead>
       <tbody>
         {#each resolvers as r (r.id)}
-          {@const l = lookups[r.id]}
-          {@const ok = l ? Object.values(l.cells ?? {}).reduce((n, c) => n + c.ok.length, 0) : 0}
-          {@const off = skipped.has(r.id)}
-          {@const dead = off || (!!l?.finished && l.answered === 0)}
+          {const l = $derived(lookups[r.id])}
+          {const ok = $derived(l ? Object.values(l.cells ?? {}).reduce((n, c) => n + c.ok.length, 0) : 0)}
+          {const off = $derived(skipped.has(r.id))}
+          {const dead = $derived(off || (!!l?.finished && l.answered === 0))}
           <tr class:dead class:wait={stage === 'ask' && !l && !off} data-vtn style:--vtn="cdnr-{slot.get(r.id)}">
             <th class="first" scope="row"><b>{r.provider}</b> <span class="muted">{r.variant}</span></th>
             <td class="names">
@@ -187,8 +187,8 @@
               </td>
             {:else}
               {#each CDNS as c}
-                {@const cell = l?.cells?.[c.id]}
-                {@const v = cellMs(cell)}
+                {const cell = $derived(l?.cells?.[c.id])}
+                {const v = $derived(cellMs(cell))}
                 <td class="edge" title={cellTitle(c.name, cell)}>
                   <span class="cl" aria-hidden="true"><CdnLogo id={c.id} name={c.name} />{c.name}</span>
                   <span class="track" class:timing={timed}>

@@ -81,7 +81,7 @@
     {#if at != null}
       <span>{stamp(at)}</span>
       {#each series as s, i (i)}
-        {@const v = byTs[i].get(at)}
+        {const v = $derived(byTs[i].get(at))}
         <span>
           {#if legend}<svg width="10" height="8" aria-hidden="true"><path d="M0 4H10" stroke={s.color} stroke-width="2" fill="none" /></svg>{s.name}{/if}
           {v == null ? (byTs[i].has(at) ? 'no answer' : 'no check') : signedMs(v, true)}
@@ -120,7 +120,7 @@
       {#if at != null}
         <path d="M{x(at).toFixed(1)} {MT}V{MT + ph}" stroke="var(--ink-2)" stroke-width="1" />
         {#each series as s, i (i)}
-          {@const v = byTs[i].get(at)}
+          {const v = $derived(byTs[i].get(at))}
           {#if v != null}<circle cx={x(at)} cy={y(v)} r="3" fill={s.color} stroke="var(--surface)" stroke-width="1" />{/if}
         {/each}
       {/if}

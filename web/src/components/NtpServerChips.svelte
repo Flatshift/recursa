@@ -36,7 +36,7 @@
 
 <div class="chips">
   {#each choices as e (e.id)}
-    {@const on = cfg.servers.includes(e.id)}
+    {const on = $derived(cfg.servers.includes(e.id))}
     <button type="button" class="chip" class:on aria-pressed={on} {disabled} onclick={() => toggle(e.id)}>{e.name}</button>
   {/each}
   {#each typed as t (t)}

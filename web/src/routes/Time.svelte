@@ -571,7 +571,7 @@
             </div>
             <div class="list">
               {#each GROUPS as [kind, title, blurb] (kind)}
-                {@const n = groupIds(kind).length}
+                {const n = $derived(groupIds(kind).length)}
                 <section class="group" aria-label={title}>
                   <div class="gh">
                     <h3>{title} <span class="cnt num">{inGroup(kind)} of {n}</span></h3>
@@ -590,7 +590,7 @@
                           <span class="host mono">{e.host}</span>
                           <span class="where">{e.anycast ? 'anycast' : (e.country ?? '')}</span>
                           {#if resting(e)}
-                            {@const w = resting(e)!}
+                            {const w = $derived(resting(e)!)}
                             <span class="rest">{w.kiss ? `told us to stop (${w.kiss}); left alone until ${timeOfDay(w.until)}` : `asked a few minutes ago; ready at ${timeOfDay(w.until)}`}</span>
                           {/if}
                         </label>
@@ -631,7 +631,7 @@
                   </div>
                   <div class="lane">
                     {#each { length: run.samples } as _, j (j)}
-                      {@const t = l.first + j * l.gap}
+                      {const t = $derived(l.first + j * l.gap)}
                       <i class="q" class:sent={elapsed >= t} style:left="{(t / span) * 100}%"></i>
                     {/each}
                   </div>
@@ -711,7 +711,7 @@
             {#each pickRows as p (p.goal)}
               <div>
                 <dt>{p.goal}</dt>
-                <dd>{#if p.pick}{@const ro = role(p.pick)}<b>{p.pick.e.name}</b> <span class="muted">{p.say(p.pick.r!)}{#if ro.kind === 'spare' || ro.kind === 'avoid'}. Not in the set: {ro.why.charAt(0).toLowerCase() + ro.why.slice(1)}{/if}</span>{:else}<span class="muted">—</span>{/if}</dd>
+                <dd>{#if p.pick}{const ro = $derived(role(p.pick))}<b>{p.pick.e.name}</b> <span class="muted">{p.say(p.pick.r!)}{#if ro.kind === 'spare' || ro.kind === 'avoid'}. Not in the set: {ro.why.charAt(0).toLowerCase() + ro.why.slice(1)}{/if}</span>{:else}<span class="muted">—</span>{/if}</dd>
               </div>
             {/each}
             {#if c && c.advice.avoid.length}
@@ -746,7 +746,7 @@
           <div class="mlist">
             {#each sorted as x (x.e.id)}
               {#if view === 'accuracy'}
-                {@const r = x.r!}
+                {const r = $derived(x.r!)}
                 <div class="mrow" class:none={r.ok === 0}>
                   <div class="mtop">
                     {#if r.ok > 0 && !r.nts_only}
@@ -758,7 +758,7 @@
                       <span class="nm">{x.e.name}</span>
                     {/if}
                     {#if r.ok > 0 && !r.nts_only}
-                      {@const ro = role(x)}
+                      {const ro = $derived(role(x))}
                       {#if ro.kind !== 'none'}
                         <span class="role {ro.kind}">
                           {#if ro.kind === 'use'}<Icon name="check" size={12} />{:else if ro.kind === 'avoid'}<Icon name="warn" size={12} />{:else}<Icon name="dash" size={12} />{/if}
@@ -776,7 +776,7 @@
                   {:else if r.ok === 0}
                     <p class="muted mnote">{whyNone(r)}</p>
                   {:else}
-                    {@const ro = role(x)}
+                    {const ro = $derived(role(x))}
                     {#if ro.kind === 'spare'}<span class="why">{ro.why}</span>{/if}
                     <dl class="mm">
                       <div><dt>Offset</dt><dd class="num">{sgn(r.offset_ms)} ms</dd></div>
@@ -801,7 +801,7 @@
                   {/if}
                 </div>
               {:else}
-                {@const n = ntsCell(x)}
+                {const n = $derived(ntsCell(x))}
                 <div class="mrow">
                   <span class="nm">{#if x.e.link}<a href={x.e.link} target="_blank" rel="noreferrer">{x.e.name}</a>{:else}{x.e.name}{/if}</span>
                   <span class="host mono">{x.e.host}</span>
@@ -857,7 +857,7 @@
               </thead>
               <tbody>
                 {#each sorted as x (x.e.id)}
-                  {@const r = x.r!}
+                  {const r = $derived(x.r!)}
                   <tr class:none={r.ok === 0}>
                     <th scope="row" class="first">
                       {#if r.ok > 0 && !r.nts_only}
@@ -878,7 +878,7 @@
                     {:else if r.ok === 0}
                       <td colspan="9" class="muted" title={r.error_kind ? `reason: ${r.error_kind}` : undefined}>{whyNone(r)}</td>
                     {:else}
-                      {@const ro = role(x)}
+                      {const ro = $derived(role(x))}
                       <td class="fit">
                         {#if ro.kind !== 'none'}
                           <span class="role {ro.kind}" title={ro.why}>
@@ -928,7 +928,7 @@
               </thead>
               <tbody>
                 {#each sorted as x (x.e.id)}
-                  {@const n = ntsCell(x)}
+                  {const n = $derived(ntsCell(x))}
                   <tr>
                     <th scope="row" class="first">
                       <span class="nm">{#if x.e.link}<a href={x.e.link} target="_blank" rel="noreferrer">{x.e.name}</a>{:else}{x.e.name}{/if}</span>
