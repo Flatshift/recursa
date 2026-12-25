@@ -305,6 +305,39 @@ fn scrub_own_prefix(run: &mut Value) {
         run.pointer("/env/vantage/ipv6").and_then(Value::as_str).and_then(|a| a.parse::<std::net::Ipv6Addr>().ok()).and_then(prefix56);
     if let Some(net) = net {
         scrub_v6(run, net, "this network");
+        // A resolver added by hand has its address in its id, with dashes for colons.
+        let mut ids: Vec<String> = Vec::new();
+        for r in run["resolvers"].as_array().into_iter().flatten() {
+            for id in ["id", "custom_id"].iter().filter_map(|k| r[*k].as_str()) {
+                let ip = id.strip_prefix("custom-").and_then(|a| a.replace('-', ":").parse::<std::net::Ipv6Addr>().ok());
+                if ip.is_some_and(|ip| ip.octets()[..7] == net) && !ids.iter().any(|x| x == id) {
+                    ids.push(id.to_string());
+                }
+            }
+        }
+        if !ids.is_empty() {
+            rename_ids(run, &ids);
+        }
+    }
+}
+
+/// Replaces each of `ids`, as a value or a key, with "custom-own-1" and so on, so rows still join.
+fn rename_ids(v: &mut Value, ids: &[String]) {
+    let new = |s: &str| ids.iter().position(|id| id == s).map(|i| format!("custom-own-{}", i + 1));
+    match v {
+        Value::String(s) => {
+            if let Some(n) = new(s) {
+                *s = n;
+            }
+        }
+        Value::Array(a) => a.iter_mut().for_each(|x| rename_ids(x, ids)),
+        Value::Object(o) => {
+            for (k, mut x) in std::mem::take(o) {
+                rename_ids(&mut x, ids);
+                o.insert(new(&k).unwrap_or(k), x);
+            }
+        }
+        _ => {}
     }
 }
 
@@ -1484,10 +1517,11 @@ impl AppState {
             }
             return Some(Export { filename: format!("recursa-{id}.json"), mime: "application/json", body });
         }
-        let v: Value = match self.run_handle(id) {
+        let mut v: Value = match self.run_handle(id) {
             Some(h) => serde_json::to_value(&*h.state()).ok()?,
             None => serde_json::from_str(&self.store.get_run(id)?).unwrap_or(Value::Null),
         };
+        leave_out_network(&mut v);
         let empty = Vec::new();
         let targets = v["targets"].as_array().unwrap_or(&empty);
         let samples = v["samples"].as_array().unwrap_or(&empty);
@@ -1988,6 +2022,39 @@ pub(crate) mod tests {
             csv.lines().nth(1),
             Some("1,custom-1,\"'=HYPERLINK(\"\"x\"\")\",\"'@home, v2\",udp,v4,192.0.2.1,cached,0,ok,1.500,10,0")
         );
+        for ext in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{ext}", a.store.path.display()));
+        }
+    }
+
+    #[tokio::test]
+    async fn both_run_exports_leave_out_resolvers_on_the_own_ipv6_prefix() {
+        let a = app();
+        let own = "custom-2001-db8-aa-bb02--53";
+        let target =
+            |id: &str, ip: &str| json!({ "resolver_id": id, "provider": "P", "variant": "", "transport": "udp", "family": "v6", "ip": ip });
+        let sample = |t: u32| json!({ "t": t, "us": 1500, "k": "cached", "i": 0, "o": "ok", "at": 10, "x": false });
+        let body = json!({
+            "env": { "vantage": { "ipv6": "2001:db8:aa:bb01::7" } },
+            "resolvers": [
+                { "id": "system-0", "group": "system", "custom_id": "custom-2001-db8-aa-bb03--53" },
+                { "id": own, "group": "custom" },
+                { "id": "custom-2001-db8-ff--1", "group": "custom" }
+            ],
+            "targets": [target(own, "2001:db8:aa:bb02::53"), target("custom-2001-db8-ff--1", "2001:db8:ff::1")],
+            "samples": [sample(0), sample(1)],
+            "probes": { own: { "ok": true } },
+        });
+        a.store.save_run("r1", bench::now_ms(), None, "done", &json!({}), &body.to_string()).unwrap();
+        let csv = a.export("r1", true).unwrap().body;
+        assert_eq!(csv.lines().nth(1), Some("1,custom-own-2,P,,udp,v6,this network,cached,0,ok,1.500,10,0"));
+        assert_eq!(csv.lines().nth(2), Some("1,custom-2001-db8-ff--1,P,,udp,v6,2001:db8:ff::1,cached,0,ok,1.500,10,0"));
+        let text = a.export("r1", false).unwrap().body;
+        assert!(!text.contains("db8-aa") && !text.contains("db8:aa"), "{text}");
+        let out: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(out["resolvers"][0]["custom_id"], "custom-own-1");
+        assert_eq!(out["resolvers"][1]["id"], "custom-own-2");
+        assert_eq!(out["probes"]["custom-own-2"]["ok"], true);
         for ext in ["", "-wal", "-shm"] {
             let _ = std::fs::remove_file(format!("{}{ext}", a.store.path.display()));
         }
