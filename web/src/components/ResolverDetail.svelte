@@ -19,7 +19,7 @@
   // line per view, or a view's sections under its check.
   import type { Resolver, RunState, TestKind } from '../lib/types';
   import type { Row } from '../lib/verdict';
-  import { HIT_SHARE, RELIABLE, TESTS, expectsBlock, verdict } from '../lib/verdict';
+  import { HIT_SHARE, RELIABLE, TESTS, expectsBlock, rank, verdict } from '../lib/verdict';
   import { CAPS, PUBLISHED_ONLY, type CapGroup } from '../lib/caps';
   import { capCell, cdnCell, rovCell } from '../lib/cells';
   import { TRANSPORT_LABEL, day, holder, label, list, ms, pct, timeOfDay, when } from '../lib/format';
@@ -116,7 +116,9 @@
   const stop = $derived(blocker());
 
   // One line on what the benchmark made of this resolver.
-  const row = $derived(mine[0] ?? rows.find((r) => r.target.resolver_id === id) ?? null);
+  // Its best row. Plain DNS that a device on this network answered comes after the rows that ranked.
+  const top = $derived(rank(mine)[0]);
+  const row = $derived(top ?? rows.find((r) => r.target.resolver_id === id) ?? null);
   const picks = $derived(runState && rows.length ? verdict(runState, rows, HIT_SHARE[app.mix]).picks.filter((p) => p.resolverId === id) : []);
   // When a check last ran here, so the headline and the line under it say where the findings came from.
   const checkedAt = $derived(Math.max(0, ...(Object.keys(results) as CheckKind[]).filter((k) => results[k][id]).map((k) => ranAt[`${k}:${id}`] ?? 0)));
@@ -143,7 +145,7 @@
     mine.some((r) => r.intercepted) || (!!runState && rovCell(runState, id).status === 'fail'),
   );
   const latSum = $derived.by(() => {
-    const r = mine[0];
+    const r = top;
     const parts = r ? [`cached ${ms(r.dist.cached.p50)}`, `uncached ${ms(r.dist.uncached.p50)}`] : [];
     if (r?.sent) parts.push(`${pct(r.success)} answered`);
     if (dive?.latency.samples_ms.length) parts.push(`sample median ${ms(dive.latency.stats.p50)}`);
@@ -439,7 +441,7 @@
             </tbody>
           </table>
           {#if r.target.setup_ms != null}<p class="muted small">
-              Connection setup {ms(r.target.setup_ms)}, not counted in query times.{#if r.target.tls}
+              Connection setup {ms(r.target.setup_ms)}, not counted in query times.{#if r.target.tls}{' '}
                 {r.target.tls.version}, key exchange {r.target.tls.kx}{r.target.tls.pq ? ' (post-quantum)' : ''}.{/if}
             </p>{/if}
         </div>

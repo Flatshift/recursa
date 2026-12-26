@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isPrivate, monitoredCount, netName, resolverName } from './format';
+import { isPrivate, monitoredCount, netName, resolverName, runEstimateMs } from './format';
 import type { Resolver } from './types';
 
 const r = (id: string, extra: Partial<Resolver> = {}) => ({ id, ...extra }) as Resolver;
@@ -26,6 +26,19 @@ describe('isPrivate', () => {
   it('is true for on-network addresses and false for public ones', () => {
     for (const ip of ['192.168.1.1', '10.0.0.53', '172.16.0.1', 'fd00::1', 'feb0::1']) expect(isPrivate(ip)).toBe(true);
     for (const ip of ['192.0.2.1', '2001:db8::1']) expect(isPrivate(ip)).toBe(false);
+  });
+});
+
+describe('runEstimateMs', () => {
+  const plan = { mode: 'accurate', samples: 60, tests: ['cached', 'uncached', 'tld'], probes: true, cdn: true, live: false } as Parameters<typeof runEstimateMs>[2];
+  it('allows for the TLD spacing when a resolver has several transports, and for the route-filtering wait', () => {
+    // A real run of 17 targets over 7 resolvers took 81 s.
+    const s = runEstimateMs(17, 7, plan) / 1000;
+    expect(s).toBeGreaterThan(65);
+    expect(s).toBeLessThan(97);
+  });
+  it('grows with the transports per resolver', () => {
+    expect(runEstimateMs(12, 3, plan)).toBeGreaterThan(runEstimateMs(12, 12, plan));
   });
 });
 

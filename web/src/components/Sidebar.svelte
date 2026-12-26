@@ -744,6 +744,24 @@
     font-weight: 400;
     color: var(--ink-2);
   }
+  /* A short window: one-line buttons, so the run list keeps its room. */
+  @media (max-height: 680px) {
+    :global(html:not(.mobile)) .foot {
+      padding-block: 8px;
+    }
+    :global(html:not(.mobile)) .mons {
+      gap: 4px;
+    }
+    :global(html:not(.mobile)) .mon {
+      height: 26px;
+    }
+    :global(html:not(.mobile)) .ml {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+  }
   .mon .dot {
     flex: none;
     background: transparent;

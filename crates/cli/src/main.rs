@@ -61,7 +61,7 @@ enum Cmd {
         #[arg(long, value_delimiter = ',', conflicts_with = "extended", value_parser = ["cached", "uncached", "tld"],
             default_value = "cached,uncached,tld")]
         tests: Vec<String>,
-        /// Queries per test per target (60), or lookups per resolver with --extended (500 to 10000, in steps of 50).
+        /// Queries per test per target, 3 to 500 (60), or lookups per resolver with --extended (500 to 10000, in steps of 50).
         #[arg(long)]
         samples: Option<u32>,
         /// Compare two to four resolvers on the same names, 5000 lookups each (or --samples), at the --pace given.
@@ -449,6 +449,10 @@ async fn main() {
             }
             if extended && samples.is_some_and(|n| !(500..=10000).contains(&n) || n % 50 != 0) {
                 eprintln!("With --extended, --samples is 500 to 10000 in steps of 50.");
+                std::process::exit(2);
+            }
+            if !extended && samples.is_some_and(|n| !(3..=500).contains(&n)) {
+                eprintln!("--samples is 3 to 500.");
                 std::process::exit(2);
             }
             let mut names: Vec<String> = cached_names.clone();
