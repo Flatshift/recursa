@@ -304,7 +304,11 @@ pub fn show_settings(app: &AppHandle, section: Option<&str>) {
     // On Windows 11 from build 22523 the same page sits on the system's Acrylic; its native title bar stays, cleared so
     // the Acrylic runs up through it. Hidden until then, or the accent colour shows while the WebView is built.
     #[cfg(windows)]
-    let b = if has_glass() { b.transparent(true).initialization_script(GLASS_SCRIPT).effects(acrylic()).visible(false) } else { b };
+    let b = if has_glass() {
+        b.transparent(true).background_color(CLEAR).initialization_script(GLASS_SCRIPT).effects(acrylic()).visible(false)
+    } else {
+        b
+    };
     match b.build() {
         Ok(w) => {
             #[cfg(target_os = "macos")]
@@ -368,7 +372,11 @@ fn build_main(app: &AppHandle, route: &str) -> tauri::Result<WebviewWindow> {
     // Windows 11 from build 22523: Acrylic, and the window stays hidden until the accent colour is off its frame, or the
     // accent-coloured title bar shows while the WebView is built. A maximized state restored meanwhile applies on show.
     #[cfg(windows)]
-    let b = if has_glass() { b.transparent(true).initialization_script(GLASS_SCRIPT).effects(acrylic()).visible(false) } else { b };
+    let b = if has_glass() {
+        b.transparent(true).background_color(CLEAR).initialization_script(GLASS_SCRIPT).effects(acrylic()).visible(false)
+    } else {
+        b
+    };
     #[cfg(target_os = "macos")]
     let b =
         b.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true).traffic_light_position(tauri::LogicalPosition::new(18.0, 29.0));
@@ -443,6 +451,11 @@ const GLASS_SCRIPT: &str = "(function () {
 fn has_glass() -> bool {
     windows_version::OsVersion::current().build >= 22523
 }
+
+/// What a window on Acrylic is erased to, so the Acrylic shows wherever the page is clear. Since tauri-runtime-wry 2.14
+/// Tauri does this only for windows from its config file; one built in code is never erased and stays solid.
+#[cfg(windows)]
+const CLEAR: tauri::window::Color = tauri::window::Color(0, 0, 0, 0);
 
 #[cfg(windows)]
 fn acrylic() -> tauri::utils::config::WindowEffectsConfig {
@@ -546,7 +559,7 @@ fn build_panel(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     #[cfg(target_os = "macos")]
     let b = b.visible_on_all_workspaces(true);
     #[cfg(windows)]
-    let b = if glass { b.effects(acrylic()) } else { b };
+    let b = if glass { b.background_color(CLEAR).effects(acrylic()) } else { b };
     let w = b.build()?;
     #[cfg(target_os = "macos")]
     {
