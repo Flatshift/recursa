@@ -2,6 +2,10 @@
 
 Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- Windows 11: Acrylic shows again in the sidebar, toolbar and status bar, in Settings and in the tray panel.
+
 ## 0.8.0 (2026-12-25)
 
 - On a network without IPv4, the capability checks and CDN map use each resolver's IPv6 address, where they used to come back empty.
