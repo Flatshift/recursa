@@ -34,9 +34,9 @@ pub fn install(app: &AppHandle, hidden: bool) -> tauri::Result<()> {
     // Windows has no menu bar: it would be an opaque band over the translucent toolbar. The page carries the shortcuts.
     #[cfg(not(windows))]
     app.set_menu(app_menu(app, &login_app)?)?;
-    // macOS: a template glyph in the menu bar; a click of either button opens the monitoring panel. Elsewhere the taskbar
-    // may be dark or light, so the tray shows the colour icon and a right click opens the menu; a left click opens the
-    // monitoring panel on Windows and the window on Linux.
+    // macOS: a template glyph in the menu bar; a click of either button opens the monitoring panel. Elsewhere a right click
+    // opens the menu, and a left click opens the monitoring panel on Windows and the window on Linux. Windows shows the
+    // same glyph, white or black for the taskbar; a Linux panel may be either, so it gets the colour icon.
     let tray = TrayIconBuilder::with_id("recursa").tooltip("Recursa");
     // The glyph is set once the item exists (below).
     #[cfg(target_os = "macos")]
@@ -62,7 +62,11 @@ pub fn install(app: &AppHandle, hidden: bool) -> tauri::Result<()> {
             ],
         )?;
         let tray = tray.menu(&tray_menu).show_menu_on_left_click(false);
-        let tray = tray.icon(tauri::image::Image::from_bytes(include_bytes!("../icons/32x32.png"))?).on_tray_icon_event(|tray, event| {
+        #[cfg(windows)]
+        let icon = taskbar::glyph(taskbar::is_light())?;
+        #[cfg(not(windows))]
+        let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/32x32.png"))?;
+        let tray = tray.icon(icon).on_tray_icon_event(|tray, event| {
             use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
             match event {
                 TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, rect, .. } => {
@@ -92,6 +96,8 @@ pub fn install(app: &AppHandle, hidden: bool) -> tauri::Result<()> {
     #[cfg(target_os = "macos")]
     let toggles = Toggles { login: vec![login_app] };
     let _tray = tray.build(app)?;
+    #[cfg(windows)]
+    taskbar::follow(_tray.clone());
     // A template glyph drawn at 18 pt: the image is 36 px for Retina, and an icon given without its density is drawn a
     // point per pixel (capped at the menu bar's 22 pt).
     #[cfg(target_os = "macos")]
@@ -491,6 +497,71 @@ fn clear_accent(w: &WebviewWindow, caption: bool) {
 const PANEL_WIDTH: f64 = 360.0;
 #[cfg(any(target_os = "macos", windows))]
 const PANEL_HEIGHT: f64 = 460.0;
+
+/// The tray glyph's colour on Windows, which doesn't tint a tray icon for the taskbar as macOS does for the menu bar.
+/// The taskbar has a theme of its own (Settings > Colors > "Windows mode"), which no window event reports.
+#[cfg(windows)]
+mod taskbar {
+    use std::ptr::null_mut;
+    use tauri::image::Image;
+    use windows_sys::Win32::System::Registry::{
+        HKEY, HKEY_CURRENT_USER, KEY_NOTIFY, REG_NOTIFY_CHANGE_LAST_SET, RRF_RT_REG_DWORD, RegGetValueW, RegNotifyChangeKeyValue,
+        RegOpenKeyExW,
+    };
+    use windows_sys::w;
+
+    const KEY: windows_sys::core::PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
+
+    /// Windows without the setting (before 1903) has a dark taskbar.
+    pub fn is_light() -> bool {
+        let (mut light, mut size) = (0u32, 4u32);
+        // SAFETY: a DWORD read into a u32, with its size.
+        let got = unsafe {
+            RegGetValueW(
+                HKEY_CURRENT_USER,
+                KEY,
+                w!("SystemUsesLightTheme"),
+                RRF_RT_REG_DWORD,
+                null_mut(),
+                (&raw mut light).cast(),
+                &mut size,
+            )
+        };
+        got == 0 && light != 0
+    }
+
+    pub fn glyph(light: bool) -> tauri::Result<Image<'static>> {
+        let black = Image::from_bytes(include_bytes!("../icons/tray-windows.png"))?;
+        let mut rgba = black.rgba().to_vec();
+        if !light {
+            rgba.as_chunks_mut::<4>().0.iter_mut().for_each(|p| p[..3].fill(255));
+        }
+        Ok(Image::new_owned(rgba, black.width(), black.height()))
+    }
+
+    /// Redraw the glyph whenever the taskbar changes theme.
+    pub fn follow(tray: tauri::tray::TrayIcon) {
+        std::thread::spawn(move || {
+            let mut key: HKEY = null_mut();
+            // SAFETY: a constant path and a live out pointer. The key stays open for as long as the app runs.
+            if unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, KEY, 0, KEY_NOTIFY, &mut key) } != 0 {
+                return;
+            }
+            let mut shown = None;
+            loop {
+                let light = is_light();
+                if shown != Some(light) && glyph(light).and_then(|g| tray.set_icon(Some(g))).is_ok() {
+                    shown = Some(light);
+                }
+                // SAFETY: the key opened above; with no event the call waits for the next change.
+                if unsafe { RegNotifyChangeKeyValue(key, 0, REG_NOTIFY_CHANGE_LAST_SET, null_mut(), 0) } != 0 {
+                    return;
+                }
+            }
+        });
+    }
+}
+
 /// The gap between the menu-bar or tray icon and the panel, in logical px.
 #[cfg(any(target_os = "macos", windows))]
 const PANEL_GAP: f64 = 6.0;
