@@ -325,6 +325,9 @@
     border-right-color: transparent;
     /* A selected row tints the glass and lets it show, where a solid fill would cover it. */
     --side-sel: var(--glass-sel);
+    /* Full ink for all text on the glass: the softer inks fade into whatever shows through. */
+    --ink-2: var(--ink);
+    --ink-3: var(--ink);
     /* Its cards (the runs list, the monitors) are chips on the glass, with the same tints for hover and selection. */
     --surface: var(--glass-chip);
     --surface-2: var(--glass-tint);
