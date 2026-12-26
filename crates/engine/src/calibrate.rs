@@ -150,7 +150,9 @@ mod tests {
         println!("replies          {} of 100, {} kernel-stamped", rtt.len(), gap.len());
         println!("rtt              p50 {:.1} µs   p99 {:.1} µs", pct(&mut rtt, 0.5), pct(&mut rtt, 0.99));
         println!("userspace rtt    p50 {:.1} µs   p99 {:.1} µs", pct(&mut user, 0.5), pct(&mut user, 0.99));
-        println!("wake-up removed  p50 {:.1} µs   p99 {:.1} µs", pct(&mut gap, 0.5), pct(&mut gap, 0.99));
+        if !gap.is_empty() {
+            println!("wake-up removed  p50 {:.1} µs   p99 {:.1} µs", pct(&mut gap, 0.5), pct(&mut gap, 0.99));
+        }
         assert!(!rtt.is_empty(), "no answer from 1.1.1.1");
         if socket_rx && adapter_rx {
             assert!(!gap.is_empty(), "stamps are on, yet no answer carried one");
