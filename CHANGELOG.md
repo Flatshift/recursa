@@ -5,6 +5,7 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 ## Unreleased
 
 - Windows 11: Acrylic shows again in the sidebar, toolbar and status bar, in Settings and in the tray panel.
+- Windows: when the active adapter has IPv4 turned off, Recursa reads its name and DNS servers instead of another adapter's.
 
 ## 0.8.0 (2026-12-25)
 
