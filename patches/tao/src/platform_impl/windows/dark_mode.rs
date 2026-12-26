@@ -187,7 +187,9 @@ fn refresh_titlebar_theme_color(hwnd: HWND, is_dark_mode: bool, redraw_title_bar
         &dark_mode as *const BOOL as *const c_void,
         std::mem::size_of::<BOOL>() as u32,
       );
-      if redraw_title_bar {
+      // Recursa patch (see patches/README.md): Windows 11 redraws the title bar for the attribute alone. Flipping the
+      // window between active and inactive there leaves its Acrylic drawn for the wrong state.
+      if redraw_title_bar && util::WIN_VERSION.build < 22000 {
         if GetActiveWindow() == hwnd {
           DefWindowProcW(hwnd, WM_NCACTIVATE, WPARAM::default(), LPARAM::default());
           DefWindowProcW(hwnd, WM_NCACTIVATE, WPARAM(true.into()), LPARAM::default());
