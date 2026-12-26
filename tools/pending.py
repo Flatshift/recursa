@@ -70,7 +70,7 @@ def tauri_crates(lock, plan):
     return "pending", f"still in Cargo.lock: {', '.join(f'{n} {v}' for n, v, _ in left)}"
 
 
-# The crates in patches/: a published release with one fix each (patches/README.md).
+# The crates in patches/: a published release with our fixes (patches/README.md).
 PATCHED = {"tao": "0.38.0", "tauri-plugin-window-state": "2.5.1"}
 
 

@@ -14,9 +14,10 @@ can be applied. Remove an entry here and in `tools/pending.py` once its fix is i
 
 ## Patched tao and window-state
 
-- **What:** `patches/` holds tao 0.38.0 and tauri-plugin-window-state 2.5.1, each with one fix (`patches/README.md`).
+- **What:** `patches/` holds tao 0.38.0 and tauri-plugin-window-state 2.5.1 with our fixes (`patches/README.md`).
   On Windows, without them, window drags by the page stop after a quick click until the title bar is dragged, and a
-  window saved maximized can restore to the screen's corner.
+  window saved maximized can restore to the screen's corner. On Windows 11 a theme change can also leave the Acrylic out
+  of step.
 - **Where:** `[patch.crates-io]` in `Cargo.toml`.
 - **Fixed when:** releases of both carry the fixes. Then delete the folders and the `[patch.crates-io]` lines.
 
