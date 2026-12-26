@@ -162,6 +162,8 @@ writeFileSync(join(out, '128x128@2x.png'), await at(256));
 writeFileSync(join(out, 'icon.png'), await at(512));
 writeFileSync(join(out, 'icon.ico'), ico(await Promise.all([16, 24, 32, 48, 64, 256].map(async (px) => [px, await at(px)]))));
 writeFileSync(join(out, 'tray.png'), await c.render(TRAY, 36));
+// The same glyph for the Windows tray, which the app turns white on a dark taskbar (shell.rs).
+writeFileSync(join(out, 'tray-windows.png'), await c.render(TRAY, 32));
 // The light-mode Dock icon the app switches to (icon.png is the dark one).
 writeFileSync(join(out, 'icon-light.png'), await c.render(SOURCES['app-light.svg'], 512));
 await c.close();
