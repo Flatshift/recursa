@@ -1624,7 +1624,9 @@ fn warm_up(
     }
     let by_resolver = &by_resolver;
     let resolver_ids = &resolver_ids;
-    let results: Vec<(usize, u32, Option<XErr>, bool)> = std::thread::scope(|sc| {
+    // Target, answers, last error if none answered, cut off, and the answers' TTLs.
+    type Warmed = (usize, u32, Option<XErr>, bool, Vec<u8>);
+    let results: Vec<Warmed> = std::thread::scope(|sc| {
         let workers: Vec<_> = slots
             .iter_mut()
             .map(|(i, x)| {
@@ -1636,6 +1638,7 @@ fn warm_up(
                         .chain(fresh.zones.iter().map(|z| (TestKind::Uncached, format!("ub{}.{z}", rand_label(12)))))
                         .chain(fresh.tlds.iter().map(|t| (TestKind::Tld, format!("ub{}.{t}", rand_label(14)))));
                     let (mut answered, mut failures, mut last_err, mut consumed, mut stopped) = (0u32, 0u32, None, 0u32, false);
+                    let mut ttls = Vec::new();
                     for (k, n) in names {
                         if set.over(h) {
                             stopped = true;
@@ -1662,7 +1665,10 @@ fn warm_up(
                             json!({"type": "warm", "samples": sample.as_slice(), "done": s.done, "total": s.total})
                         });
                         match r {
-                            Ok(_) => answered += 1,
+                            Ok(a) => {
+                                answered += 1;
+                                ttls.extend(a.reply.ttl);
+                            }
                             Err(e) => {
                                 failures += 1;
                                 last_err = Some(e);
@@ -1679,7 +1685,7 @@ fn warm_up(
                             json!({"type": "warm", "samples": [], "done": s.done, "total": s.total})
                         });
                     }
-                    (i, answered, last_err.filter(|_| answered == 0), stopped)
+                    (i, answered, last_err.filter(|_| answered == 0), stopped, ttls)
                 })
             })
             .collect();
@@ -1688,6 +1694,14 @@ fn warm_up(
     for (i, x) in slots {
         xs[i] = Some(x);
     }
+    // Judged before the measured phases, so the live ranking leaves out answers from a device on this network.
+    h.with(|s| {
+        let mut ttls = vec![Vec::new(); s.targets.len()];
+        for r in &results {
+            ttls[r.0] = r.4.clone();
+        }
+        judge_hops(s, ttls);
+    });
     let cut = results.iter().filter(|r| r.3).count();
     if cut > 0 && !h.cancelled() {
         h.note(
@@ -1699,7 +1713,7 @@ fn warm_up(
             None,
         );
     }
-    for (i, answered, err, stopped) in results {
+    for (i, answered, err, stopped, _) in results {
         // A target cut off by the budget or a cancel was not shown to be dead; it keeps its place.
         if answered > 0 || stopped {
             continue;
@@ -1766,6 +1780,7 @@ fn run(h: &RunHandle, cfg: &RunConfig, selected: &[Resolver], deps: &Deps) {
             TestKind::Tld => {}
         }
         compute_stats(h, test);
+        h.with(|s| judge_hops(s, answer_ttls(s)));
         h.emit_targets();
     }
     if let Some(pinger) = pinger {
@@ -1805,7 +1820,24 @@ fn run(h: &RunHandle, cfg: &RunConfig, selected: &[Resolver], deps: &Deps) {
 
     // ---- Path check: true network RTT per resolver, and interception detection.
     // The setup budget ran out long ago, with the measured phases: this check gets its own.
-    let intercepted: Vec<String> = if h.cancelled() { vec![] } else { check_paths(Setup::new(cfg), h, selected, deps) };
+    let intercepted: Vec<String> = if h.cancelled() {
+        // A stopped run skips the check, but the answers' TTLs alone can show a device on this network sent them.
+        let flagged: Vec<String> = h.with(|s| s.targets.iter().filter(|t| t.intercepted).map(|t| t.resolver_id.clone()).collect());
+        if !flagged.is_empty() {
+            let names: Vec<String> = selected.iter().filter(|r| flagged.contains(&r.id)).map(|r| r.label()).collect();
+            h.note(
+                "warn",
+                format!(
+                    "Plain-DNS answers from {} came from a device on your local network: they crossed no router (their IP TTL was untouched). Something on this network, such as a Wi-Fi access point or router DNS feature (UniFi DNS Assistance, for example) or a DNAT rule, is answering port 53 itself. Those UDP rows aren't ranked. Add TCP, DoT or DoH to the plan to measure the real services.",
+                    names.join(", ")
+                ),
+                None,
+            );
+        }
+        vec![]
+    } else {
+        check_paths(Setup::new(cfg), h, selected, deps)
+    };
 
     // ---- Capability probes.
     if cfg.probes && !h.cancelled() {
@@ -2506,6 +2538,36 @@ fn answered_on_lan(hops: Option<u8>, system: bool, port53_intercepted: bool) -> 
     hops.is_some_and(|h| h <= 1) && !(system && !port53_intercepted)
 }
 
+/// Resolvers at a private address: a device on this network is meant to answer for them.
+fn private_ids(s: &RunState) -> BTreeSet<String> {
+    s.resolvers.iter().filter(|r| r.any_ip().is_some_and(|ip| crate::catalog::is_private(&ip))).map(|r| r.id.clone()).collect()
+}
+
+/// The IP TTLs each target's measured answers arrived with, by target index.
+fn answer_ttls(s: &RunState) -> Vec<Vec<u8>> {
+    let mut ttls = vec![Vec::new(); s.targets.len()];
+    for x in s.samples.iter().filter(|x| x.o == Outcome::Ok && x.h > 0) {
+        ttls[x.t as usize].push(x.h);
+    }
+    ttls
+}
+
+/// Set how many routers each plain-DNS target's answers crossed, and flag the public ones a device on this network
+/// answered. A target with no TTLs keeps what was found before.
+pub(crate) fn judge_hops(s: &mut RunState, mut ttls: Vec<Vec<u8>>) {
+    let private = private_ids(s);
+    let system: BTreeSet<&str> = s.resolvers.iter().filter(|r| r.group == "system").map(|r| r.id.as_str()).collect();
+    let port53_intercepted = s.env.pointer("/interception/verdict").and_then(Value::as_str) == Some("intercepted");
+    for t in s.targets.iter_mut().filter(|t| t.transport == Transport::Udp) {
+        let ttl = &mut ttls[t.idx];
+        ttl.sort_unstable();
+        let Some(median) = ttl.get(ttl.len() / 2) else { continue };
+        t.hops = Some(net::hops(*median));
+        t.intercepted =
+            !private.contains(&t.resolver_id) && answered_on_lan(t.hops, system.contains(t.resolver_id.as_str()), port53_intercepted);
+    }
+}
+
 /// Whether a target's address is of the same family (IPv4 or IPv6) as `path`. An address that doesn't parse is not.
 fn same_family(target: &str, path: IpAddr) -> bool {
     target.parse::<IpAddr>().is_ok_and(|ip| ip.is_ipv6() == path.is_ipv6())
@@ -2589,26 +2651,14 @@ fn check_paths(set: Setup, h: &RunHandle, selected: &[Resolver], deps: &Deps) ->
     let mut flagged: Vec<String> = Vec::new();
     let mut local: Vec<String> = Vec::new();
     h.publish(|s| {
-        let n = s.targets.len();
-        let (mut ok_us, mut ttls): (Vec<Vec<u32>>, Vec<Vec<u8>>) = (vec![Vec::new(); n], vec![Vec::new(); n]);
+        judge_hops(s, answer_ttls(s));
+        let mut ok_us: Vec<Vec<u32>> = vec![Vec::new(); s.targets.len()];
         for x in s.samples.iter().filter(|x| x.o == Outcome::Ok) {
             ok_us[x.t as usize].push(x.us);
-            if x.h > 0 {
-                ttls[x.t as usize].push(x.h);
-            }
         }
-        let private: BTreeSet<&str> =
-            s.resolvers.iter().filter(|r| r.any_ip().is_some_and(|ip| crate::catalog::is_private(&ip))).map(|r| r.id.as_str()).collect();
-        let system: BTreeSet<&str> = s.resolvers.iter().filter(|r| r.group == "system").map(|r| r.id.as_str()).collect();
-        let port53_intercepted = s.env.pointer("/interception/verdict").and_then(Value::as_str) == Some("intercepted");
-        for t in s.targets.iter_mut().filter(|t| t.transport == Transport::Udp) {
-            let ttl = &mut ttls[t.idx];
-            ttl.sort_unstable();
-            t.hops = ttl.get(ttl.len() / 2).map(|v| net::hops(*v));
-            if private.contains(t.resolver_id.as_str()) {
-                continue;
-            }
-            let on_lan = answered_on_lan(t.hops, system.contains(t.resolver_id.as_str()), port53_intercepted);
+        let private = private_ids(s);
+        for t in s.targets.iter_mut().filter(|t| t.transport == Transport::Udp && !private.contains(&t.resolver_id)) {
+            let on_lan = t.intercepted;
             let ok = &ok_us[t.idx];
             // The floor was timed to one address: a target of the other family took another path and isn't judged by it.
             let floor = jobs.iter().find(|(id, _, _)| *id == t.resolver_id).filter(|(_, ip, _)| same_family(&t.ip, *ip));
@@ -3944,6 +3994,22 @@ pub(crate) mod tests {
         assert!(!answered_on_lan(Some(0), true, false) && !answered_on_lan(Some(1), true, false));
         assert!(answered_on_lan(Some(1), true, true));
         assert!(!answered_on_lan(Some(2), false, false) && !answered_on_lan(None, false, false));
+    }
+
+    #[test]
+    fn answers_that_crossed_no_router_are_flagged_before_the_path_check() {
+        let mut s = run_with(
+            &["google", "quad9", "cloudflare"],
+            &[(0, TestKind::Cached, 0, Outcome::Ok, 0), (1, TestKind::Cached, 0, Outcome::Ok, 0)],
+        );
+        // Google's answer left a device here with its TTL untouched; Quad9's crossed nine routers; Cloudflare sent none.
+        s.samples[0].h = 64;
+        s.samples[1].h = 55;
+        s.targets[2].intercepted = true;
+        let ttls = answer_ttls(&s);
+        judge_hops(&mut s, ttls);
+        assert_eq!(s.targets.iter().map(|t| t.intercepted).collect::<Vec<_>>(), [true, false, true]);
+        assert_eq!(s.targets.iter().map(|t| t.hops).collect::<Vec<_>>(), [Some(0), Some(9), None]);
     }
 
     #[test]

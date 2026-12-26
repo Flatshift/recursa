@@ -1117,42 +1117,73 @@ pub(crate) fn run(h: &RunHandle, cfg: &RunConfig, selected: &[Resolver], deps: &
         opening.into_iter().map(|j| j.join().unwrap_or_default()).collect()
     });
     h.phase("warmup", conns.iter().map(Vec::len).sum::<usize>() as u32);
-    let answered: Vec<Vec<bool>> = std::thread::scope(|sc| {
+    // Per connection: whether it answered, and the answer's IP TTL.
+    let answered: Vec<Vec<(bool, Option<u8>)>> = std::thread::scope(|sc| {
         let asking: Vec<Vec<_>> = conns
             .iter_mut()
             .map(|v| {
                 v.iter_mut()
                     .map(|x| {
                         sc.spawn(move || {
-                            let ok = dns::encode_query(dns::new_id(), &QuerySpec::new(WARM_NAME, dns::TYPE_A))
+                            let answer = dns::encode_query(dns::new_id(), &QuerySpec::new(WARM_NAME, dns::TYPE_A))
                                 .ok()
-                                .is_some_and(|q| dns::ask_wire(x.as_mut(), &q, timeout).is_ok());
+                                .and_then(|q| dns::ask_wire(x.as_mut(), &q, timeout).ok());
                             h.publish(|s| {
                                 s.done += 1;
                                 json!({"type": "warm", "samples": [], "done": s.done, "total": s.total})
                             });
-                            ok
+                            (answer.is_some(), answer.and_then(|a| a.reply.ttl))
                         })
                     })
                     .collect()
             })
             .collect();
-        asking.into_iter().map(|v| v.into_iter().map(|j| j.join().unwrap_or(false)).collect()).collect()
+        asking.into_iter().map(|v| v.into_iter().map(|j| j.join().unwrap_or_default()).collect()).collect()
     });
     for (t, (v, ok)) in conns.iter_mut().zip(&answered).enumerate() {
         let had = !v.is_empty();
         let mut it = ok.iter();
-        v.retain(|_| *it.next().unwrap_or(&false));
+        v.retain(|_| it.next().is_some_and(|(ok, _)| *ok));
         if had && v.is_empty() {
             h.set_target(t, |t| t.fail("unreachable", "No answer to any warm-up query."));
         }
+    }
+    // A public resolver whose answers come from a device on this network would lend its name to that device's figures.
+    let caught = h.with(|s| {
+        bench::judge_hops(s, answered.iter().map(|v| v.iter().filter_map(|(_, ttl)| *ttl).collect()).collect());
+        s.targets
+            .iter()
+            .filter(|t| t.intercepted)
+            .map(|t| (t.idx, format!("{} {}", t.provider, t.variant).trim().to_string()))
+            .collect::<Vec<_>>()
+    });
+    for (t, _) in &caught {
+        conns[*t].clear();
+        h.set_target(*t, |t| t.fail("failed", "Answered by a device on your network, not by this service."));
+    }
+    if !caught.is_empty() {
+        let names: Vec<&str> = caught.iter().map(|(_, n)| n.as_str()).collect();
+        h.note(
+            "warn",
+            format!(
+                "A device on your network answers plain DNS sent to {}, so the test left {} out.",
+                names.join(", "),
+                if caught.len() == 1 { "it" } else { "them" }
+            ),
+            None,
+        );
     }
     h.emit_targets();
     let live: Vec<bool> = conns.iter().map(|v| !v.is_empty()).collect();
     let live_n = live.iter().filter(|l| **l).count();
     if live_n < 2 || h.cancelled() {
         if live_n < 2 && !h.cancelled() {
-            h.note("warn", "Fewer than two resolvers answered, so there is nothing to compare.".into(), None);
+            let text = if caught.is_empty() {
+                "Fewer than two resolvers answered, so there is nothing to compare."
+            } else {
+                "Fewer than two resolvers were left, so there is nothing to compare."
+            };
+            h.note("warn", text.into(), None);
         }
         end_link(h, pinger);
         return;

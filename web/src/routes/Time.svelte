@@ -4,7 +4,7 @@
   import { api, mobile, saveExport } from '../lib/api';
   import { app, readLocal, writeLocal } from '../lib/store.svelte';
   import type { NtpEntry, NtpResult, NtpRun } from '../lib/types';
-  import { plural, timeOfDay } from '../lib/format';
+  import { plural, timeOfDay, when } from '../lib/format';
   import { MAX_CUSTOM, addrs, idMap, nameOf, num, reachMs, sgn } from '../lib/ntp';
   import Icon from '../components/Icon.svelte';
   import Info from '../components/Info.svelte';
@@ -725,7 +725,7 @@
           </dl>
           {#if c}
             <p class="lead clock">
-              <b>Your clock:</b>
+              <b>Your clock on {when(run?.finished_at ?? run?.started_at)}:</b>
               {#if Math.abs(c.median_ms) <= c.bound_ms}
                 matches public time to within what this test can measure. The servers' median is {Math.abs(c.median_ms).toFixed(2)} ms {c.median_ms > 0 ? 'ahead of' : 'behind'} yours, which is less than the ± {num(c.bound_ms)} ms
                 that one round trip leaves unresolved, so it can't be told from exact.

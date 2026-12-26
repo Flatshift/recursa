@@ -42,6 +42,7 @@
       return !f || [r.provider, r.variant, ...r.ipv4, ...r.published.filtering, r.published.jurisdiction ?? ''].join(' ').toLowerCase().includes(f);
     }),
   );
+  const noMatch = $derived(`No resolvers match “${filter.trim()}”.`);
   const groups = $derived.by(() => {
     const order = ['system', 'custom', 'public', 'legacy'];
     const m = new Map<string, Resolver[]>();
@@ -246,6 +247,8 @@
                   <label class="pick"><input type="checkbox" checked={picked.has(r.id)} onchange={() => togglePick(r.id)} /><span class="visually-hidden">Select {name(r)}</span></label>
                 </div>
               {/each}
+            {:else}
+              <p class="none">{noMatch}</p>
             {/each}
           </div>
         {:else}
@@ -319,6 +322,8 @@
                   </tr>
                 {/each}
               </tbody>
+            {:else}
+              <tbody><tr><td class="none" colspan={3 + caps.length + resultCols.length}>{noMatch}</td></tr></tbody>
             {/each}
           </table>
         </div>
@@ -496,6 +501,11 @@
     padding-left: 17px;
     font-size: var(--t-xs);
     color: var(--ink-3);
+  }
+  .none {
+    padding: 16px;
+    font-size: var(--t-sm);
+    color: var(--ink-2);
   }
   .legend {
     display: flex;

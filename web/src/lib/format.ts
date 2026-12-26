@@ -84,25 +84,28 @@ export function runEstimateMs(
 ): number {
   // Extended asks 50 names per resolver in every bin of 50 slots, so the length follows the count of bins.
   if (c.mode === 'extended') return Math.ceil(c.samples / 50) * 50 * gapOf(c.pace) + 5000;
-  const queries = targets * (c.tests.length * c.samples + 11);
-  let msTotal: number;
-  if (c.mode === 'accurate') {
-    // Sends are 4 ms apart across resolvers; each resolver also needs a round trip per sample.
-    msTotal = Math.max(queries * 4, c.tests.length * c.samples * 38) + 4000;
-  } else {
-    const conc = Math.min(8, Math.max(1, targets));
-    msTotal = (queries * 35) / conc + 4000;
-  }
+  // Connecting and warming up, then what each round of each test takes: the times are medians of real runs.
+  const quick = c.mode === 'quick';
+  const conc = Math.min(8, Math.max(1, targets));
+  const round = (test: unknown) => {
+    // TLD names go to one resolver at most every 100 ms, so its transports take turns.
+    if (test === 'tld') return Math.max(targets * 4, Math.ceil(targets / Math.max(1, resolvers)) * 100 + 60);
+    if (quick) return (targets * 35) / conc;
+    // Sends are 4 ms apart across resolvers, and each round also waits for its slowest answer.
+    return Math.max(targets * 4, test === 'uncached' ? 70 : 43);
+  };
+  const msTotal = 4000 + targets * 11 * (quick ? 35 / conc : 4) + c.samples * c.tests.reduce((sum: number, t) => sum + round(t), 0);
   return msTotal + Object.values(checkMs(resolvers, c)).reduce((a, b) => a + b, 0);
 }
 
 /** How long each check after the latency rounds should take, in run order: the yardstick once the checks begin. */
 export function checkMs(resolvers: number, c: { probes: boolean; cdn: boolean; live: boolean }): Record<string, number> {
   const each: Record<string, number> = {
-    path: 1500,
-    probes: Math.ceil(resolvers / 8) * 2500 + 3000,
+    path: 3000,
+    probes: Math.ceil(resolvers / 8) * 2500 + 6000,
     cdn: 5000 + resolvers * 300,
-    intel: 2000,
+    // Mostly the wait for the route-filtering test.
+    intel: 20000,
     // The feeds and the sample of hosts that still resolve, then each resolver's lookups, eight at a time.
     live: 15000 + Math.ceil(resolvers / 8) * 3500,
   };

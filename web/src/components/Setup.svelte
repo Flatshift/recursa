@@ -344,7 +344,7 @@
           <div class="msg">
             <span role="status"
               ><b>Plain DNS (UDP 53) is {icpt.verdict === 'partial' ? 'partly ' : ''}intercepted on this network.</b>
-              {draft.transports.some((t) => t === 'udp' || t === 'tcp') ? 'Plain-DNS rows it answered are flagged, not ranked.' : 'DoT and DoH are not affected.'}</span
+              {extended ? 'An Extended run uses only plain DNS, so it leaves out the resolvers it answers for.' : draft.transports.some((t) => t === 'udp' || t === 'tcp') ? 'Plain-DNS rows it answered are flagged, not ranked.' : 'DoT and DoH are not affected.'}</span
             >
             <Info label="What answered, and what to do">
               <p>

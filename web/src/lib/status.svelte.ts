@@ -57,8 +57,11 @@ class StatusStore {
     return this.data?.live.feeds.find((f) => f.feed === feed);
   }
 
+  /** Newest first. */
   incidentsFor(id: string): CuratedIncident[] {
-    return (this.data?.history ?? []).filter((i) => i.providers.includes(id) || i.providers.includes('*'));
+    return (this.data?.history ?? [])
+      .filter((i) => i.providers.includes(id) || i.providers.includes('*'))
+      .sort((a, b) => b.date.localeCompare(a.date));
   }
 }
 

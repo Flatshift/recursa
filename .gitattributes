@@ -1,0 +1,3 @@
+# The window-state plugin's build script rewrites these with LF. Checked out as CRLF on Windows, they would then count as
+# changed and mark every build "+dirty".
+patches/tauri-plugin-window-state/permissions/** text eol=lf

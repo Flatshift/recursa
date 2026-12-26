@@ -500,7 +500,7 @@
   }
   /* Narrower still (five columns would leave the note a sliver): the goal above, the name and figure on one line, the
      note beneath. */
-  @container verdict (max-width: 660px) {
+  @container verdict (max-width: 700px) {
     .picks {
       grid-template-columns: minmax(0, 1fr) max-content;
       --pg-h: 24px;
