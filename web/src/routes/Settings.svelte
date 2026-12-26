@@ -528,6 +528,8 @@
     :global(html.glass) .nav {
       background: transparent;
       --side-sel: var(--glass-sel);
+      --ink-2: var(--ink);
+      --ink-3: var(--ink);
       --r-md: 9px;
     }
     /* With no title bar above it, the pane starts below the strip, so nothing scrolls under it and loses its clicks. */

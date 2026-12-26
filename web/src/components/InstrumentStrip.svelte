@@ -319,6 +319,11 @@
   :global(html.glass) .strip {
     background: transparent;
   }
+  /* The bar only: the popover it opens has its own ground. */
+  :global(html.glass) .bar {
+    --ink-2: var(--ink);
+    --ink-3: var(--ink);
+  }
   :global(html.glass) .bar:hover,
   :global(html.glass) .bar[aria-expanded='true'] {
     background: var(--glass-tint);

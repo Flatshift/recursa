@@ -151,6 +151,8 @@
     --surface: var(--glass-chip);
     --surface-2: var(--glass-tint);
     --surface-3: var(--glass-tint-2);
+    --ink-2: var(--ink);
+    --ink-3: var(--ink);
   }
   /* Mac app with the sidebar hidden: the traffic lights now sit over the toolbar. The app
      measures where they end (--lights), and they're gone in full screen. */

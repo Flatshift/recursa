@@ -318,6 +318,8 @@
   /* Liquid Glass sits behind the window: it shows around the sheets. */
   :global(html.glass) .root {
     background: transparent;
+    --ink-2: var(--ink);
+    --ink-3: var(--ink);
     /* Rounder corners that follow the panel's own. */
     --r-md: 9px;
     --r-lg: 12px;
