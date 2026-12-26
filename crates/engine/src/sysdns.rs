@@ -513,7 +513,8 @@ mod win {
         while !p.is_null() {
             let a = unsafe { &*p };
             if a.OperStatus == IfOperStatusUp {
-                if routed && unsafe { a.Anonymous1.Anonymous.IfIndex } == index {
+                // The IPv4 index is 0 on an adapter with IPv4 turned off; the IPv6 one covers it.
+                if routed && (unsafe { a.Anonymous1.Anonymous.IfIndex } == index || a.Ipv6IfIndex == index) {
                     return Some(describe(a));
                 }
                 if fallback.is_none() && !a.FirstGatewayAddress.is_null() {
