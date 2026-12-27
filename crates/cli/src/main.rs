@@ -833,7 +833,7 @@ fn print_chart(s: &bench::RunState, mut axis: f64) {
     if s.targets.iter().all(|t| t.stats.is_empty()) || !stdout.is_terminal() || !progress::escapes(&stdout) {
         return;
     }
-    if let Some((cols, _)) = progress::size(&stdout).filter(|s| s.0 >= board::NARROW) {
+    if let Some((cols, ..)) = progress::size(&stdout).filter(|s| s.0 >= board::NARROW) {
         let paint = board::Paint(!anstyle_query::no_color());
         println!("{}\n", board::chart(s, None, &mut axis, cols, usize::MAX, "", paint).join("\n"));
     }

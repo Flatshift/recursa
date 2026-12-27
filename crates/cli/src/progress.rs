@@ -5,6 +5,7 @@ use crate::board::{self, ACCENT, BOLD, DIM, GREEN, Paint};
 use recursa_engine::bench::{self, Mode, RunConfig, RunHandle, RunState, TestKind};
 use std::cmp::Ordering;
 use std::io::{IsTerminal, Write};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 /// How often to redraw the line.
@@ -49,24 +50,26 @@ pub fn escapes(stream: &impl std::os::windows::io::AsRawHandle) -> bool {
     unsafe { GetConsoleMode(console, &mut mode) != 0 && SetConsoleMode(console, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0 }
 }
 
-/// The columns and rows of the terminal behind `stream`.
+/// The columns and rows of the terminal behind `stream`, and the columns it wraps a line at, which are the same here.
 #[cfg(not(windows))]
-pub fn size(stream: &impl std::os::fd::AsRawFd) -> Option<(usize, usize)> {
+pub fn size(stream: &impl std::os::fd::AsRawFd) -> Option<(usize, usize, usize)> {
     // SAFETY: a winsize is four integers, and the call fills it in or fails.
     let mut w: libc::winsize = unsafe { std::mem::zeroed() };
     let ok = unsafe { libc::ioctl(stream.as_raw_fd(), libc::TIOCGWINSZ, &mut w) } == 0;
-    (ok && w.ws_col > 0).then_some((w.ws_col.into(), w.ws_row.into()))
+    (ok && w.ws_col > 0).then_some((w.ws_col.into(), w.ws_row.into(), w.ws_col.into()))
 }
 
-/// The columns and rows of the console window behind `stream`.
+/// The columns and rows of the console window behind `stream`, and the columns it wraps a line at: those of its buffer,
+/// which can be wider than the window.
 #[cfg(windows)]
-pub fn size(stream: &impl std::os::windows::io::AsRawHandle) -> Option<(usize, usize)> {
+pub fn size(stream: &impl std::os::windows::io::AsRawHandle) -> Option<(usize, usize, usize)> {
     use windows_sys::Win32::System::Console::{CONSOLE_SCREEN_BUFFER_INFO, GetConsoleScreenBufferInfo};
     // SAFETY: the struct is plain integers, and the call fills it in or refuses a handle that isn't a console.
     let mut b: CONSOLE_SCREEN_BUFFER_INFO = unsafe { std::mem::zeroed() };
     let ok = unsafe { GetConsoleScreenBufferInfo(stream.as_raw_handle(), &mut b) } != 0;
     let side = |from: i16, to: i16| usize::try_from(i32::from(to) - i32::from(from) + 1).unwrap_or(0);
-    ok.then(|| (side(b.srWindow.Left, b.srWindow.Right), side(b.srWindow.Top, b.srWindow.Bottom)))
+    let window = (side(b.srWindow.Left, b.srWindow.Right), side(b.srWindow.Top, b.srWindow.Bottom));
+    ok.then(|| (window.0, window.1, usize::try_from(b.dwSize.X).unwrap_or(window.0)))
 }
 
 /// How long each phase of this run should take, in run order and ms. Mirrors `runEstimateMs` in the UI.
@@ -191,16 +194,45 @@ fn outcome(s: &RunState, id: &str) -> String {
     }
 }
 
-/// The rows `lines` take up in a terminal `cols` wide, which wraps what it shows again when it is made narrower.
+/// The characters a line shows, without its escape codes: each runs from ESC to its `m`.
+fn width(line: &str) -> usize {
+    line.split('\x1b').enumerate().map(|(i, p)| if i == 0 { p } else { p.split_once('m').map_or("", |p| p.1) }.chars().count()).sum()
+}
+
+/// The rows `lines` take up in a terminal that wraps at `cols`, which it does again when it is made narrower.
 fn height(lines: &[String], cols: usize) -> usize {
-    let width = |l: &String| {
-        // Without the escape codes: each runs from ESC to its `m`.
-        l.split('\x1b')
-            .enumerate()
-            .map(|(i, p)| if i == 0 { p } else { p.split_once('m').map_or("", |p| p.1) }.chars().count())
-            .sum::<usize>()
-    };
     lines.iter().map(|l| width(l).div_ceil(cols.max(1)).max(1)).sum()
+}
+
+/// `line` with at most `most` characters showing. The escape codes after the cut stay, so its colours still end.
+fn cut(line: String, most: usize) -> String {
+    if width(&line) <= most {
+        return line;
+    }
+    let (mut out, mut shown, mut code) = (String::new(), 0, false);
+    for c in line.chars() {
+        code |= c == '\x1b';
+        if code {
+            out.push(c);
+            code = c != 'm';
+            continue;
+        }
+        shown += 1;
+        match shown.cmp(&most) {
+            Ordering::Less => out.push(c),
+            Ordering::Equal => out.push('…'),
+            Ordering::Greater => {}
+        }
+    }
+    out
+}
+
+/// What the verdict rests on, which the checks after the speed tests can still change.
+type Basis = Vec<(usize, bool, bool, Option<u64>, u64)>;
+
+fn basis(s: &RunState) -> Basis {
+    let of = |r: &bench::Ranked| (r.target.idx, r.eligible(), r.target.intercepted, r.composite.map(f64::to_bits), r.success.to_bits());
+    bench::ranked(s).iter().map(of).collect()
 }
 
 #[derive(PartialEq)]
@@ -224,17 +256,19 @@ pub struct Progress {
     now: Option<(String, f64)>,
     said: Instant,
     stopping: bool,
-    /// The terminal's columns and rows.
-    size: (usize, usize),
+    /// The terminal's columns and rows, and the columns it wraps a line at.
+    size: (usize, usize, usize),
     /// The lines on screen that the next [`Progress::draw`] replaces.
     drawn: Vec<String>,
     /// Where the chart ends, in ms. The one printed at the end keeps it.
     pub axis: f64,
     /// How much of the progress bar is full, which never goes back when an estimate changes.
     part: f64,
-    /// The answer, once the speed tests are done, and the value of `read` it was worked out at: each step after them can
-    /// change it.
-    verdict: Option<(String, usize)>,
+    /// The answer, once the speed tests are done.
+    verdict: Option<String>,
+    /// What the answer was last worked out from, and the thread still at it.
+    judged: Basis,
+    judging: Option<JoinHandle<String>>,
 }
 
 impl Progress {
@@ -257,21 +291,29 @@ impl Progress {
             now: None,
             said: Instant::now(),
             stopping: false,
-            size: (0, 0),
+            size: (0, 0, 0),
             drawn: vec![],
             axis: 0.0,
             part: 0.0,
             verdict: None,
+            judged: vec![],
+            judging: None,
         }
     }
 
-    /// Replace what was last drawn. Line wrap is off meanwhile, so a narrow terminal cuts a line short instead of
-    /// filling up, and the cursor ends at the start of the last line, where a `^C` does no harm.
-    fn draw(&mut self, lines: Vec<String>) {
+    /// Replace what was last drawn. Each line is cut to one row, short of the last column, which clearing the rest of
+    /// the line would empty. The cursor ends at the start of the last line, where a `^C` does no harm.
+    ///
+    /// The cursor stops at the top of the screen, so rows that scrolled off when the terminal was made shorter stay in
+    /// its history: only clearing all of that would remove them.
+    fn draw(&mut self, mut lines: Vec<String>) {
+        if self.size.0 > 0 {
+            lines = lines.into_iter().map(|l| cut(l, self.size.0 - 1)).collect();
+        }
         if self.show != Show::Live || lines == self.drawn {
             return;
         }
-        let above = height(&self.drawn[..self.drawn.len().saturating_sub(1)], self.size.0);
+        let above = height(&self.drawn[..self.drawn.len().saturating_sub(1)], self.size.2);
         if above > 0 {
             self.out += &format!("\x1b[{above}A");
         }
@@ -316,16 +358,36 @@ impl Progress {
         self.say(&format!("This takes about {}. Ctrl-C stops it and shows the results so far.\n", span(total)));
     }
 
-    /// Catch up with the run. The state is let go before anything is written: a terminal that is slow to take the
-    /// text must not hold up a measurement.
+    /// Catch up with the run. The state is let go before the chart is worked out and before anything is written: neither
+    /// a long run's samples nor a terminal that is slow to take the text may hold up the run.
     pub fn update(&mut self, h: &RunHandle) {
         self.size = size(&std::io::stderr()).unwrap_or_default();
-        self.read_state(&h.state());
+        let s = h.state();
+        if self.charts(&s) {
+            let copy = s.clone();
+            drop(s);
+            self.read_state(&copy);
+            self.judge(copy);
+        } else {
+            self.read_state(&s);
+            drop(s);
+        }
         self.flush();
-        // The verdict redraws the samples thousands of times, so it is worked out on a copy.
-        if self.show == Show::Live && self.followed_up() && self.verdict.as_ref().is_none_or(|v| v.1 != self.read) {
-            let s = h.state().clone();
-            self.verdict = Some((crate::verdict(&s), self.read));
+    }
+
+    /// Work out the verdict once the speed tests are done, and again when what it rests on has changed. It redraws the
+    /// samples thousands of times, so it has a thread of its own, which nothing waits for.
+    fn judge(&mut self, s: RunState) {
+        if let Some(done) = self.judging.take_if(|j| j.is_finished()) {
+            self.verdict = done.join().ok();
+        }
+        if self.judging.is_some() || !self.followed_up() {
+            return;
+        }
+        let now = basis(&s);
+        if self.judged != now {
+            self.judged = now;
+            self.judging = Some(std::thread::spawn(move || crate::verdict(&s)));
         }
     }
 
@@ -373,7 +435,7 @@ impl Progress {
         let mut lines = vec![top, String::new(), format!("  {steps}"), format!("  {bar}  {}{time}", clock(elapsed)), String::new()];
 
         let mut end = Vec::new();
-        if let Some((v, _)) = self.verdict.as_ref().filter(|_| self.followed_up()) {
+        if let Some(v) = self.verdict.as_ref().filter(|_| self.followed_up()) {
             end.push(String::new());
             end.extend(crate::wrap(v).lines().map(|l| paint.on(BOLD, l)));
             end.push(paint.on(DIM, &format!("Speed tests are done. {}{}.", doing[..1].to_uppercase(), &doing[1..])));
@@ -484,7 +546,7 @@ mod tests {
     #[test]
     fn a_redraw_starts_where_the_last_one_did() {
         let mut p = Progress::new(true);
-        (p.show, p.size) = (Show::Live, (80, 24));
+        (p.show, p.size) = (Show::Live, (80, 24, 80));
         p.draw(vec!["one".into(), "\x1b[1mtwo\x1b[0m".into(), "three".into()]);
         p.out.clear();
         p.draw(vec!["one".into()]);
@@ -493,15 +555,66 @@ mod tests {
     }
 
     #[test]
+    fn a_long_line_takes_one_row() {
+        let mut p = Progress::new(true);
+        (p.show, p.size) = (Show::Live, (80, 24, 80));
+        p.draw(vec![format!("\x1b[1m{}\x1b[0m", "x".repeat(102)), "two".into()]);
+        assert_eq!(p.drawn[0], format!("\x1b[1m{}…\x1b[0m", "x".repeat(78)));
+        p.out.clear();
+        p.draw(vec!["one".into()]);
+        assert!(p.out.starts_with("\x1b[1A\r"), "{:?}", p.out);
+    }
+
+    #[test]
+    fn rows_are_counted_at_the_width_the_terminal_wraps_at() {
+        let mut p = Progress::new(true);
+        (p.show, p.size) = (Show::Live, (120, 24, 120));
+        p.draw(vec!["x".repeat(109), "two".into()]);
+        for (wrap, above) in [(120, "\x1b[1A\r"), (60, "\x1b[2A\r")] {
+            p.size = (60, 24, wrap);
+            p.drawn = vec!["x".repeat(109), "two".into()];
+            p.out.clear();
+            p.draw(vec!["one".into()]);
+            assert!(p.out.starts_with(above), "{wrap}: {:?}", p.out);
+        }
+    }
+
+    #[test]
+    fn the_verdict_is_worked_out_again_only_when_its_ground_changes() {
+        let mut s = crate::board::tests::run(&[("Near", &[Some(10); 4]), ("Far", &[Some(40); 4])]);
+        let mut p = Progress::new(true);
+        let settle = |p: &mut Progress, s: &RunState| {
+            p.judge(s.clone());
+            while p.judging.is_some() {
+                std::thread::sleep(Duration::from_millis(5));
+                p.judge(s.clone());
+            }
+            p.verdict.clone()
+        };
+        p.now = Some(("tld".into(), 0.0));
+        assert_eq!(settle(&mut p, &s), None);
+        p.now = Some(("path".into(), 0.0));
+        let first = settle(&mut p, &s);
+        assert_eq!(first, Some(crate::verdict(&s)));
+        p.now = Some(("cdn".into(), 0.0));
+        p.judge(s.clone());
+        assert!(p.judging.is_none());
+        s.targets[0].intercepted = true;
+        let second = settle(&mut p, &s);
+        assert_ne!(second, first);
+        assert_eq!(second, Some(crate::verdict(&s)));
+    }
+
+    #[test]
     fn the_live_view_fits_its_terminal() {
         let mut s = crate::board::tests::run(&[("Near", &[Some(10); 4]), ("Far", &[Some(40); 4])]);
         s.targets = s.targets.iter().cycle().take(30).cloned().enumerate().map(|(idx, t)| TargetInfo { idx, ..t }).collect();
         let mut p = Progress::new(true);
-        (p.show, p.size, p.read) = (Show::Live, (80, 24), 3);
+        (p.show, p.size, p.read) = (Show::Live, (80, 24, 80), 3);
         p.plan = estimates(&s.config, 30, 30);
         for id in ["setup", "warmup", "uncached", "path", "intel"] {
             p.now = Some((id.into(), 0.0));
-            p.verdict = Some(("word ".repeat(30), 3));
+            p.verdict = Some("word ".repeat(30));
             let lines = p.board(&s, id, 9000.0, 30_000.0);
             assert!(height(&lines, 80) <= 24, "{id}: {lines:#?}");
         }
