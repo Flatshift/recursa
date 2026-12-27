@@ -523,8 +523,8 @@ async fn main() {
             let mut live = h.state().status == "running";
             let mut tick = tokio::time::interval(progress::TICK);
             let mut stop = Box::pin(tokio::signal::ctrl_c());
-            let mut quit = Box::pin(progress::caught(progress::Signal::Quit));
-            let mut pause = Box::pin(progress::caught(progress::Signal::Pause));
+            let closing = app.clone();
+            progress::watch(move |code| exit(&closing, code));
             while live {
                 tokio::select! {
                     _ = tick.tick() => progress.update(&h),
@@ -541,14 +541,6 @@ async fn main() {
                         }
                         progress.stop();
                         stop = Box::pin(tokio::signal::ctrl_c());
-                    }
-                    _ = &mut quit => {
-                        progress.clear();
-                        exit(&app, 143);
-                    }
-                    _ = &mut pause => {
-                        progress.pause();
-                        pause = Box::pin(progress::caught(progress::Signal::Pause));
                     }
                 }
             }
