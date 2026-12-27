@@ -92,7 +92,7 @@ pub enum TestKind {
 impl TestKind {
     const ALL: [TestKind; 3] = [TestKind::Cached, TestKind::Uncached, TestKind::Tld];
 
-    pub(crate) fn key(self) -> &'static str {
+    pub fn key(self) -> &'static str {
         match self {
             TestKind::Cached => "cached",
             TestKind::Uncached => "uncached",
@@ -579,7 +579,7 @@ pub struct Deps {
     pub moved: Box<dyn Fn() -> bool + Send>,
 }
 
-pub(crate) fn now_ms() -> i64 {
+pub fn now_ms() -> i64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
 }
 
@@ -3287,7 +3287,7 @@ fn fnv1a(s: &str) -> u32 {
 }
 
 /// Small summary stored alongside each run for the history list and the CLI.
-pub(crate) fn summary(s: &RunState) -> Value {
+pub fn summary(s: &RunState) -> Value {
     if let Some(e) = &s.extended {
         return crate::extended::summary(s, e);
     }

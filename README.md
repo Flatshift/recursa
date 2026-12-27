@@ -108,7 +108,9 @@ recursa list                              # resolver ids
 recursa trace cloudflare                  # the route to a resolver (an id or an address)
 ```
 
-Exit codes: 0 when the command finished, whatever it found (`check` and `leak` print their verdict), 1 when it couldn't, including a run that failed partway, and 2 for bad arguments. `ntp --plugin` has its own, 0 to 3.
+Exit codes: 0 when the command finished, whatever it found (`check` and `leak` print their verdict), 1 when it couldn't, including a run that failed or was stopped partway, and 2 for bad arguments. `ntp --plugin` has its own, 0 to 3.
+
+`recursa run` shows its progress on stderr, so it stays out of results you redirect to a file. Ctrl-C stops the run and prints the results so far; a second Ctrl-C quits without them, with exit code 130.
 
 JSON and CSV carry a `schema_version`, which goes up when a field is renamed, removed or changes meaning.
 
