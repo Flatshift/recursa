@@ -1,0 +1,3 @@
+# Advisories `cargo audit` skips. Each one has an entry in docs/PENDING.md that says why and when to remove it.
+[advisories]
+ignore = ["RUSTSEC-2026-0724"]

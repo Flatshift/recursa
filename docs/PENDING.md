@@ -12,6 +12,15 @@ can be applied. Remove an entry here and in `tools/pending.py` once its fix is i
 - **Where they come from:** Tauri and its Linux and build-time dependencies. Recursa calls none of them directly.
 - **Fixed when:** a Tauri update drops them from `Cargo.lock`.
 
+## zbus on Linux
+
+- **What:** a message with an unknown header field can cut a program off from D-Bus (RUSTSEC-2026-0724). `cargo audit`
+  skips it through `.cargo/audit.toml`.
+- **Where it comes from:** `tauri-plugin-notification` and `tauri-plugin-single-instance`, on Linux only. No Recursa
+  download contains `zbus`: the Linux one is the command line. A Linux desktop app would, so fix this before building one.
+- **Fixed when:** every `zbus` in `Cargo.lock` is 6.9.0 or later. The two plugins still ask for `zbus` 5. Then remove the
+  advisory from `.cargo/audit.toml`.
+
 ## Patched tao and window-state
 
 - **What:** `patches/` holds tao 0.38.0 and tauri-plugin-window-state 2.5.1 with our fixes (`patches/README.md`).
