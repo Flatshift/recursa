@@ -453,6 +453,8 @@ enum Show {
 
 pub struct Progress {
     show: Show,
+    /// Whether the output is a terminal that can show the run live.
+    watched: bool,
     /// What the next [`Progress::flush`] writes.
     out: String,
     /// Empty until the run knows its targets.
@@ -484,16 +486,18 @@ impl Progress {
     /// `quiet` is output meant for a program: it gets progress only where someone is watching.
     pub fn new(quiet: bool) -> Self {
         let stderr = std::io::stderr();
-        let watched = stderr.is_terminal();
-        let show = if watched && escapes(&stderr) {
+        let terminal = stderr.is_terminal();
+        let watched = terminal && escapes(&stderr);
+        let show = if watched {
             Show::Live
-        } else if watched || !quiet {
+        } else if terminal || !quiet {
             Show::Plain
         } else {
             Show::Nothing
         };
         Progress {
             show,
+            watched,
             out: String::new(),
             plan: vec![],
             read: 0,
@@ -562,24 +566,27 @@ impl Progress {
         screen.write(shown, &std::mem::take(&mut self.out));
     }
 
-    /// Whether the run is in the background of a terminal that would show it live. Someone is typing there, so nothing is
-    /// drawn, and a chart still up is taken down.
-    fn background(&self) -> bool {
-        let away = self.show == Show::Live && !foreground();
-        if away {
+    /// Draw in place only while the terminal is this run's. In the background someone may be typing there, or a script may
+    /// be waiting for a run that `timeout` gave a process group of its own. The two look the same from here, so both get a
+    /// line at a time, and a chart still up is taken down.
+    fn settle(&mut self) {
+        if !self.watched {
+            return;
+        }
+        self.show = if foreground() { Show::Live } else { Show::Plain };
+        if self.show == Show::Plain {
+            self.full = false;
+            self.drawn.clear();
             let mut screen = screen();
             if screen.shown == Shown::Chart {
                 screen.leave();
             }
         }
-        away
     }
 
     /// Before the run, and until it knows its targets: nothing to count yet.
     pub fn checking(&mut self) {
-        if self.background() {
-            return;
-        }
+        self.settle();
         self.draw("Checking your network".into());
         self.flush();
     }
@@ -598,15 +605,15 @@ impl Progress {
         };
         let total = self.plan.iter().map(|p| p.1).sum::<f64>();
         self.say(&format!("Testing {}: {what}.", scope(s)));
-        self.say(&format!("This takes about {}. Ctrl-C stops it and shows the results so far.\n", span(total)));
+        // The terminal sends Ctrl-C to what is in the foreground.
+        let hint = if foreground() { " Ctrl-C stops it and shows the results so far." } else { "" };
+        self.say(&format!("This takes about {}.{hint}\n", span(total)));
     }
 
     /// Catch up with the run. The state is let go before the chart is worked out and before anything is written: neither
     /// a long run's samples nor a terminal that is slow to take the text may hold up the run.
     pub fn update(&mut self, h: &RunHandle) {
-        if self.background() {
-            return;
-        }
+        self.settle();
         if screen().shown == Shown::Nothing {
             // Nothing is up yet, or a pause or a crash took it down.
             self.drawn.clear();
@@ -750,9 +757,7 @@ impl Progress {
 
     /// Clear what was drawn for whatever is printed next.
     pub fn clear(&mut self) {
-        if self.background() {
-            return;
-        }
+        self.settle();
         self.draw(String::new());
         self.flush();
     }
