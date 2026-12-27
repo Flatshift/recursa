@@ -2,7 +2,7 @@
   import { tick } from 'svelte';
   import { app } from '../lib/store.svelte';
   import { api, mobile } from '../lib/api';
-  import { shortcut, shortcutParts } from '../lib/keys';
+  import { popoverOpen, shortcut, shortcutParts } from '../lib/keys';
   import type { Check, Resolver, TestKind, Transport } from '../lib/types';
   import CachedNames from './CachedNames.svelte';
   import { TEST_HINT, TRANSPORT_LABEL, PACES, documented, duration, gapOf, label, list, ms, runEstimateMs } from '../lib/format';
@@ -231,7 +231,7 @@
   });
 
   function onKey(e: KeyboardEvent) {
-    if (e.key === 'Escape' && planOpen) {
+    if (e.key === 'Escape' && planOpen && !popoverOpen()) {
       e.preventDefault();
       closePlan();
       return;

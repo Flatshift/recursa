@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { app, RUN_VIEWS, type RunView } from '../lib/store.svelte';
   import { selectKey } from '../lib/select';
-  import { shortcut } from '../lib/keys';
+  import { popoverOpen, shortcut } from '../lib/keys';
   import { HIT_SHARE, blendRows, buildRows, rank, verdict, type Row, type SortKey } from '../lib/verdict';
   import type { RunState, Sample, TestKind, Transport } from '../lib/types';
   import { TEST_HINT, TRANSPORT_LABEL, duration, label, ms, plural, checkMs, resolverCount, runEstimateMs, timeOfDay, when } from '../lib/format';
@@ -280,7 +280,7 @@
       app.setRunView(RUN_VIEWS[Number(e.code.slice(5)) - 1]);
       return;
     }
-    if (e.key === 'Escape' && app.inspect) {
+    if (e.key === 'Escape' && app.inspect && !popoverOpen()) {
       app.inspect = null;
       return;
     }
@@ -368,7 +368,7 @@
               aria-controls="run-panel"
               title="{VIEW_LABEL[view]} ({shortcut(`alt+cmd+${i + 1}`)})"
               onclick={() => app.setRunView(view)}
-              >{VIEW_LABEL[view]}{#if liveTab === view}<span class="live" aria-hidden="true"></span><span class="visually-hidden">, in progress</span>{/if}</button
+              >{VIEW_LABEL[view]}{#if liveTab === view}<span class="live-dot" aria-hidden="true"></span><span class="visually-hidden">, in progress</span>{/if}</button
             >
           {/each}
         </div>
@@ -421,7 +421,7 @@
           <div class="viewstrip" role="tablist" aria-label="Results view">
             {#each PHONE_VIEWS as view}
               <button role="tab" class={['vtab', { on: app.runView === view }]} aria-selected={app.runView === view} aria-controls="run-panel" onclick={() => app.setRunView(view)}
-                >{VIEW_LABEL[view]}{#if liveTab === view}<span class="live" aria-hidden="true"></span><span class="visually-hidden">, in progress</span>{/if}</button
+                >{VIEW_LABEL[view]}{#if liveTab === view}<span class="live-dot" aria-hidden="true"></span><span class="visually-hidden">, in progress</span>{/if}</button
               >
             {/each}
           </div>
@@ -670,6 +670,7 @@
     background: var(--surface);
   }
   .vtab {
+    position: relative;
     flex: 1 1 auto;
     min-width: 0;
     min-height: 44px;
@@ -692,26 +693,11 @@
     color: var(--ink);
     font-weight: 620;
   }
-  /* The tab the live run is filling: a slow breath, still under reduced motion. */
-  .live {
-    display: inline-block;
-    width: 6px;
-    height: 6px;
-    margin-left: 6px;
-    border-radius: 50%;
-    background: var(--accent);
-    vertical-align: 0.1em;
-    animation: breathe 2400ms ease-in-out infinite;
-  }
-  @keyframes breathe {
-    50% {
-      opacity: 0.3;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .live {
-      animation: none;
-    }
+  /* The tab the live run is filling. In the corner: it takes no room, so the tabs hold still. */
+  .vtab .live-dot {
+    position: absolute;
+    top: 7px;
+    right: 4px;
   }
   /* Not enough room for six tabs: a pop-up button, as a Mac toolbar would. */
   @container toolbar (max-width: 900px) {
@@ -720,6 +706,15 @@
     }
     .views-compact {
       display: block;
+    }
+  }
+  /* The subtitle counts as the run goes. The title keeps room for it at its longest usual length, so the tabs beside
+     it hold still; a longer one still gets its own width. */
+  @container toolbar (min-width: 1000.02px) {
+    .view-root :global(.title:has(+ .center > .views)::after) {
+      content: '';
+      display: block;
+      width: 480px;
     }
   }
   .overview {

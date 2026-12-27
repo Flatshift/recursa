@@ -655,13 +655,21 @@ export function verdict(run: RunState, rows: Row[], hitShare = HIT_SHARE.home): 
     );
   }
   if (!best) {
+    const measured = rows.filter((r) => r.measured && !r.baseline);
+    const allIntercepted = measured.length > 0 && measured.every((r) => r.intercepted);
     return {
       best: null,
       tied: [],
-      sentence: rows.some((r) => r.measured) ? 'No resolver answered reliably enough to recommend.' : 'Nothing has been measured yet.',
-      detail: rows.some((r) => r.measured)
-        ? `Every measured resolver dropped more than ${pct(1 - RELIABLE, 0)} of queries or was intercepted. See the notes below.`
-        : '',
+      sentence: allIntercepted
+        ? 'Your network answered for every resolver, so there is none to recommend.'
+        : rows.some((r) => r.measured)
+          ? 'No resolver answered reliably enough to recommend.'
+          : 'Nothing has been measured yet.',
+      detail: allIntercepted
+        ? 'These times belong to the device that answered, not to the resolvers.'
+        : rows.some((r) => r.measured)
+          ? `Every measured resolver dropped more than ${pct(1 - RELIABLE, 0)} of queries${intercepted.length ? ' or was intercepted' : ''}.`
+          : '',
       picks: [],
       caveats,
     };

@@ -9,8 +9,12 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 - Windows 11: Acrylic follows the theme and the focused window after a theme change.
 - Windows: the tray icon and the taskbar button show the dial on a transparent background, in colours that follow the taskbar's light or dark theme.
 - Windows: the first click on the tray icon after launch opens the panel.
-- Windows: Enter no longer confirms a delete or a clear. Cancel is the default button.
+- Windows: confirmations follow Recursa's theme, and Enter no longer confirms a delete or a clear.
 - A confirmation opens over the window that asked for it.
+- The view tabs hold still while a run moves from one to the next.
+- Escape closes the measurement conditions without also closing the resolver open beside them.
+- The CDN tab no longer says resolvers never answered while the earlier tests are still running.
+- When a device on your network answered for every resolver, the result says so.
 - The page you just left can be clicked in the sidebar again.
 - The "Benchmark finished" notification also appears when you have left the run's page or minimised the window.
 - Grey text on Liquid Glass and Acrylic is darker in the light theme and brighter in the dark one, so it is easier to read.

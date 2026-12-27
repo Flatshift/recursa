@@ -3371,7 +3371,6 @@ dependencies = [
  "objc2-foundation",
  "open",
  "recursa-engine",
- "rfd",
  "serde",
  "serde_json",
  "tauri",

@@ -752,6 +752,7 @@ html.glass.strip-on .view-body > .content.scroll {
   max-width: 100%;
 }
 .segmented button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -804,7 +805,6 @@ html.glass.strip-on .view-body > .content.scroll {
   scale: 1.04 1.1;
 }
 .segmented.thumb button {
-  position: relative;
   background: transparent;
   box-shadow: none;
 }
@@ -1084,6 +1084,12 @@ html.mobile .segmented button {
   border-radius: 50%;
   background: var(--accent);
   animation: live-breathe 2400ms ease-in-out infinite;
+}
+/* In a tab it sits in the side padding: it takes no room, so the tabs hold still as a run moves through them. */
+.segmented .live-dot {
+  position: absolute;
+  top: calc(50% - 3px);
+  right: 3px;
 }
 @keyframes live-breathe {
   50% {

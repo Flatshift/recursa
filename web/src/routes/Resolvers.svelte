@@ -8,6 +8,7 @@
   import { capCell } from '../lib/cells';
   import { PUBLISHED_ONLY } from '../lib/caps';
   import { HIT_SHARE, buildRows } from '../lib/verdict';
+  import { popoverOpen } from '../lib/keys';
   import { status, stateLabel, stateGlyph, localNote, elsewhereNote } from '../lib/status.svelte';
   import { TRANSPORT_LABEL, ago, documented, ms, pct } from '../lib/format';
   import Cell from '../components/Cell.svelte';
@@ -100,7 +101,7 @@
     if (!shell && app.inspect && ((e.altKey && e.metaKey) || (e.ctrlKey && e.shiftKey)) && /^Digit[1-6]$/.test(e.code)) {
       e.preventDefault();
       app.resolverView = RESOLVER_VIEWS[Number(e.code.slice(5)) - 1];
-    } else if (e.key === 'Escape' && app.inspect) app.inspect = null;
+    } else if (e.key === 'Escape' && app.inspect && !popoverOpen()) app.inspect = null;
     else selectKey(e);
   }
 
