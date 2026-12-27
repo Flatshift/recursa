@@ -2,7 +2,7 @@
 
 Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.8.1 (2026-12-27)
 
 - Linux: one command downloads and installs Recursa's command line on x86-64 and ARM64, and the same command updates it.
 - Linux: on Debian 12 or later and Ubuntu 22.04 or later, apt can install and update Recursa's command line.
