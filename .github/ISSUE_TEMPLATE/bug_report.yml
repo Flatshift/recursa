@@ -1,0 +1,68 @@
+name: Bug report
+description: Something in Recursa is broken, or a result looks wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue will be public. Before you paste text or attach a file, remove anything you don't want to share. Exports and screenshots can show your provider, your router's address and the resolvers you added.
+
+        Report security problems [privately](https://github.com/Flatshift/recursa/security/advisories/new) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1.
+        2.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Recursa version
+      description: Settings › About, or `recursa --version`.
+      placeholder: 0.8.0
+    validations:
+      required: true
+  - type: dropdown
+    id: build
+    attributes:
+      label: Which Recursa?
+      options:
+        - App
+        - Command line
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and version
+      placeholder: Windows 11 25H2, or macOS 27.3 on Apple silicon
+    validations:
+      required: true
+  - type: dropdown
+    id: network
+    attributes:
+      label: Connection
+      options:
+        - Wi-Fi
+        - Ethernet
+        - Mobile or hotspot
+        - Other or not sure
+  - type: input
+    id: path
+    attributes:
+      label: Anything between you and the internet that touches DNS?
+      placeholder: Pi-hole, a VPN, a router that redirects DNS
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or an exported run
+      description: To export a run, right-click it in the sidebar and choose Export Run as JSON.
