@@ -29,9 +29,20 @@ fn phase(id: &str) -> Option<&'static (&'static str, &'static str, &'static str,
     PHASES.iter().find(|p| p.0 == id)
 }
 
-/// Whether this terminal acts on escape codes. On Windows this also switches them on.
-pub fn escapes() -> bool {
-    anstyle_query::windows::enable_ansi_colors().unwrap_or_else(anstyle_query::term_supports_color)
+/// Whether the terminal behind `stream` acts on escape codes.
+#[cfg(not(windows))]
+pub fn escapes<S>(_stream: &S) -> bool {
+    anstyle_query::term_supports_color()
+}
+
+/// Switch on escape codes in the console behind `stream`, and whether that worked. Only this stream is touched, since
+/// the other may be going to a file.
+#[cfg(windows)]
+pub fn escapes(stream: &impl std::os::windows::io::AsRawHandle) -> bool {
+    use windows_sys::Win32::System::Console::{ENABLE_VIRTUAL_TERMINAL_PROCESSING, GetConsoleMode, SetConsoleMode};
+    let (console, mut mode) = (stream.as_raw_handle(), 0);
+    // SAFETY: the handle is this process's own open stream, and both calls refuse one that isn't a console.
+    unsafe { GetConsoleMode(console, &mut mode) != 0 && SetConsoleMode(console, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0 }
 }
 
 /// How long each phase of this run should take, in run order and ms. Mirrors `runEstimateMs` in the UI.
@@ -171,8 +182,9 @@ pub struct Progress {
 impl Progress {
     /// `quiet` is output meant for a program: it gets progress only where someone is watching.
     pub fn new(quiet: bool) -> Self {
-        let watched = std::io::stderr().is_terminal();
-        let show = if watched && escapes() {
+        let stderr = std::io::stderr();
+        let watched = stderr.is_terminal();
+        let show = if watched && escapes(&stderr) {
             Show::Live
         } else if watched || !quiet {
             Show::Plain

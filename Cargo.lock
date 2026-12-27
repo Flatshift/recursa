@@ -3360,6 +3360,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "tokio-stream",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]

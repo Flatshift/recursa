@@ -3180,6 +3180,13 @@ pub fn is_system(s: &RunState, t: &TargetInfo) -> bool {
     s.resolvers.iter().find(|r| r.id == t.resolver_id).is_some_and(|r| r.group == "system")
 }
 
+/// Whether a device on this network answered for every resolver that was measured, so the run says nothing about them.
+pub fn all_intercepted(s: &RunState) -> bool {
+    let measured: BTreeSet<u16> = s.samples.iter().map(|x| x.t).collect();
+    let mut candidates = measured.iter().map(|t| &s.targets[*t as usize]).filter(|t| !is_baseline(s, t)).peekable();
+    candidates.peek().is_some() && candidates.all(|t| t.intercepted)
+}
+
 /// One target in ranking order.
 pub struct Ranked<'a> {
     pub target: &'a TargetInfo,
@@ -3988,6 +3995,19 @@ pub(crate) mod tests {
         assert_eq!(rows[0].target.resolver_id, "system-1");
         assert_eq!(rows[2].target.resolver_id, "system-0");
         assert!(rows[2].success >= RELIABLE && !rows[2].eligible());
+    }
+
+    #[test]
+    fn a_network_that_answers_for_every_resolver_leaves_none_to_pick() {
+        let ok = |t| (t, TestKind::Cached, 0, Outcome::Ok, 0);
+        let mut s = run_with(&["google", "quad9", "cloudflare"], &[ok(0), ok(1)]);
+        assert!(!all_intercepted(&s));
+        s.targets[0].intercepted = true;
+        assert!(!all_intercepted(&s), "Quad9 answered for itself");
+        s.targets[1].intercepted = true;
+        assert!(all_intercepted(&s), "Cloudflare was never asked");
+        s.samples.clear();
+        assert!(!all_intercepted(&s));
     }
 
     #[test]
