@@ -11,7 +11,7 @@ if [ "${2:-}" != inside ]; then
   # The same package under a lower version, to update from.
   dpkg-deb -R "$1"/recursa_*.deb "$tmp/unpacked"
   sed -i 's/^Version: .*/Version: 0.0.1/' "$tmp/unpacked/DEBIAN/control"
-  dpkg-deb --root-owner-group -b "$tmp/unpacked" "$tmp/old/recursa.deb"
+  dpkg-deb --root-owner-group -b "$tmp/unpacked" "$tmp/old/recursa_0.0.1_$(dpkg --print-architecture).deb"
   for key in good bad; do
     export GNUPGHOME="$tmp/$key"
     mkdir -m 700 "$GNUPGHOME"
