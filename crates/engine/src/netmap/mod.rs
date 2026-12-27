@@ -299,7 +299,7 @@ async fn idle(app: &AppState) -> Result<(), String> {
 async fn get(app: &AppState, url: String, gzip: bool) -> Result<Vec<u8>, String> {
     const DROPS_MAX: u32 = 3;
     let mut drops = 0;
-    let client = reqwest::Client::builder()
+    let client = crate::net::https_client()
         .user_agent(concat!("recursa/", env!("CARGO_PKG_VERSION"), " (+https://recursa.app)"))
         .timeout(Duration::from_secs(600))
         .build()

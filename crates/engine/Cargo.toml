@@ -35,6 +35,9 @@ psl.workspace = true
 trippy-core.workspace = true
 trippy-privilege.workspace = true
 
+[target.'cfg(target_os = "linux")'.dependencies]
+webpki-root-certs.workspace = true
+
 [target.'cfg(windows)'.dependencies]
 # Adapters, their DNS servers and gateways (IP Helper), ICMP echoes for the link check and traces, measurement-thread priority,
 # the performance counter, the unbiased interrupt time, suspend/resume notifications and SIO_TIMESTAMPING receive stamps.

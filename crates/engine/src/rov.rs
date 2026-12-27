@@ -394,7 +394,7 @@ fn cause(e: &reqwest::Error) -> String {
 
 /// The client `probe` needs: HTTP/1.1 only, since a websocket upgrade doesn't exist on HTTP/2.
 pub fn client() -> reqwest::Client {
-    reqwest::Client::builder()
+    crate::net::https_client()
         .user_agent(crate::USER_AGENT)
         .http1_only()
         .connect_timeout(Duration::from_secs(8))

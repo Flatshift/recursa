@@ -20,10 +20,12 @@ if [ "${2:-}" != inside ]; then
   exit
 fi
 
-# Debian's image has no downloader, Fedora's has curl, and Alpine's has only BusyBox's wget.
+# Debian's image has no downloader, Fedora's has curl, and Alpine's has only BusyBox's wget. Debian stays without
+# ca-certificates, as minimal systems are, so this also checks that Recursa starts there.
 if command -v apt-get >/dev/null; then
   apt-get update -qq
-  apt-get install -y -qq curl libcap2-bin iproute2 >/dev/null
+  apt-get install -y -qq --no-install-recommends curl libcap2-bin iproute2 >/dev/null
+  [ ! -e /etc/ssl/certs/ca-certificates.crt ]
 fi
 bin="$HOME/.local/bin/recursa"
 

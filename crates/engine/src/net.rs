@@ -890,6 +890,16 @@ impl Exchanger for TcpX {
     }
 }
 
+/// The builder every HTTPS client starts from. Servers are checked against the system's certificates. A minimal Linux system
+/// may have none, and building a client then fails, so there the bundled ones are trusted too.
+pub(crate) fn https_client() -> reqwest::ClientBuilder {
+    let client = reqwest::Client::builder();
+    #[cfg(target_os = "linux")]
+    let client =
+        client.tls_certs_merge(webpki_root_certs::TLS_SERVER_ROOT_CERTS.iter().filter_map(|c| reqwest::Certificate::from_der(c).ok()));
+    client
+}
+
 fn root_store() -> rustls::RootCertStore {
     let mut roots = rustls::RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());

@@ -39,6 +39,7 @@ trippy-privilege = "=0.13.0"
 tokio = { version = "1.54.1", features = ["rt", "rt-multi-thread", "macros", "net", "time", "sync", "io-util", "signal"] }
 tokio-rustls = { version = "0.26.6", default-features = false, features = ["aws_lc_rs", "tls12"] }
 tokio-stream = { version = "0.1.19", features = ["sync"] }
+webpki-root-certs = "1.0.11"
 webpki-roots = "1.0.11"
 
 # Until the fixes are released: see patches/README.md and docs/PENDING.md.

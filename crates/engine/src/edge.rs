@@ -239,7 +239,7 @@ fn finish(res: &Resolve, you: &mut You, edges: &mut [EdgeSite]) {
 
 /// Ask the six CDNs which site serves this connection. Takes a few seconds.
 pub async fn roll_call(app: &AppState) -> RollCall {
-    let client = reqwest::Client::builder()
+    let client = crate::net::https_client()
         .user_agent(crate::USER_AGENT)
         .timeout(TIMEOUT)
         // The peer must be the host asked, not wherever it sends us.
