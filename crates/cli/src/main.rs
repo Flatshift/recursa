@@ -696,13 +696,13 @@ fn styled(code: &str, text: &str) -> String {
     }
 }
 
-/// `text` broken between words into lines of at most 88 columns.
+/// `text` broken between words into lines that fit an 80-column terminal.
 fn wrap(text: &str) -> String {
     let (mut out, mut width) = (String::new(), 0);
     for word in text.split_whitespace() {
         let n = word.chars().count();
         if width > 0 {
-            let fits = width + 1 + n <= 88;
+            let fits = width + 1 + n <= progress::WIDTH;
             out.push(if fits { ' ' } else { '\n' });
             width = if fits { width + 1 } else { 0 };
         }
@@ -715,7 +715,7 @@ fn wrap(text: &str) -> String {
 /// The answer, and under it what it rests on.
 fn print_verdict(s: &bench::RunState, verdict: &str) {
     let queries = s.samples.len();
-    println!("\n{}", styled("1", verdict));
+    println!("\n{}", styled("1", &wrap(verdict)));
     println!(
         "{}, {queries} quer{} in {}{}.\n",
         progress::scope(s),
@@ -902,10 +902,13 @@ fn print_table(s: &bench::RunState) {
     }
     if rows.iter().any(|r| r.composite.is_some()) {
         println!(
-            "\nEach test shows the median and the 95th percentile. The score is an average:\nit counts very slow answers as four times the test's median, weights cached, uncached and\nTLD 50/40/10, and adds a cost for failed queries."
+            "\n{}",
+            wrap(
+                "Each test shows the median and the 95th percentile. The score is an average: it counts very slow answers as four times the test's median, weights cached, uncached and TLD 50/40/10, and adds a cost for failed queries."
+            )
         );
         if cdn {
-            println!("cdn is the extra time per round trip to the CDN edges a resolver picks. It isn't scored.");
+            println!("{}", wrap("cdn is the extra time per round trip to the CDN edges a resolver picks. It isn't scored."));
         }
     }
     for n in &s.notes {
@@ -990,7 +993,7 @@ mod tests {
     fn long_notes_break_between_words() {
         let text = "word ".repeat(60);
         let wrapped = wrap(text.trim());
-        assert!(wrapped.lines().count() > 1 && wrapped.lines().all(|l| l.chars().count() <= 92), "{wrapped}");
+        assert!(wrapped.lines().count() > 1 && wrapped.lines().all(|l| l.chars().count() <= progress::WIDTH), "{wrapped}");
         assert_eq!(wrapped.split_whitespace().count(), 60);
     }
 }
