@@ -236,10 +236,15 @@ pub fn fit_panel(handle: AppHandle, height: f64) {
 pub fn fit_panel(_handle: AppHandle, _height: f64) {}
 
 /// Give the page the keyboard. Focusing the window isn't enough when it already has the focus itself.
+#[cfg(desktop)]
 #[tauri::command]
 pub fn focus_page(webview: tauri::Webview) {
     let _ = webview.set_focus();
 }
+
+#[cfg(mobile)]
+#[tauri::command]
+pub fn focus_page() {}
 
 /// The window takes the theme picked in Settings (`None` follows the system), so its native glass
 /// matches what the page draws on it.
