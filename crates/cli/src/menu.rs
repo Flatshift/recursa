@@ -11,8 +11,8 @@ use recursa_engine::catalog::Resolver;
 use serde_json::Value;
 use std::io::{IsTerminal, Write};
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 /// The transports, tests and checks as the commands take them, and as the menu names them.
 const TRANSPORTS: [(&str, &str); 4] = [("udp", "UDP"), ("tcp", "TCP"), ("dot", "DoT"), ("doh", "DoH")];
@@ -54,6 +54,11 @@ pub async fn open(db: Option<PathBuf>) {
         if let Ok(mut caught) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::from_raw(kind)) {
             tokio::spawn(async move {
                 caught.recv().await;
+                // Held until the end, so no command starts meanwhile and the menu doesn't go on after the one that ends.
+                let running = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
+                if let Some(pid) = *running {
+                    end(pid);
+                }
                 leave();
                 std::process::exit(code);
             });
@@ -74,6 +79,25 @@ pub async fn open(db: Option<PathBuf>) {
     }));
     let code = tokio::task::spawn_blocking(move || show(db)).await.unwrap_or(101);
     std::process::exit(code);
+}
+
+/// The process id of the command that is running, if one is.
+static RUNNING: Mutex<Option<u32>> = Mutex::new(None);
+
+/// End the running command, and give it a second to put the terminal back.
+#[cfg(unix)]
+fn end(pid: u32) {
+    let pid = pid as libc::pid_t;
+    // SAFETY: these only signal a process, and signal 0 only asks whether it is there.
+    unsafe {
+        libc::kill(pid, libc::SIGTERM);
+        for _ in 0..50 {
+            if libc::kill(pid, 0) != 0 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    }
 }
 
 /// Whether the menu's own screen is up. It isn't while a command's output is waiting to be read.
@@ -174,9 +198,16 @@ fn fold(text: &str, cols: usize) -> Vec<String> {
 /// Run one command where its output stays, and wait to go back. Returns whether to.
 fn run(line: &str, args: &[String], paint: Paint) -> bool {
     println!("{}\n", paint.on(DIM, line));
-    match std::env::current_exe().and_then(|exe| std::process::Command::new(exe).args(args).status()) {
-        Ok(_) => {}
-        Err(e) => eprintln!("Couldn't start it: {e}"),
+    let started = {
+        let mut running = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
+        let child = std::env::current_exe().and_then(|exe| std::process::Command::new(exe).args(args).spawn());
+        *running = child.as_ref().ok().map(|c| c.id());
+        child
+    };
+    let ended = started.and_then(|mut child| child.wait());
+    *RUNNING.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    if let Err(e) = ended {
+        eprintln!("Couldn't start it: {e}");
     }
     println!("\n{}", paint.on(DIM, "Press Enter for the menu, or q to quit."));
     if enable_raw_mode().is_err() {
@@ -936,10 +967,23 @@ impl Setup {
             "Choose at least one transport."
         } else if self.tests == [false; 3] {
             "Choose at least one test."
-        } else if self.targets(&chosen) == 0 {
-            "None of these resolvers has an IPv6 address."
-        } else {
+        } else if self.targets(&chosen) > 0 {
             return None;
+        } else {
+            let family = match self.family {
+                Family::V4 => "IPv4",
+                Family::V6 => "IPv6",
+                Family::Both => "IP",
+            };
+            let reachable = |r: &&Resolver| {
+                self.family != Family::V6 && r.primary(false).is_some() || self.family != Family::V4 && r.primary(true).is_some()
+            };
+            if !chosen.iter().any(reachable) {
+                return Some(format!("None of these resolvers has an {family} address."));
+            }
+            let names: Vec<_> = TRANSPORTS.iter().zip(self.transports).filter(|t| t.1).map(|(t, _)| t.1).collect();
+            let over = if self.family == Family::V6 { " over IPv6" } else { "" };
+            return Some(format!("None of these resolvers offers {}{over}.", names.join(" or ")));
         };
         Some(problem.into())
     }
@@ -1228,6 +1272,18 @@ mod tests {
         // The blocking checks go when capabilities do, and with CDN gone too only speed is left.
         assert_eq!(command(press(&mut menu(), "⏎↓↓↓↓↓↓ ↓↓↓↓ s")), "run --latency-only");
         assert_eq!(command(press(&mut menu(), "⏎↓↓↓↓↓↓↓↓↓ s")), "run --checks capabilities,malware,ads,adult,cdn");
+    }
+
+    #[test]
+    fn a_run_with_nothing_to_measure_says_what_is_missing() {
+        let mut m = menu();
+        let system = m.resolvers.iter().find(|r| address(r) == "192.168.1.1").unwrap().id.clone();
+        m.setup.resolvers = [system].into();
+        assert_eq!(m.setup.problem(&m.resolvers), None);
+        m.setup.transports = [false, false, true, true];
+        assert_eq!(m.setup.problem(&m.resolvers).unwrap(), "None of these resolvers offers DoT or DoH.");
+        m.setup.family = Family::V6;
+        assert_eq!(m.setup.problem(&m.resolvers).unwrap(), "None of these resolvers has an IPv6 address.");
     }
 
     #[test]
