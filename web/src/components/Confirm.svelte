@@ -11,23 +11,23 @@
 
 {#if confirmation.open}
   {@const q = confirmation.open}
-  <!-- Closing it any other way than its buttons (Escape) is a no. -->
+  <!-- Its buttons close it, so the focus goes back to what opened it. Closing it any other way (Escape) is a no. -->
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <dialog
     role="alertdialog"
     aria-labelledby="confirm-title"
     aria-describedby="confirm-body"
-    onclose={() => confirmation.answer(false)}
+    onclose={(e) => confirmation.answer(e.currentTarget.returnValue === 'yes')}
     onkeydown={onKey}
     {@attach (el) => el.showModal()}
   >
     <h2 id="confirm-title">{q.title}</h2>
     {#if q.body}<p id="confirm-body">{q.body}</p>{/if}
-    <footer>
+    <form method="dialog">
       <!-- First, so it has the focus and Enter changes nothing. -->
-      <button type="button" class="btn sm" onclick={() => confirmation.answer(false)}>Cancel</button>
-      <button type="button" class={['btn sm', q.tone]} onclick={() => confirmation.answer(true)}>{q.ok}</button>
-    </footer>
+      <button class="btn sm">Cancel</button>
+      <button class={['btn sm', q.tone]} value="yes">{q.ok}</button>
+    </form>
   </dialog>
 {/if}
 
@@ -52,7 +52,7 @@
     font-size: var(--t-sm);
     color: var(--ink-2);
   }
-  footer {
+  form {
     display: flex;
     justify-content: flex-end;
     gap: 8px;

@@ -1157,7 +1157,7 @@ pub(crate) fn run(h: &RunHandle, cfg: &RunConfig, selected: &[Resolver], deps: &
     }
     // A public resolver whose answers come from a device on this network would lend its name to that device's figures.
     let caught = h.with(|s| {
-        bench::judge_hops(s, answered.iter().map(|v| v.iter().flat_map(|(_, ttls)| ttls.iter().copied()).collect()).collect());
+        bench::judge_hops(s, answered.iter().map(|v| vec![v.iter().flat_map(|(_, ttls)| ttls.iter().copied()).collect()]).collect());
         s.targets
             .iter()
             .filter(|t| t.intercepted)

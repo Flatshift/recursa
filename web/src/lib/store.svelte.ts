@@ -1,4 +1,4 @@
-import { api, confirmAction, desktop, mac, mobile, notifyDone, onDesktop, saveExport, setCaps, streamRun, windowTheme, type RunStream } from './api';
+import { api, confirmAction, desktop, mac, mobile, notifyDone, onDesktop, saveExport, setCaps, shell, streamRun, windowTheme, type RunStream } from './api';
 import { flushSync } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 import { MIN_PICK } from './extended';
@@ -788,9 +788,9 @@ class AppState {
     for (const h of held) this.#apply(h.ev, h.id, true);
   }
 
-  /** Tell the user a run finished while they were in another app. */
+  /** Tell the user a run finished while they were in another app. The Settings window follows the run too, and leaves this to the main one. */
   #announceDone(status: string, n: number) {
-    if (document.hasFocus()) return;
+    if (document.hasFocus() || (shell && this.route.name === 'settings')) return;
     const title = status === 'cancelled' ? 'Benchmark stopped' : 'Benchmark finished';
     notifyDone(title, `Results for ${n} resolver${n === 1 ? '' : 's'} are ready.`);
   }
