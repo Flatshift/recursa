@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="20" role="img" aria-label="License: GPL-3.0">
+  <title>License: GPL-3.0</title>
+  <clipPath id="r"><rect width="100" height="20" rx="3"/></clipPath>
+  <g clip-path="url(#r)">
+    <path fill="#555" d="M0 0h50v20H0z"/>
+    <path fill="#0969da" d="M50 0h50v20H50z"/>
+  </g>
+  <g fill="#fff" text-anchor="middle" font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="11">
+    <text x="25" y="14" textLength="40">License</text>
+    <text x="75" y="14" textLength="42">GPL-3.0</text>
+  </g>
+</svg>
