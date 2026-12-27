@@ -15,7 +15,7 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 - Builds made on Windows show their build date.
 - When a device on your network answers plain DNS, those rows stay out of the ranking during a run and after you stop one early. A stopped run shows the warning too.
 - When a device on your network answered for every resolver, the result says so.
-- Recursa now detects a device on your network that answers only the names it has cached.
+- Recursa now detects a device on your network that answers cached names itself and passes other lookups on.
 - An Extended run leaves out resolvers whose plain DNS is answered by a device on your network, and names them.
 - The estimated run time is closer to how long a run takes.
 - The CDN tab no longer says resolvers never answered while the earlier tests are still running.
