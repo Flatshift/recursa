@@ -122,7 +122,7 @@
     {#if frozen}<span class="mark">Recorded</span>{/if}
     <span class="where">
       {#if v}
-        <span>{v.ipv4 ?? v.ipv6 ?? 'unknown'}</span>
+        <span class="addr">{v.ipv4 ?? v.ipv6 ?? 'unknown'}</span>
         {#if v.network?.asn}<span class="dim net">AS{v.network.asn} <span class="name">{netName(v.network)}</span></span>{:else if v.ipv4 ?? v.ipv6}<span class="dim net">network unknown</span>{/if}
       {:else}
         <span class="dim">Finding vantage…</span>
@@ -368,8 +368,15 @@
   .where > * {
     flex-shrink: 0;
   }
-  .where > .net {
+  /* With the network's name gone the address gives way too, and says so: a cut address reads as a different one. */
+  .where > .addr {
     flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .where > .net {
+    flex-shrink: 1000;
     min-width: 7ch;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -434,18 +441,22 @@
     font-weight: 600;
   }
   /* Narrow windows drop the least useful details first; alerts and flags always stay. */
-  @container (width < 1020px) {
+  @container (width < 1120px) {
     .minor {
       display: none;
     }
   }
-  @container (width < 760px) {
-    .net .name,
+  @container (width < 900px) {
     .full {
       display: none;
     }
     .short {
       display: inline;
+    }
+  }
+  @container (width < 760px) {
+    .net .name {
+      display: none;
     }
   }
   .tight {
