@@ -6,6 +6,8 @@ use crate::board::{self, ACCENT, BOLD, DIM, GREEN, Paint};
 use recursa_engine::bench::{self, Mode, RunConfig, RunHandle, RunState, TestKind};
 use std::cmp::Ordering;
 use std::io::{IsTerminal, Write};
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError, mpsc};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -71,31 +73,215 @@ pub fn size(stream: &impl std::os::windows::io::AsRawHandle) -> Option<(usize, u
     ok.then(|| (side(b.srWindow.Left, b.srWindow.Right), side(b.srWindow.Top, b.srWindow.Bottom)))
 }
 
-/// A signal that would end or pause the process with the chart's screen still up.
-pub enum Signal {
-    /// `kill`, or a program such as `timeout`.
-    Quit,
-    /// Ctrl-Z.
-    Pause,
+/// Whether the terminal is this run's to draw on, not that of a shell which has it in the background.
+#[cfg(unix)]
+fn foreground() -> bool {
+    // SAFETY: both calls only read a process group. The first fails where stderr isn't the controlling terminal.
+    let owner = unsafe { libc::tcgetpgrp(libc::STDERR_FILENO) };
+    owner < 0 || owner == unsafe { libc::getpgrp() }
 }
 
-/// Wait for `signal`. Windows has neither.
-pub async fn caught(signal: Signal) {
+#[cfg(not(unix))]
+fn foreground() -> bool {
+    true
+}
+
+/// Whether the terminal writes typed keys on the screen: set it, and return whether that changed anything.
+#[cfg(unix)]
+fn echo(on: bool) -> bool {
+    // SAFETY: a termios is plain integers, and the calls fill it in or fail.
+    unsafe {
+        let mut t: libc::termios = std::mem::zeroed();
+        if !foreground() || libc::tcgetattr(libc::STDERR_FILENO, &mut t) != 0 || (t.c_lflag & libc::ECHO != 0) == on {
+            return false;
+        }
+        t.c_lflag ^= libc::ECHO;
+        libc::tcsetattr(libc::STDERR_FILENO, libc::TCSANOW, &t) == 0
+    }
+}
+
+/// A Windows console writes typed keys only while a program reads them.
+#[cfg(not(unix))]
+fn echo(_on: bool) -> bool {
+    false
+}
+
+/// Drop the keys typed so far, which the shell would otherwise read as a command.
+fn drop_keys() {
     #[cfg(unix)]
-    {
-        use tokio::signal::unix::{SignalKind, signal as listen};
-        let kind = match signal {
-            Signal::Quit => SignalKind::terminate(),
-            Signal::Pause => SignalKind::from_raw(libc::SIGTSTP),
-        };
-        if let Ok(mut s) = listen(kind) {
-            s.recv().await;
-            return;
+    if foreground() {
+        // SAFETY: the call touches no memory.
+        unsafe { libc::tcflush(libc::STDERR_FILENO, libc::TCIFLUSH) };
+    }
+    #[cfg(windows)]
+    // SAFETY: neither call touches memory, and the second refuses a handle that isn't a console.
+    unsafe {
+        use windows_sys::Win32::System::Console::{FlushConsoleInputBuffer, GetStdHandle, STD_INPUT_HANDLE};
+        FlushConsoleInputBuffer(GetStdHandle(STD_INPUT_HANDLE));
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Shown {
+    Nothing,
+    /// One line, with the cursor at its start.
+    Line,
+    /// The chart, on its own screen.
+    Chart,
+}
+
+/// What this run has on the terminal.
+struct Screen {
+    shown: Shown,
+    /// Whether the chart turned off the writing of typed keys, which many terminals also send for the mouse wheel.
+    muted: bool,
+}
+
+/// Held by whoever writes to the terminal, so that a signal or a crash can take down what is there.
+static SCREEN: Mutex<Screen> = Mutex::new(Screen { shown: Shown::Nothing, muted: false });
+/// Set while the process is about to end or stop: nothing more is drawn.
+static AWAY: AtomicBool = AtomicBool::new(false);
+
+fn screen() -> MutexGuard<'static, Screen> {
+    SCREEN.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The codes that make way for `to`. Both ends of the chart's screen clear what they leave, for a terminal that has only
+/// the one screen.
+fn codes(from: Shown, to: Shown) -> &'static str {
+    match (from, to) {
+        (Shown::Chart, Shown::Chart) => "",
+        (_, Shown::Chart) => "\r\x1b[J\x1b[?1049h",
+        (Shown::Chart, _) => "\x1b[H\x1b[J\x1b[?1049l",
+        (Shown::Line, Shown::Nothing) => "\r\x1b[J",
+        _ => "",
+    }
+}
+
+impl Screen {
+    /// Write `text`, which shows `to`.
+    fn write(&mut self, to: Shown, text: &str) {
+        let from = std::mem::replace(&mut self.shown, to);
+        if to == Shown::Chart && from != to {
+            self.muted = echo(false);
+        }
+        let mut e = std::io::stderr().lock();
+        let _ = e.write_all((codes(from, to).to_owned() + text).as_bytes()).and_then(|()| e.flush());
+        if from == Shown::Chart && to != from {
+            drop_keys();
+            if std::mem::take(&mut self.muted) {
+                echo(true);
+            }
         }
     }
-    #[cfg(not(unix))]
-    let _ = signal;
-    std::future::pending().await
+
+    fn leave(&mut self) {
+        if self.shown != Shown::Nothing {
+            self.write(Shown::Nothing, "");
+        }
+    }
+}
+
+/// How long to wait for a terminal that takes no text before going on without it.
+const PATIENCE: Duration = Duration::from_millis(300);
+
+/// Give the terminal back before the process ends or stops. The thread that draws may hold the screen, stuck on a
+/// terminal paused with Ctrl-S, so this waits on a thread of its own and then lets the terminal go on.
+fn give_back() {
+    AWAY.store(true, SeqCst);
+    let (done, wait) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut screen = screen();
+        if AWAY.load(SeqCst) {
+            screen.leave();
+        }
+        let _ = done.send(());
+    });
+    if wait.recv_timeout(PATIENCE).is_err() {
+        #[cfg(unix)]
+        if foreground() {
+            // SAFETY: neither call touches memory. Linux undoes a Ctrl-S only after a stop of the program's own.
+            unsafe {
+                libc::tcflow(libc::STDERR_FILENO, libc::TCOOFF);
+                libc::tcflow(libc::STDERR_FILENO, libc::TCOON);
+            }
+        }
+        let _ = wait.recv_timeout(PATIENCE);
+    }
+}
+
+/// From here on, whatever ends or stops the process gives the terminal back first, and a crash reports itself there. The
+/// signals have tasks of their own, since the caller's may be waiting to write. `quit` ends the process with a code.
+pub fn watch(quit: impl Fn(i32) + Clone + Send + 'static) {
+    let report = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        // The thread that crashed may be the one holding the screen, so this doesn't wait for it for ever.
+        let give_up = Instant::now() + PATIENCE;
+        let mut held = loop {
+            match SCREEN.try_lock() {
+                Ok(screen) => break Some(screen),
+                Err(TryLockError::Poisoned(e)) => break Some(e.into_inner()),
+                Err(TryLockError::WouldBlock) if Instant::now() > give_up => break None,
+                Err(TryLockError::WouldBlock) => std::thread::sleep(Duration::from_millis(5)),
+            }
+        };
+        if let Some(screen) = &mut held {
+            screen.leave();
+        }
+        report(info);
+    }));
+
+    #[cfg(unix)]
+    for (number, code) in [(libc::SIGTERM, Some(143)), (libc::SIGQUIT, Some(131)), (libc::SIGTSTP, None)] {
+        use tokio::signal::unix::{SignalKind, signal};
+        if ignored(number) {
+            continue;
+        }
+        let Ok(mut caught) = signal(SignalKind::from_raw(number)) else { continue };
+        let quit = quit.clone();
+        tokio::spawn(async move {
+            while caught.recv().await.is_some() {
+                give_back();
+                match code {
+                    Some(code) => quit(code),
+                    None => stop_here(),
+                }
+                AWAY.store(false, SeqCst);
+            }
+        });
+    }
+    #[cfg(windows)]
+    if let Ok(mut caught) = tokio::signal::windows::ctrl_break() {
+        tokio::spawn(async move {
+            caught.recv().await;
+            give_back();
+            quit(130);
+        });
+    }
+}
+
+/// Whether whoever started this process told it to ignore the signal, as a script does for what it runs in the background.
+#[cfg(unix)]
+fn ignored(signal: i32) -> bool {
+    // SAFETY: a sigaction is plain data, and the call fills it in or fails.
+    unsafe {
+        let mut now: libc::sigaction = std::mem::zeroed();
+        libc::sigaction(signal, std::ptr::null(), &mut now) == 0 && now.sa_sigaction == libc::SIG_IGN
+    }
+}
+
+/// Do what Ctrl-Z does to a program that doesn't catch it: stop until told to go on, unless there is no shell to say so.
+#[cfg(unix)]
+fn stop_here() {
+    // SAFETY: a sigaction is plain data, zero is a valid one with no flags, and the handler taken out is put back.
+    unsafe {
+        let (mut default, mut ours): (libc::sigaction, libc::sigaction) = (std::mem::zeroed(), std::mem::zeroed());
+        default.sa_sigaction = libc::SIG_DFL;
+        if libc::sigaction(libc::SIGTSTP, &default, &mut ours) == 0 {
+            libc::raise(libc::SIGTSTP);
+            libc::sigaction(libc::SIGTSTP, &ours, std::ptr::null_mut());
+        }
+    }
 }
 
 /// How long each phase of this run should take, in run order and ms. Mirrors `runEstimateMs` in the UI.
@@ -340,8 +526,6 @@ impl Progress {
             return;
         }
         if full != self.full {
-            // Both ends clear what they leave, for a terminal that has only the one screen.
-            self.out += if full { "\r\x1b[J\x1b[?1049h" } else { "\x1b[H\x1b[J\x1b[?1049l" };
             self.full = full;
             self.drawn.clear();
         }
@@ -364,12 +548,38 @@ impl Progress {
     }
 
     fn flush(&mut self) {
-        let mut e = std::io::stderr().lock();
-        let _ = e.write_all(std::mem::take(&mut self.out).as_bytes()).and_then(|()| e.flush());
+        let mut screen = screen();
+        if self.out.is_empty() || AWAY.load(SeqCst) {
+            return;
+        }
+        let shown = if self.full {
+            Shown::Chart
+        } else if self.drawn.iter().any(|l| !l.is_empty()) {
+            Shown::Line
+        } else {
+            Shown::Nothing
+        };
+        screen.write(shown, &std::mem::take(&mut self.out));
+    }
+
+    /// Whether the run is in the background of a terminal that would show it live. Someone is typing there, so nothing is
+    /// drawn, and a chart still up is taken down.
+    fn background(&self) -> bool {
+        let away = self.show == Show::Live && !foreground();
+        if away {
+            let mut screen = screen();
+            if screen.shown == Shown::Chart {
+                screen.leave();
+            }
+        }
+        away
     }
 
     /// Before the run, and until it knows its targets: nothing to count yet.
     pub fn checking(&mut self) {
+        if self.background() {
+            return;
+        }
         self.draw("Checking your network".into());
         self.flush();
     }
@@ -394,6 +604,13 @@ impl Progress {
     /// Catch up with the run. The state is let go before the chart is worked out and before anything is written: neither
     /// a long run's samples nor a terminal that is slow to take the text may hold up the run.
     pub fn update(&mut self, h: &RunHandle) {
+        if self.background() {
+            return;
+        }
+        if screen().shown == Shown::Nothing {
+            // Nothing is up yet, or a pause or a crash took it down.
+            self.drawn.clear();
+        }
         let size = size(&std::io::stderr()).unwrap_or_default();
         if self.size != size {
             // The terminal has moved or cut off some of what it showed.
@@ -533,18 +750,11 @@ impl Progress {
 
     /// Clear what was drawn for whatever is printed next.
     pub fn clear(&mut self) {
+        if self.background() {
+            return;
+        }
         self.draw(String::new());
         self.flush();
-    }
-
-    /// Ctrl-Z was pressed: give the terminal back, then pause as it asked. The next update draws again.
-    pub fn pause(&mut self) {
-        self.clear();
-        #[cfg(unix)]
-        // SAFETY: this stops the process until it is told to go on, and touches no memory.
-        unsafe {
-            libc::raise(libc::SIGSTOP);
-        }
     }
 }
 
@@ -601,13 +811,22 @@ mod tests {
         p.draw("Checking".into());
         p.out.clear();
         p.put(vec!["one".into(), "two".into()], true);
-        assert_eq!(p.out, "\r\x1b[J\x1b[?1049h\x1b[H\x1b[?7lone\x1b[K\ntwo\x1b[K\x1b[J\r\x1b[?7h");
+        assert_eq!(p.out, "\x1b[H\x1b[?7lone\x1b[K\ntwo\x1b[K\x1b[J\r\x1b[?7h");
         p.out.clear();
         p.put(vec!["one".into()], true);
         assert_eq!(p.out, "\x1b[H\x1b[?7lone\x1b[K\x1b[J\r\x1b[?7h");
         p.out.clear();
         p.draw("line".into());
-        assert_eq!(p.out, "\x1b[H\x1b[J\x1b[?1049l\r\x1b[?7lline\x1b[K\x1b[J\r\x1b[?7h");
+        assert_eq!(p.out, "\r\x1b[?7lline\x1b[K\x1b[J\r\x1b[?7h");
+    }
+
+    #[test]
+    fn whatever_is_shown_makes_way_for_the_next() {
+        use Shown::{Chart, Line, Nothing};
+        assert_eq!(codes(Line, Chart), "\r\x1b[J\x1b[?1049h");
+        assert_eq!([codes(Chart, Line), codes(Chart, Nothing)], ["\x1b[H\x1b[J\x1b[?1049l"; 2]);
+        assert_eq!(codes(Line, Nothing), "\r\x1b[J");
+        assert_eq!([codes(Chart, Chart), codes(Line, Line), codes(Nothing, Line)], [""; 3]);
     }
 
     #[test]
