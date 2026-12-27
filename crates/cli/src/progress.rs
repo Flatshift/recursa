@@ -1,7 +1,9 @@
-//! What `recursa run` says on stderr while it measures: one line redrawn in place where someone is watching a terminal,
-//! and a plain line per finished phase everywhere else.
+//! What `recursa run` says on stderr while it measures: a live chart where someone is watching a terminal with room for
+//! it, one line redrawn in place in a smaller one, and a plain line per finished phase everywhere else.
 
+use crate::board::{self, ACCENT, BOLD, DIM, GREEN, Paint};
 use recursa_engine::bench::{self, Mode, RunConfig, RunHandle, RunState, TestKind};
+use std::cmp::Ordering;
 use std::io::{IsTerminal, Write};
 use std::time::{Duration, Instant};
 
@@ -10,6 +12,8 @@ pub const TICK: Duration = Duration::from_millis(100);
 /// How often a phase still running says so where the line can't be redrawn.
 const PLAIN_EVERY: Duration = Duration::from_secs(30);
 pub const WIDTH: usize = 79;
+/// The shortest terminal the live chart fits, with a few resolvers in it.
+const ROWS: usize = 20;
 
 /// A phase's id, its name, what it is doing and what to say when it ends without a result to show.
 const PHASES: [(&str, &str, &str, &str); 10] = [
@@ -43,6 +47,26 @@ pub fn escapes(stream: &impl std::os::windows::io::AsRawHandle) -> bool {
     let (console, mut mode) = (stream.as_raw_handle(), 0);
     // SAFETY: the handle is this process's own open stream, and both calls refuse one that isn't a console.
     unsafe { GetConsoleMode(console, &mut mode) != 0 && SetConsoleMode(console, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0 }
+}
+
+/// The columns and rows of the terminal behind `stream`.
+#[cfg(not(windows))]
+pub fn size(stream: &impl std::os::fd::AsRawFd) -> Option<(usize, usize)> {
+    // SAFETY: a winsize is four integers, and the call fills it in or fails.
+    let mut w: libc::winsize = unsafe { std::mem::zeroed() };
+    let ok = unsafe { libc::ioctl(stream.as_raw_fd(), libc::TIOCGWINSZ, &mut w) } == 0;
+    (ok && w.ws_col > 0).then_some((w.ws_col.into(), w.ws_row.into()))
+}
+
+/// The columns and rows of the console window behind `stream`.
+#[cfg(windows)]
+pub fn size(stream: &impl std::os::windows::io::AsRawHandle) -> Option<(usize, usize)> {
+    use windows_sys::Win32::System::Console::{CONSOLE_SCREEN_BUFFER_INFO, GetConsoleScreenBufferInfo};
+    // SAFETY: the struct is plain integers, and the call fills it in or refuses a handle that isn't a console.
+    let mut b: CONSOLE_SCREEN_BUFFER_INFO = unsafe { std::mem::zeroed() };
+    let ok = unsafe { GetConsoleScreenBufferInfo(stream.as_raw_handle(), &mut b) } != 0;
+    let side = |from: i16, to: i16| usize::try_from(i32::from(to) - i32::from(from) + 1).unwrap_or(0);
+    ok.then(|| (side(b.srWindow.Left, b.srWindow.Right), side(b.srWindow.Top, b.srWindow.Bottom)))
 }
 
 /// How long each phase of this run should take, in run order and ms. Mirrors `runEstimateMs` in the UI.
@@ -102,6 +126,15 @@ pub fn span(ms: f64) -> String {
     }
 }
 
+/// The run's mode, as its first line and its summary name it.
+pub fn mode(c: &RunConfig) -> &'static str {
+    match c.mode {
+        Mode::Accurate => "Accurate test",
+        Mode::Quick => "Quick test",
+        Mode::Extended => "Extended test",
+    }
+}
+
 /// "6 resolvers over UDP and DoT".
 pub fn scope(s: &RunState) -> String {
     let mut how: Vec<String> = Vec::new();
@@ -158,9 +191,21 @@ fn outcome(s: &RunState, id: &str) -> String {
     }
 }
 
+/// The rows `lines` take up in a terminal `cols` wide, which wraps what it shows again when it is made narrower.
+fn height(lines: &[String], cols: usize) -> usize {
+    let width = |l: &String| {
+        // Without the escape codes: each runs from ESC to its `m`.
+        l.split('\x1b')
+            .enumerate()
+            .map(|(i, p)| if i == 0 { p } else { p.split_once('m').map_or("", |p| p.1) }.chars().count())
+            .sum::<usize>()
+    };
+    lines.iter().map(|l| width(l).div_ceil(cols.max(1)).max(1)).sum()
+}
+
 #[derive(PartialEq)]
 enum Show {
-    /// One line, redrawn.
+    /// Redrawn in place.
     Live,
     /// A line at a time.
     Plain,
@@ -179,6 +224,17 @@ pub struct Progress {
     now: Option<(String, f64)>,
     said: Instant,
     stopping: bool,
+    /// The terminal's columns and rows.
+    size: (usize, usize),
+    /// The lines on screen that the next [`Progress::draw`] replaces.
+    drawn: Vec<String>,
+    /// Where the chart ends, in ms. The one printed at the end keeps it.
+    pub axis: f64,
+    /// How much of the progress bar is full, which never goes back when an estimate changes.
+    part: f64,
+    /// The answer, once the speed tests are done, and the value of `read` it was worked out at: each step after them can
+    /// change it.
+    verdict: Option<(String, usize)>,
 }
 
 impl Progress {
@@ -193,19 +249,39 @@ impl Progress {
         } else {
             Show::Nothing
         };
-        Progress { show, out: String::new(), plan: vec![], read: 0, now: None, said: Instant::now(), stopping: false }
+        Progress {
+            show,
+            out: String::new(),
+            plan: vec![],
+            read: 0,
+            now: None,
+            said: Instant::now(),
+            stopping: false,
+            size: (0, 0),
+            drawn: vec![],
+            axis: 0.0,
+            part: 0.0,
+            verdict: None,
+        }
     }
 
-    /// Redraw the line. Line wrap is off while it draws, so a narrow terminal cuts it short instead of filling up.
-    fn draw(&mut self, text: &str) {
-        if self.show == Show::Live {
-            self.out += &format!("\r\x1b[?7l{text}\x1b[K\x1b[?7h");
+    /// Replace what was last drawn. Line wrap is off meanwhile, so a narrow terminal cuts a line short instead of
+    /// filling up, and the cursor ends at the start of the last line, where a `^C` does no harm.
+    fn draw(&mut self, lines: Vec<String>) {
+        if self.show != Show::Live || lines == self.drawn {
+            return;
         }
+        let above = height(&self.drawn[..self.drawn.len().saturating_sub(1)], self.size.0);
+        if above > 0 {
+            self.out += &format!("\x1b[{above}A");
+        }
+        self.out += &format!("\r\x1b[?7l{}\x1b[K\x1b[J\r\x1b[?7h", lines.join("\x1b[K\n"));
+        self.drawn = lines;
     }
 
     /// Print a line that stays.
     fn say(&mut self, text: &str) {
-        self.draw("");
+        self.draw(vec![]);
         if self.show != Show::Nothing {
             self.out += text;
             self.out.push('\n');
@@ -219,13 +295,16 @@ impl Progress {
 
     /// Before the run, and until it knows its targets: nothing to count yet.
     pub fn checking(&mut self) {
-        self.draw("Checking your network");
+        self.draw(vec!["Checking your network".into()]);
         self.flush();
     }
 
     fn start(&mut self, s: &RunState) {
         let c = &s.config;
         self.plan = estimates(c, s.resolvers.len(), s.targets.len());
+        if self.charts(s) {
+            return;
+        }
         let what = if c.mode == Mode::Extended {
             format!("{} lookups each", c.samples)
         } else {
@@ -240,8 +319,71 @@ impl Progress {
     /// Catch up with the run. The state is let go before anything is written: a terminal that is slow to take the
     /// text must not hold up a measurement.
     pub fn update(&mut self, h: &RunHandle) {
+        self.size = size(&std::io::stderr()).unwrap_or_default();
         self.read_state(&h.state());
         self.flush();
+        // The verdict redraws the samples thousands of times, so it is worked out on a copy.
+        if self.show == Show::Live && self.followed_up() && self.verdict.as_ref().is_none_or(|v| v.1 != self.read) {
+            let s = h.state().clone();
+            self.verdict = Some((crate::verdict(&s), self.read));
+        }
+    }
+
+    /// Whether to draw the chart: the Extended test has no figures until it ends, and a small terminal has no room.
+    fn charts(&self, s: &RunState) -> bool {
+        self.show == Show::Live && s.config.mode != Mode::Extended && self.size.0 >= board::NARROW && self.size.1 >= ROWS
+    }
+
+    /// Whether the speed tests are over and what follows them is under way.
+    fn followed_up(&self) -> bool {
+        self.now.as_ref().is_some_and(|(id, _)| matches!(id.as_str(), "path" | "probes" | "cdn" | "intel"))
+    }
+
+    /// The whole live view: what is being run, how far it is, the chart, and the answer once there is one.
+    fn board(&mut self, s: &RunState, id: &str, elapsed: f64, left: f64) -> Vec<String> {
+        let paint = Paint(!anstyle_query::no_color());
+        let &(_, name, doing, _) = phase(id).unwrap_or(&PHASES[0]);
+        let title = format!(", {}, {} queries each", scope(s), s.config.samples);
+        let mut top = paint.on(BOLD, mode(&s.config)) + &title;
+        let hint = "   Ctrl-C ends it early";
+        if mode(&s.config).len() + title.chars().count() + hint.len() <= WIDTH {
+            top += &paint.on(DIM, hint);
+        }
+
+        let now = self.plan.iter().position(|p| p.0 == id).unwrap_or(0);
+        let steps = self.plan.iter().enumerate().filter(|(_, p)| !matches!(p.0, "setup" | "warmup")).map(|(i, p)| {
+            let step = phase(p.0).and_then(|p| p.1.split(' ').next()).unwrap_or("");
+            match i.cmp(&now) {
+                Ordering::Less => format!("{} {step}", paint.on(GREEN, "✓")),
+                Ordering::Equal => paint.on(ACCENT, "▸ ") + &paint.on(BOLD, step),
+                Ordering::Greater => paint.on(DIM, &format!("· {step}")),
+            }
+        });
+        let steps = steps.collect::<Vec<_>>().join("   ");
+
+        self.part = self.part.max(elapsed / (elapsed + left).max(1.0));
+        let full = (self.part * 48.0) as usize;
+        let time = match left {
+            // One slow answer decides how long this takes, so its pace says nothing about the time left.
+            _ if id == "intel" => String::new(),
+            ..3000.0 => ", almost done".into(),
+            _ => format!(", about {} left", clock(left)),
+        };
+        let bar = paint.on(ACCENT, &"━".repeat(full)) + &paint.on(DIM, &"─".repeat(48 - full));
+        let mut lines = vec![top, String::new(), format!("  {steps}"), format!("  {bar}  {}{time}", clock(elapsed)), String::new()];
+
+        let mut end = Vec::new();
+        if let Some((v, _)) = self.verdict.as_ref().filter(|_| self.followed_up()) {
+            end.push(String::new());
+            end.extend(crate::wrap(v).lines().map(|l| paint.on(BOLD, l)));
+            end.push(paint.on(DIM, &format!("Speed tests are done. {}{}.", doing[..1].to_uppercase(), &doing[1..])));
+        }
+        let running = s.config.tests.iter().copied().find(|t| t.key() == id);
+        // Besides the rows, the chart has a caption, a header and a key.
+        let most = self.size.1.saturating_sub(lines.len() + end.len() + 3);
+        lines.extend(board::chart(s, running, &mut self.axis, self.size.0, most, &format!("{name}: {doing}"), paint));
+        lines.extend(end);
+        lines
     }
 
     /// A line for each phase that has ended, and the one under way.
@@ -260,19 +402,26 @@ impl Progress {
             }
             if let Some((was, from)) = self.now.take() {
                 let name = phase(&was).map_or("", |p| p.1);
-                self.say(&format!("  {name:<14}{:>10}  {}", span(*at as f64 - from), outcome(s, &was)));
+                if !self.charts(s) {
+                    self.say(&format!("  {name:<14}{:>10}  {}", span(*at as f64 - from), outcome(s, &was)));
+                }
             }
             self.now = known.then(|| (id.clone(), *at as f64));
             self.said = Instant::now();
         }
-        let Some((id, from)) = &self.now else { return };
+        let Some((id, from)) = self.now.clone() else { return };
         let elapsed = (bench::now_ms() - s.started_at) as f64;
-        let text = line(id, s.done, s.total, elapsed, left(&self.plan, id, elapsed - from, s.done, s.total));
+        let left = left(&self.plan, &id, elapsed - from, s.done, s.total);
+        if self.charts(s) {
+            let lines = self.board(s, &id, elapsed, left);
+            return self.draw(lines);
+        }
+        let text = line(&id, s.done, s.total, elapsed, left);
         if self.show == Show::Plain && self.said.elapsed() >= PLAIN_EVERY {
             self.said = Instant::now();
             self.say(&text);
         }
-        self.draw(&text);
+        self.draw(vec![text]);
     }
 
     /// Ctrl-C was pressed: say so whatever the output is for, since someone is there.
@@ -282,9 +431,9 @@ impl Progress {
         eprintln!("\nStopping. Press Ctrl-C again to quit without the results.");
     }
 
-    /// Clear the line for whatever is printed next.
+    /// Clear what was drawn for whatever is printed next.
     pub fn clear(&mut self) {
-        self.draw("");
+        self.draw(vec![]);
         self.flush();
     }
 }
@@ -292,6 +441,7 @@ impl Progress {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use recursa_engine::bench::TargetInfo;
 
     #[test]
     fn time_left_follows_the_phases_own_pace_once_a_tenth_is_done() {
@@ -329,6 +479,32 @@ mod tests {
             "  Cached        ████░░░░░░░░  36%  133/360  0:24 elapsed, about 0:41 left"
         );
         assert_eq!(line("intel", 2, 3, 17_000.0, 3000.0), "  Network intel ████████░░░░  66%  2/3  0:17 elapsed");
+    }
+
+    #[test]
+    fn a_redraw_starts_where_the_last_one_did() {
+        let mut p = Progress::new(true);
+        (p.show, p.size) = (Show::Live, (80, 24));
+        p.draw(vec!["one".into(), "\x1b[1mtwo\x1b[0m".into(), "three".into()]);
+        p.out.clear();
+        p.draw(vec!["one".into()]);
+        assert_eq!(p.out, "\x1b[2A\r\x1b[?7lone\x1b[K\x1b[J\r\x1b[?7h");
+        assert_eq!(height(&["\x1b[2m1234567890\x1b[0m".into(), String::new()], 5), 3);
+    }
+
+    #[test]
+    fn the_live_view_fits_its_terminal() {
+        let mut s = crate::board::tests::run(&[("Near", &[Some(10); 4]), ("Far", &[Some(40); 4])]);
+        s.targets = s.targets.iter().cycle().take(30).cloned().enumerate().map(|(idx, t)| TargetInfo { idx, ..t }).collect();
+        let mut p = Progress::new(true);
+        (p.show, p.size, p.read) = (Show::Live, (80, 24), 3);
+        p.plan = estimates(&s.config, 30, 30);
+        for id in ["setup", "warmup", "uncached", "path", "intel"] {
+            p.now = Some((id.into(), 0.0));
+            p.verdict = Some(("word ".repeat(30), 3));
+            let lines = p.board(&s, id, 9000.0, 30_000.0);
+            assert!(height(&lines, 80) <= 24, "{id}: {lines:#?}");
+        }
     }
 
     #[test]
