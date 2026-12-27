@@ -253,3 +253,8 @@ jobs:
   windows-installer:
     if: github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/windows-installer.yml
+
+  # The Linux binaries, installed and run on several distributions; on manual runs only, like the installers.
+  linux-binary:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/linux-binary.yml

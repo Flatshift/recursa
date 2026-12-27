@@ -8,7 +8,7 @@ A recursive DNS resolver benchmark that measures from **your** computer. It comp
 Quad9, OpenDNS, Control D, NextDNS, DNS4EU, …), your system or ISP resolver, and any custom server. It
 covers latency, what each resolver actually does, how well it maps you onto CDNs, and how reliable it is.
 
-**[Download for macOS or Windows](https://github.com/Flatshift/recursa/releases/latest)**, or see [Install](#install).
+**[Download for macOS, Windows or Linux](https://github.com/Flatshift/recursa/releases/latest)**, or see [Install](#install).
 
 ![A finished benchmark in Recursa: the pick for this network and why, with fastest answers, cache, fresh lookups, CDN edges, protection, privacy and steadiness](docs/images/overview.png)
 
@@ -35,7 +35,7 @@ the CDN servers each resolver returns.
 ## Install
 
 Download the app from the [Releases page](https://github.com/flatshift/recursa/releases). It runs on macOS 13 or later and
-on Windows. The command line builds and is tested on Linux too, but there is no Linux download: build it yourself, as below.
+on Windows. On Linux, Recursa is a command line that opens the same interface in your browser.
 
 * **macOS** (`Recursa_<version>_universal.dmg`, Apple silicon and Intel): open the DMG and drag Recursa to Applications.
   The app is Developer ID signed and notarized by Apple, so it opens without a warning.
@@ -44,6 +44,16 @@ on Windows. The command line builds and is tested on Linux too, but there is no 
   installs for the current user and needs no administrator rights. The installers are not yet signed with a
   certificate, so Windows warns once. When SmartScreen appears, choose **More info**, then
   **Run anyway**. The ARM installer has not been tested on an ARM computer.
+
+* **Linux** (x86-64 and ARM64, any distribution): run this as your own user.
+
+  ```bash
+  curl -fsSL https://github.com/Flatshift/recursa/releases/latest/download/install.sh | sh
+  ```
+
+  It checks the download against the release's checksums and puts `recursa` in `~/.local/bin`. Then `recursa` opens the
+  interface in your browser, and `recursa run` benchmarks in the terminal. To let it trace routes, run
+  `sudo setcap cap_net_raw+ep ~/.local/bin/recursa`, again after each update. To remove Recursa, delete that file.
 
 To update, install the newer version over the old one; your runs and settings stay. While Recursa is open it asks GitHub
 once a day for the number of the latest release and shows a link when yours is older. GitHub sees your public address and
@@ -222,7 +232,8 @@ too. The opened link stops working after two minutes if no page used it.
 ### Data
 
 A SQLite database lives in the OS application-data directory (`~/Library/Application Support/Recursa/recursa.db` on
-macOS, `%LOCALAPPDATA%\net.morisette.recursa\recursa.db` on Windows), shared by the app and the CLI. Use `--db` to put it somewhere else. On macOS and Linux the folders Recursa
+macOS, `%LOCALAPPDATA%\net.morisette.recursa\recursa.db` on Windows, `~/.local/share/Recursa/recursa.db` on Linux),
+shared by the app and the CLI. Use `--db` to put it somewhere else. On macOS and Linux the folders Recursa
 creates for it are private to your user (0700), and the default folder is made private if an older version left it
 open. Only one process measures at a time: a run waits briefly for a monitoring cycle in another process and refuses
 if another run is in progress, and only one process records monitoring for a given database.
@@ -236,7 +247,7 @@ if another run is in progress, and only one process records monitoring for a giv
   and restart Recursa. Answers without a stamp are timed in userspace, loopback answers always are, and the
   Method page says which applied and how to change it. The Windows link check times each echo in userspace, and
   reports only how late its own ticks ran, not loopback echoes or interface counters.
-* Tracing a route needs CAP_NET_RAW or root on Linux; macOS and Windows run it as the user.
+* Tracing a route needs CAP_NET_RAW or root on Linux ([Install](#install) has the command); macOS and Windows run it as the user.
   Without it, the path check times handshakes only.
 * On a network with only IPv6, resolvers without an IPv6 address can't be measured: Recursa doesn't look for a NAT64
   gateway to reach them through. Recursa has not been tested on such a network yet.

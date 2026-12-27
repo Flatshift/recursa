@@ -112,8 +112,12 @@ jobs:
     needs: check
     uses: ./.github/workflows/windows-installer.yml
 
+  linux:
+    needs: check
+    uses: ./.github/workflows/linux-binary.yml
+
   release:
-    needs: [macos, windows]
+    needs: [macos, windows, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -127,6 +131,7 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
+          cp tools/install.sh dist/
           (cd dist && sha256sum * > SHA256SUMS)
           # The CHANGELOG section for this version, without its heading.
           awk -v v="${TAG#v}" '/^## /{p = index($0, "## " v " ") == 1 || $0 == "## " v; next} p' CHANGELOG.md > notes.md
