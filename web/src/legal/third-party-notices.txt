@@ -13,7 +13,7 @@ that builds them reduces names to registrable domains with the Public Suffix Lis
 (https://mozilla.org/MPL/2.0/).
 
 -------------------------------------------------------------------------------
-MIT: 341 packages
+MIT: 347 packages
 -------------------------------------------------------------------------------
 
   @tauri-apps/api 2.13.0 (npm)
@@ -74,6 +74,7 @@ MIT: 341 packages
   bzip2 0.6.1
       Copyright (c) 2014-2025 Alex Crichton and Contributors
   camino 1.2.6
+  caps 0.5.6
   cargo-platform 0.3.3
   cargo_metadata 0.23.1
   cfb 0.14.0
@@ -278,6 +279,10 @@ MIT: 341 packages
       Copyright (c) 2022-2025 The RustCrypto Project Developers
   ipnet 2.12.3
       Copyright 2017 Juniper Networks, Inc.
+  is-docker 0.2.0
+      Copyright (c) 2023 Sean Larkin
+  is-wsl 0.4.0
+      Copyright (c) 2023 Sean Larkin
   is_terminal_polyfill 1.70.2
       Copyright (c) Individual contributors
   itertools 0.14.0
@@ -322,6 +327,8 @@ MIT: 341 packages
       Copyright (c) 2014 Carl Lerche and other MIO contributors
   muda 0.22.3
       Copyright (c) 2022-2022 Tauri Programme within The Commons Conservancy
+  musl libc
+      Copyright © 2005-2020 Rich Felker, et al.
   new_debug_unreachable 1.0.6
       Copyright (c) 2015 Jonathan Reem
   nix 0.29.0
@@ -362,6 +369,8 @@ MIT: 341 packages
       Copyright (c) Individual contributors
   open 5.4.5
       Copyright © `2015` `Sebastian Thiel`
+  openssl-probe 0.2.2
+      Copyright (c) 2014 Alex Crichton
   ordered-stream 0.2.1
   os_info 3.15.0
       Copyright (c) 2017 Stanislav Tkach
@@ -422,6 +431,8 @@ MIT: 341 packages
       Copyright (c) 2018 pyros2097
   rustc-hash 2.1.5
   rustls 0.23.49
+      Copyright (c) 2016 Joseph Birr-Pixton <jpixton@gmail.com>
+  rustls-native-certs 0.8.5
       Copyright (c) 2016 Joseph Birr-Pixton <jpixton@gmail.com>
   rustls-pki-types 1.16.0
       Copyright (c) 2023 Dirkjan Ochtman <dirkjan@ochtman.nl>

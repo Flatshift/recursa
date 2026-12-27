@@ -25,8 +25,9 @@ TARGETS = [
     "x86_64-pc-windows-msvc",
     "aarch64-pc-windows-msvc",
 ]
-# Workspace packages that build something we distribute.
-SHIPPED = {"recursa", "recursa-desktop"}
+LINUX = ["x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"]
+# What we distribute: workspace packages, and the platforms each set is built for. Linux gets the CLI only.
+SHIPPED = [({"recursa", "recursa-desktop"}, TARGETS), ({"recursa"}, LINUX)]
 # npm packages whose code or files end up in web/dist.
 NPM = ["svelte", "esm-env", "@tauri-apps/api"]
 # For a choice of licenses ("MIT OR Apache-2.0"), use the first we can, in this order.
@@ -55,14 +56,19 @@ def read(path):
 
 
 def cargo_packages():
+    """Every crate linked into something we distribute, once."""
+    return sorted({p for names, targets in SHIPPED for p in linked(names, targets)})
+
+
+def linked(names, targets):
     cmd = ["cargo", "metadata", "--format-version", "1", "--locked", "--manifest-path", str(ROOT / "Cargo.toml")]
-    for t in TARGETS:
+    for t in targets:
         cmd += ["--filter-platform", t]
     # Cargo writes UTF-8 whatever the locale; text mode alone would decode in the system code page (cp1252 on Windows).
     meta = json.loads(subprocess.run(cmd, check=True, capture_output=True, text=True, encoding="utf-8").stdout)
     pkgs = {p["id"]: p for p in meta["packages"]}
     nodes = {n["id"]: n for n in meta["resolve"]["nodes"]}
-    todo = [i for i in meta["workspace_members"] if pkgs[i]["name"] in SHIPPED]
+    todo = [i for i in meta["workspace_members"] if pkgs[i]["name"] in names]
     seen = set(todo)
     while todo:
         for dep in nodes[todo.pop()]["deps"]:
@@ -126,6 +132,8 @@ def main():
     entries = [(n, v, l, d, "crate") for n, v, l, d in cargo_packages()] + [(n, v, l, d, "npm") for n, v, l, d in npm_packages()]
     # The Rust standard library is linked into every binary.
     entries.append(("Rust standard library", "", "MIT OR Apache-2.0", None, "std"))
+    # The Linux binaries are static, so they carry the C library too.
+    entries.append(("musl libc", "", "MIT", None, "musl"))
     # The UI's typeface ships from web/src/fonts, not from an npm package.
     entries.append(("Recursive (font)", "", "OFL-1.1", ROOT / "web/src/fonts", "font"))
     for name, version, expr, folder, kind in sorted(entries, key=lambda e: (e[0].lower(), e[1])):
@@ -151,6 +159,8 @@ def main():
         copyright = sorted({l.strip() for t in texts for l in t.splitlines() if COPYRIGHT_LINE.match(l)})
         if kind == "std":
             copyright = ["Copyright (c) The Rust Project Contributors"]
+        if kind == "musl":
+            copyright = ["Copyright © 2005-2020 Rich Felker, et al."]
         key = (lic, body_key(body))
         g = groups.setdefault(key, {"license": lic, "body": strip_copyright(body), "members": []})
         g["members"].append((label, copyright))
