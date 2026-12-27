@@ -1,8 +1,7 @@
 # Recursa
 
-[![Latest release](https://img.shields.io/github/v/release/Flatshift/recursa)](https://github.com/Flatshift/recursa/releases/latest)
 [![CI](https://github.com/Flatshift/recursa/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Flatshift/recursa/actions/workflows/ci.yml)
-[![License: GPL-3.0](https://img.shields.io/github/license/Flatshift/recursa)](LICENSE)
+[![License: GPL-3.0](docs/images/license.svg)](LICENSE)
 
 A recursive DNS resolver benchmark that measures from **your** computer. It compares public resolvers (Cloudflare, Google,
 Quad9, OpenDNS, Control D, NextDNS, DNS4EU, …), your system or ISP resolver, and any custom server. It
