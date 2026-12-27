@@ -45,15 +45,25 @@ on Windows. On Linux, Recursa is a command line that opens the same interface in
   certificate, so Windows warns once. When SmartScreen appears, choose **More info**, then
   **Run anyway**. The ARM installer has not been tested on an ARM computer.
 
-* **Linux** (x86-64 and ARM64, any distribution): run this as your own user.
+* **Linux** (x86-64 and ARM64): on Debian 12 or later and Ubuntu 22.04 or later, add the apt repository. Later
+  updates arrive with `sudo apt upgrade`.
+
+  ```bash
+  sudo curl -fsSLo /etc/apt/sources.list.d/recursa.sources https://flatshift.github.io/recursa/recursa.sources
+  sudo apt update && sudo apt install recursa
+  ```
+
+  On any other distribution, or without root, run this as your own user:
 
   ```bash
   curl -fsSL https://github.com/Flatshift/recursa/releases/latest/download/install.sh | sh
   ```
 
-  It checks the download against the release's checksums and puts `recursa` in `~/.local/bin`. Then `recursa` opens the
-  interface in your browser, and `recursa run` benchmarks in the terminal. To let it trace routes, run
-  `sudo setcap cap_net_raw+ep ~/.local/bin/recursa`, again after each update. To remove Recursa, delete that file.
+  The script checks the download against the release's checksums and puts `recursa` in `~/.local/bin`. To let that copy
+  trace routes, run `sudo setcap cap_net_raw+ep ~/.local/bin/recursa`, again after each update. To remove it, delete the
+  file.
+
+  Either way, `recursa` opens the interface in your browser, and `recursa run` benchmarks in the terminal.
 
 To update, install the newer version over the old one; your runs and settings stay. While Recursa is open it asks GitHub
 once a day for the number of the latest release and shows a link when yours is older. GitHub sees your public address and
