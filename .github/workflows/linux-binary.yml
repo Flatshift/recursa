@@ -1,7 +1,7 @@
 name: Linux binary
 
 # The command line for x86-64 and ARM64, each uploaded as an artifact. Linked statically against musl, so one file runs
-# on any distribution. Called by ci.yml (manual runs) and release.yml (tag pushes).
+# on any distribution, and packed as a .deb too. Called by ci.yml (manual runs) and release.yml (tag pushes).
 on:
   workflow_call:
 
@@ -18,9 +18,11 @@ jobs:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-musl
             arch: x86_64
+            deb: amd64
           - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-musl
             arch: arm64
+            deb: arm64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -35,8 +37,8 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: ${{ matrix.target }}
-      - name: musl compiler
-        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: musl compiler and apt tools
+        run: sudo apt-get update && sudo apt-get install -y musl-tools apt-utils
       - name: Interface
         working-directory: web
         run: |
@@ -48,10 +50,13 @@ jobs:
           mkdir dist
           tar -czf dist/recursa-linux-${{ matrix.arch }}.tar.gz --owner=0 --group=0 \
             -C "$PWD" LICENSE -C "$PWD/target/${{ matrix.target }}/release" recursa
+          tools/deb.sh "target/${{ matrix.target }}/release/recursa" ${{ matrix.deb }} dist
       - name: Install and run on Debian, Fedora and Alpine
         run: tools/linux-check.sh dist
+      - name: Install with apt on Debian and Ubuntu
+        run: tools/apt-check.sh dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: recursa-linux-${{ matrix.arch }}
-          path: dist/*.tar.gz
+          path: dist/*
           if-no-files-found: error

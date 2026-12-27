@@ -1,0 +1,40 @@
+name: apt repository
+
+# Publishing a release puts its .deb packages in the signed apt repository on GitHub Pages, in place of the last ones.
+# Secret: APT_SIGNING_KEY (the armored private key), held by the github-pages environment, which only v* tags can use.
+on:
+  release:
+    types: [released]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Tools
+        run: sudo apt-get update && sudo apt-get install -y apt-utils
+      - name: Repository
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          gh release download "$TAG" --pattern '*_amd64.deb' --dir debs
+          gh release download "$TAG" --pattern '*_arm64.deb' --dir debs
+          echo "$APT_SIGNING_KEY" | gpg --batch --import
+          tools/apt-repo.sh debs site
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
