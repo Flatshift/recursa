@@ -137,6 +137,7 @@ pub fn run() {
             ipc::get_login,
             ipc::set_login,
             ipc::set_theme,
+            ipc::focus_page,
             ipc::context_menu,
             ipc::copy_text,
             ipc::menu_command

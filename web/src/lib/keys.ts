@@ -108,10 +108,11 @@ export function tabStep(key: string, i: number, n: number): number | null {
 export function onTabKey(e: KeyboardEvent) {
   if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
   const tab = (e.target as HTMLElement).closest<HTMLElement>('[role="tab"]');
-  const tabs = [...(tab?.closest('[role="tablist"]')?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [])];
+  const tabs = [...(tab?.closest('[role="tablist"]')?.querySelectorAll<HTMLElement>('[role="tab"]:not([inert] *)') ?? [])];
   const to = tab && tabStep(e.key, tabs.indexOf(tab), tabs.length);
   if (to == null) return;
   e.preventDefault();
   tabs[to].focus();
+  tabs[to].scrollIntoView({ block: 'nearest', inline: 'nearest' });
   tabs[to].click();
 }

@@ -236,6 +236,11 @@ export function notifyDone(title: string, body: string) {
   if (desktop) invoke('notify', { title, body }).catch(() => {});
 }
 
+/** Windows app only: give the page the keyboard back once a file chooser closes, which leaves it on the window's frame. */
+export function focusPage() {
+  if (shell && !mac) invoke('focus_page').catch(() => {});
+}
+
 /** Desktop only: the window's own appearance follows the theme, so native glass matches the page. */
 export function windowTheme(theme: 'system' | 'light' | 'dark') {
   if (desktop) invoke('set_theme', { theme: theme === 'system' ? null : theme }).catch(() => {});

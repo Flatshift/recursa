@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api, confirmAction } from '../lib/api';
+  import { api, confirmAction, focusPage } from '../lib/api';
   import { app } from '../lib/store.svelte';
   import Icon from './Icon.svelte';
 
@@ -105,6 +105,7 @@
     const input = e.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
+    focusPage();
     if (!file) return;
     try {
       // A long file is read from the top, cut back to its last whole line.
@@ -240,7 +241,7 @@
       <div class="import">
         <label class="btn sm file">
           Import CSV or text file…
-          <input type="file" accept=".csv,.tsv,.txt,.list,.hosts,text/csv,text/tab-separated-values,text/plain" onchange={importFile} />
+          <input type="file" accept=".csv,.tsv,.txt,.list,.hosts,text/csv,text/tab-separated-values,text/plain" onchange={importFile} oncancel={focusPage} />
         </label>
         <p class="hint">
           A CSV with a domain column, a ranked list such as Tranco’s, a hosts file, or one name per line. It replaces the list, up to
