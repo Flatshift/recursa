@@ -36,7 +36,9 @@ fn main() {
     }
     println!("cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH");
     let commit = run("git", &["rev-parse", "--short=7", "HEAD"]).filter(|s| !s.is_empty());
-    let dirty = run("git", &["status", "--porcelain", "--untracked-files=no"]).is_some_and(|s| !s.is_empty());
+    // `git status` can call a file changed when only its line endings differ, as a build leaves one on Windows. This
+    // compares contents, and exits with 1 for a difference.
+    let dirty = Command::new("git").args(["diff", "--quiet", "HEAD"]).output().is_ok_and(|o| o.status.code() == Some(1));
     // SOURCE_DATE_EPOCH pins the stamp for reproducible builds. Windows has no `date` command, so there the stamp is in UTC.
     let when = match std::env::var("SOURCE_DATE_EPOCH").ok().and_then(|e| e.parse().ok()) {
         Some(e) => utc(e),

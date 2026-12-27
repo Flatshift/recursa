@@ -1,3 +1,3 @@
-# The window-state plugin's build script rewrites these with LF. Checked out as CRLF on Windows, they would then count as
-# changed and mark every build "+dirty".
+# The window-state plugin's build script rewrites these, with LF or mixed line endings. This makes Git compare them as LF
+# whatever core.autocrlf says, so a build doesn't count as a change and mark itself "+dirty".
 patches/tauri-plugin-window-state/permissions/** text eol=lf
