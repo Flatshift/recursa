@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { app } from './lib/store.svelte';
   import { desktop, mac, mobile, nativeCommand, shell } from './lib/api';
-  import { menuShortcut, NATIVE_COMMANDS, shortcut } from './lib/keys';
+  import { menuShortcut, NATIVE_COMMANDS, onTabKey, shortcut } from './lib/keys';
   import Sidebar from './components/Sidebar.svelte';
   import Toolbar from './components/Toolbar.svelte';
   import InstrumentStrip from './components/InstrumentStrip.svelte';
@@ -139,6 +139,7 @@
 </script>
 
 <svelte:window bind:innerWidth={width} onstorage={onStorage} onfocus={onFocus} oncontextmenu={onContext} onkeydown={onShortcut} />
+<svelte:document onkeydown={onTabKey} />
 
 {#if app.route.name === 'panel'}
   <Panel />
