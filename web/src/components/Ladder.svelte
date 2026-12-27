@@ -377,7 +377,7 @@
           </span>
           <span class="who">
             <span class="name"
-              ><b>{r.target.provider}</b> {r.target.variant}{#if multi}<TransportChip t={r.target.transport} v6={r.target.family === 'v6'} />{/if}</span
+              ><span class="ntext"><b>{r.target.provider}</b> {r.target.variant}</span>{#if multi}<TransportChip t={r.target.transport} v6={r.target.family === 'v6'} />{/if}</span
             >
             <span class="sub mono">
               <!-- The baseline chip rides on the address line: beside a long name such as "Pi Hole system resolver" it cut the name off. -->
@@ -523,12 +523,16 @@
     grid-template-columns: var(--lcol) minmax(0, 1fr) var(--tcol) var(--ncol);
     align-items: center;
   }
+  /* Pinned to the pane's top edge, above its 22px padding (14px on a phone), so no row shows through the gap. */
   .axis {
     position: sticky;
-    top: 0;
+    top: -22px;
     z-index: 2;
     background: var(--surface);
     border-bottom: 1px solid var(--rule);
+  }
+  :global(html.mobile) .axis {
+    top: -14px;
   }
   .axis text {
     font-size: var(--t-2xs);
@@ -632,12 +636,22 @@
     min-width: 0;
     line-height: 1.3;
   }
+  /* A long name gives way before the transport badge does. */
   .name {
+    display: flex;
+    align-items: baseline;
+    min-width: 0;
     font-size: var(--t-sm);
+    color: var(--ink-2);
+  }
+  .name > :global(.tchip) {
+    flex: none;
+  }
+  .ntext {
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    color: var(--ink-2);
   }
   .name b {
     color: var(--ink);
