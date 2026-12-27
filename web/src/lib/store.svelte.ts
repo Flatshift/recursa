@@ -486,7 +486,7 @@ class AppState {
       const n = this.draft.resolvers.length;
       const through = n === 1 ? 'the selected resolver' : `each of the ${n} selected resolvers`;
       const msg = `Run the live threat test? It looks up about 20 real malware hosts through ${through}. Security tools on your network may flag the lookups.`;
-      if (!(await confirmAction(msg, 'Start run'))) return;
+      if (!(await confirmAction(msg, 'Start run', 'primary'))) return;
     }
     this.saveDraft();
     // Extended compares two to four resolvers, over UDP on IPv4, and runs none of the other checks.

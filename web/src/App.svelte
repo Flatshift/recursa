@@ -7,6 +7,7 @@
   import Toolbar from './components/Toolbar.svelte';
   import InstrumentStrip from './components/InstrumentStrip.svelte';
   import MenuHost from './components/MenuHost.svelte';
+  import Confirm from './components/Confirm.svelte';
   import Tooltip from './components/Tooltip.svelte';
   import Setup from './components/Setup.svelte';
   import RunView from './routes/RunView.svelte';
@@ -223,6 +224,7 @@
 {/if}
 
 <MenuHost />
+<Confirm />
 <Tooltip />
 
 {#if app.toast}

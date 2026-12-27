@@ -594,6 +594,18 @@ mod taskbar {
 #[cfg(any(target_os = "macos", windows))]
 const PANEL_GAP: f64 = 6.0;
 
+/// How long a new panel's WebView2 takes to start, and to take the focus from the window as it does.
+#[cfg(windows)]
+const PANEL_SETTLES: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// Whether `w` is the window in front. Its own focus doesn't tell: the WebView inside holds that.
+#[cfg(windows)]
+fn in_front(w: &WebviewWindow) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+    // SAFETY: no arguments; the handle is only compared.
+    w.hwnd().is_ok_and(|h| h.0 as isize == unsafe { GetForegroundWindow() } as isize)
+}
+
 /// When the panel last lost focus, or (Windows) a double click on the icon opened the window. A click on the icon while
 /// the panel is open blurs (hides) it first and then arrives as a click; that click must close the panel, not open it
 /// again. Likewise the release that ends a double click must not bring the panel back over the window it opened.
@@ -672,13 +684,24 @@ fn build_panel(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let p = w.clone();
     #[cfg(windows)]
     let built = std::time::Instant::now();
+    // A click elsewhere in that first second is ignored below and sends no second event, so look once it is over.
+    #[cfg(windows)]
+    {
+        let p = w.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(PANEL_SETTLES);
+            if p.is_visible().unwrap_or(false) && !in_front(&p) {
+                let _ = p.hide();
+            }
+        });
+    }
     w.on_window_event(move |event| {
         if let tauri::WindowEvent::Focused(false) = event
             && p.is_visible().unwrap_or(false)
         {
             // A new WebView2 takes the focus from the window as it starts, which is no click elsewhere.
             #[cfg(windows)]
-            if built.elapsed() < std::time::Duration::from_secs(1) {
+            if built.elapsed() < PANEL_SETTLES {
                 return;
             }
             *PANEL_BLURRED.lock().unwrap() = Some(std::time::Instant::now());

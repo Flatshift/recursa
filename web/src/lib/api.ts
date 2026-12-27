@@ -4,6 +4,7 @@
 
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { confirmation } from './confirm.svelte';
 import { shortcut } from './keys';
 import type { Caps } from './types';
 
@@ -212,8 +213,10 @@ export async function saveExport(runId: string, format: 'csv' | 'json'): Promise
   return null;
 }
 
-/** Ask before a destructive action. `ok` labels the confirming button where the platform allows. */
-export async function confirmAction(message: string, ok: string): Promise<boolean> {
+/** Ask before a destructive action, or a `primary` one that needs a yes. `ok` labels the confirming button where the
+ *  platform allows. The Windows app draws its own dialog: the system's ignores the theme. */
+export async function confirmAction(message: string, ok: string, tone: 'danger' | 'primary' = 'danger'): Promise<boolean> {
+  if (shell && !mac) return confirmation.ask(message, ok, tone);
   if (desktop) return invoke<boolean>('confirm', { message, ok }).catch(() => false);
   return window.confirm(message);
 }

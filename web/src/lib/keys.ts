@@ -88,3 +88,6 @@ export function menuShortcut(e: Press): string | undefined {
   }
   return undefined;
 }
+
+/** A popover is open, so Escape is its own: it closes that and nothing under it. Tooltips don't count. */
+export const popoverOpen = () => !!document.querySelector('[popover="auto"]:popover-open');

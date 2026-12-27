@@ -13,9 +13,7 @@ use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::{AppHandle, State, WebviewWindow};
 #[cfg(desktop)]
 use tauri::{Emitter, Manager};
-use tauri_plugin_dialog::DialogExt;
-#[cfg(not(windows))]
-use tauri_plugin_dialog::{MessageDialogButtons, MessageDialogKind};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tokio::sync::broadcast::error::RecvError;
 
 #[cfg(desktop)]
@@ -91,8 +89,7 @@ pub fn unsubscribe(streams: State<'_, Streams>, id: u32) {
 }
 
 /// Ask before something destructive. WKWebView has no `window.confirm`, so this is a
-/// native alert sheet instead, on the window that asks.
-#[cfg(not(windows))]
+/// native alert sheet instead, on the window that asks. On Windows the page draws its own (Confirm.svelte).
 #[tauri::command]
 pub async fn confirm(window: WebviewWindow, message: String, ok: String) -> bool {
     let dialog = window
@@ -107,22 +104,6 @@ pub async fn confirm(window: WebviewWindow, message: String, ok: String) -> bool
         let _ = tx.send(yes);
     });
     rx.await.unwrap_or(false)
-}
-
-/// Windows makes the first button the default, so Cancel goes first and Enter deletes nothing. The dialog plugin can't
-/// be used for that: it reports Escape as a press of the second button.
-#[cfg(windows)]
-#[tauri::command]
-pub async fn confirm(window: WebviewWindow, message: String, ok: String) -> bool {
-    let answer = rfd::AsyncMessageDialog::new()
-        .set_title("Recursa")
-        .set_description(message)
-        .set_level(rfd::MessageLevel::Warning)
-        .set_buttons(rfd::MessageButtons::OkCancelCustom("Cancel".into(), ok.clone()))
-        .set_parent(&window)
-        .show()
-        .await;
-    answer == rfd::MessageDialogResult::Custom(ok)
 }
 
 /// Save a run through the native save panel. Returns the file name, or null if cancelled.

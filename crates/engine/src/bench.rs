@@ -2072,6 +2072,10 @@ fn run_phase(h: &RunHandle, test: TestKind, xs: &mut [Option<Box<dyn Exchanger>>
                 json!({"type": "samples", "samples": batch, "done": s.done, "total": s.total})
             });
             batch.clear();
+            // A device here that answers only cached names passes the warm-up, so it is judged as its answers come in.
+            if h.with(rejudge_hops) {
+                h.emit_targets();
+            }
         };
         loop {
             match srx.recv_timeout(Duration::from_millis(100)) {
@@ -2568,6 +2572,14 @@ pub(crate) fn judge_hops(s: &mut RunState, ttls: Vec<Vec<u8>>) {
             && answered_on_lan(Some(nearest), system.contains(t.resolver_id.as_str()), port53_intercepted);
         t.hops = Some(if t.intercepted { nearest } else { median });
     }
+}
+
+/// Judge the hops of the answers so far. Whether that changed which targets are flagged.
+fn rejudge_hops(s: &mut RunState) -> bool {
+    let flags = |s: &RunState| s.targets.iter().map(|t| t.intercepted).collect::<Vec<_>>();
+    let before = flags(s);
+    judge_hops(s, answer_ttls(s));
+    flags(s) != before
 }
 
 /// Whether a target's address is of the same family (IPv4 or IPv6) as `path`. An address that doesn't parse is not.
@@ -4008,8 +4020,8 @@ pub(crate) mod tests {
         s.samples[0].h = 64;
         s.samples[1].h = 55;
         s.targets[2].intercepted = true;
-        let ttls = answer_ttls(&s);
-        judge_hops(&mut s, ttls);
+        assert!(rejudge_hops(&mut s), "Google's flag is new");
+        assert!(!rejudge_hops(&mut s), "nothing changed since");
         assert_eq!(s.targets.iter().map(|t| t.intercepted).collect::<Vec<_>>(), [true, false, true]);
         assert_eq!(s.targets.iter().map(|t| t.hops).collect::<Vec<_>>(), [Some(0), Some(9), None]);
     }

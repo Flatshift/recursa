@@ -152,6 +152,7 @@ export const confirmLive = () =>
   confirmAction(
     'Check live feeds looks up real malicious hosts. Security tools on the network may flag the lookups or block this device. The names go only over DoT or DoH, or plain DNS to your own resolver on this network.',
     'Check Live Feeds',
+    'primary',
   );
 
 /** What a running check is doing, for its section's status line. */

@@ -705,6 +705,26 @@ describe('verdict: Best protection', () => {
   });
 });
 
+describe('verdict: nothing to recommend', () => {
+  const run = fakeRun([
+    { id: 'a', provider: 'A', ms: { cached: same(20, 1) } },
+    { id: 'b', provider: 'B', ms: { cached: [] }, timeouts: 20 },
+  ]);
+
+  it('blames the resolvers when one of them failed by itself', () => {
+    run.targets[0].intercepted = true;
+    run.targets[1].intercepted = false;
+    const v = verdict(run, buildRows(run));
+    expect(v.sentence).toBe('No resolver answered reliably enough to recommend.');
+    expect(v.detail).toContain('or was intercepted');
+  });
+
+  it('blames the network when it answered for every one', () => {
+    for (const t of run.targets) t.intercepted = true;
+    expect(verdict(run, buildRows(run)).sentence).toBe('Your network answered for every resolver, so there is none to recommend.');
+  });
+});
+
 describe('rank: tiers mirror ranked() in bench.rs', () => {
   it('sorts an all-timeout row below an intercepted one, and a dropped target with the unreliable', () => {
     const run = fakeRun([

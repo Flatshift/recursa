@@ -29,13 +29,13 @@
   });
   const slot = $derived(new Map(run.resolvers.map((r, i) => [r.id, i])));
   const lookups = $derived(run.cdn_lookups ?? {});
-  // The engine leaves out a resolver that answered none of the earlier tests.
-  const skipped = $derived(new Set(resolvers.filter((r) => !answered(run, r.id)).map((r) => r.id)));
   const timing = $derived(run.cdn_timing);
   const best = $derived(timing?.best ?? {});
   const silent = $derived(new Set(silentEdges(timing)));
   const stage = $derived(run.phase === 'intel' && run.cdn ? 'name' : run.phase !== 'cdn' ? 'wait' : timing ? 'time' : 'ask');
   const timed = $derived(stage === 'time' || stage === 'name');
+  // The engine leaves out a resolver that answered none of the earlier tests. While those run, none is out yet.
+  const skipped = $derived(new Set(stage === 'wait' ? [] : resolvers.filter((r) => !answered(run, r.id)).map((r) => r.id)));
 
   const finished = $derived(Object.values(lookups).filter((l) => l.finished).length);
   const names = $derived(Object.values(lookups).reduce((n, l) => n + Object.values(l.cells ?? {}).reduce((m, c) => m + c.ok.length, 0), 0));
