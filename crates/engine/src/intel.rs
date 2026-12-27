@@ -152,7 +152,7 @@ fn feed_hosts(text: &str) -> impl Iterator<Item = String> + '_ {
 
 impl Intel {
     pub fn new(store: Arc<Store>, measuring: Arc<AtomicBool>, system: Arc<RwLock<Vec<IpAddr>>>) -> Self {
-        let http = reqwest::Client::builder()
+        let http = crate::net::https_client()
             .user_agent(crate::USER_AGENT)
             .timeout(Duration::from_secs(12))
             .connect_timeout(Duration::from_secs(3))

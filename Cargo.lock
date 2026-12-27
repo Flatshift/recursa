@@ -3412,6 +3412,7 @@ dependencies = [
  "tokio-rustls",
  "trippy-core",
  "trippy-privilege",
+ "webpki-root-certs",
  "webpki-roots",
  "windows-sys 0.101.0",
 ]
