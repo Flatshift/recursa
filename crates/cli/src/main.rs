@@ -902,7 +902,7 @@ fn print_table(s: &bench::RunState) {
     }
     if rows.iter().any(|r| r.composite.is_some()) {
         println!(
-            "\nEach test shows the median and the 95th percentile. The score weights cached, uncached\nand TLD 50/40/10 and adds a cost for failed queries."
+            "\nEach test shows the median and the 95th percentile. The score is an average:\nit counts very slow answers as four times the test's median, weights cached, uncached and\nTLD 50/40/10, and adds a cost for failed queries."
         );
         if cdn {
             println!("cdn is the extra time per round trip to the CDN edges a resolver picks. It isn't scored.");

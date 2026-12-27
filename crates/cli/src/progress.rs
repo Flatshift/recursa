@@ -119,6 +119,8 @@ pub fn scope(s: &RunState) -> String {
 fn line(id: &str, done: u32, total: u32, elapsed: f64, left: f64) -> String {
     let Some(&(_, name, doing, _)) = phase(id) else { return String::new() };
     let time = match left {
+        // One slow answer decides how long this takes, so its pace says nothing about the time left.
+        _ if id == "intel" => format!("{} elapsed", clock(elapsed)),
         ..3000.0 => format!("{} elapsed, almost done", clock(elapsed)),
         _ => format!("{} elapsed, about {} left", clock(elapsed), clock(left)),
     };
@@ -326,6 +328,7 @@ mod tests {
             line("cached", 133, 360, 24_000.0, 41_000.0),
             "  Cached        ████░░░░░░░░  36%  133/360  0:24 elapsed, about 0:41 left"
         );
+        assert_eq!(line("intel", 2, 3, 17_000.0, 3000.0), "  Network intel ████████░░░░  66%  2/3  0:17 elapsed");
     }
 
     #[test]
