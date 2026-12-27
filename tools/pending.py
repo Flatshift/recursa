@@ -70,6 +70,17 @@ def tauri_crates(lock, plan):
     return "pending", f"still in Cargo.lock: {', '.join(f'{n} {v}' for n, v, _ in left)}"
 
 
+def zbus(lock, plan):
+    # RUSTSEC-2026-0724 is patched in 6.9.0. The advisory can go only once every locked version is past it.
+    fixed = (6, 9, 0)
+    left = [v for v in lock.get("zbus", []) if ver(v) < fixed]
+    if not left:
+        return "resolved", "no zbus before 6.9.0 in Cargo.lock: remove the advisory from .cargo/audit.toml"
+    if all(cleared("zbus", v, plan, fixed) for v in left):
+        return "available", f"cargo update removes or fixes zbus {', '.join(left)}"
+    return "pending", f"still in Cargo.lock: zbus {', '.join(left)}"
+
+
 # The crates in patches/: a published release with our fixes (patches/README.md).
 PATCHED = {"tao": "0.38.0", "tauri-plugin-window-state": "2.5.1"}
 
@@ -114,6 +125,7 @@ def prop(s):
 
 CHECKS = [
     ("Unmaintained crates under Tauri", tauri_crates),
+    ("zbus on Linux", zbus),
     ("Patched tao and window-state", patched),
     ("Our copy of Tauri's Windows installer template", nsis_template),
 ]
