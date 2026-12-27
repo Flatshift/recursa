@@ -357,10 +357,14 @@
     color: var(--ink);
     font-weight: 600;
   }
-  /* Where: the address holds, the network's name gives way first (the popover has it whole). */
+  /* Where: the address holds, the network's name gives way first (the popover has it whole). With no room for even its
+     number, the network wraps to a second line, out of sight: a cut number reads as a different one. */
   .where {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
+    height: 1.5em;
+    line-height: 1.5em;
     min-width: 0;
     overflow: hidden;
     white-space: nowrap;
@@ -376,8 +380,8 @@
     text-overflow: ellipsis;
   }
   .where > .net {
-    flex-shrink: 1000;
-    min-width: 7ch;
+    flex: 1 1 7ch;
+    max-width: max-content;
     overflow: hidden;
     text-overflow: ellipsis;
   }

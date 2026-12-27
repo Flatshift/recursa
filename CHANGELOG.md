@@ -4,35 +4,34 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 
 ## Unreleased
 
-- Windows 11: Acrylic shows again in the sidebar, toolbar and status bar, in Settings and in the tray panel.
-- Windows: when the active adapter has IPv4 turned off, Recursa reads its name and DNS servers instead of another adapter's.
-- Windows 11: Acrylic follows the theme and the focused window after a theme change.
-- Windows: the tray icon and the taskbar button show the dial on a transparent background, in colours that follow the taskbar's light or dark theme.
+- Linux: one command downloads and installs Recursa's command line on x86-64 and ARM64, and the same command updates it.
+- Windows 11: Acrylic is back in the sidebar, toolbar, status bar, Settings and the tray panel, and stays right after a theme change.
+- Windows: the tray and taskbar icons are the dial on a transparent background, and follow the taskbar's light or dark theme.
 - Windows: the first click on the tray icon after launch opens the panel.
 - Windows: confirmations follow Recursa's theme, and Enter no longer confirms a delete or a clear.
-- A confirmation opens over the window that asked for it.
-- The view tabs hold still while a run moves from one to the next.
-- Escape closes the measurement conditions without also closing the resolver open beside them.
-- The CDN tab no longer says resolvers never answered while the earlier tests are still running.
-- When a device on your network answered for every resolver, the result says so.
-- The page you just left can be clicked in the sidebar again.
-- The "Benchmark finished" notification also appears when you have left the run's page or minimised the window.
-- Grey text on Liquid Glass and Acrylic is darker in the light theme and brighter in the dark one, so it is easier to read.
-- When a device on your network answers plain DNS, those rows stay out of the ranking during a run and after you stop one early, and a stopped run shows the warning.
-- A device on your network that answers only the names it has cached is now detected.
-- An Extended run leaves out resolvers whose plain DNS is answered by a device on your network, and names them.
-- A resolver's page leads with its best-ranked transport.
-- The estimated run time is closer to how long a run takes.
-- Time says when your clock was measured.
-- A resolver's notable incidents are listed newest first.
-- Resolvers says so when nothing matches the filter.
-- `recursa run --samples` refuses a count outside 3 to 500.
-- In a short window, the sidebar leaves more room for the list of runs.
-- In a narrow window, the picks on a results page no longer run past the edge or leave a sideways scrollbar.
-- In a narrow window, a run's view tabs show icons where there was a pop-up menu.
-- In a narrow window, the status bar no longer cuts off Measurement conditions, and an address that doesn't fit ends in "…".
-- In the latency list, rows no longer show above the scale as you scroll, and a long resolver name no longer cuts off its transport.
+- Windows: when the active adapter has IPv4 turned off, Recursa shows that adapter's name and DNS servers, not another's.
 - Builds made on Windows show their build date.
+- When a device on your network answers plain DNS, those rows stay out of the ranking during a run and after you stop one early. A stopped run shows the warning too.
+- When a device on your network answered for every resolver, the result says so.
+- Recursa now detects a device on your network that answers only the names it has cached.
+- An Extended run leaves out resolvers whose plain DNS is answered by a device on your network, and names them.
+- The estimated run time is closer to how long a run takes.
+- The CDN tab no longer says resolvers never answered while the earlier tests are still running.
+- The "Benchmark finished" notification also appears when you have left the run's page, or minimised or closed the window.
+- `recursa run --samples` refuses a count outside 3 to 500.
+- A resolver's page leads with its best-ranked transport and lists notable incidents newest first.
+- The Time page says when your clock was measured, and the Resolvers page says when nothing matches the filter.
+- Grey text on Liquid Glass and Acrylic is easier to read: darker in the light theme, brighter in the dark one.
+- In a narrow window, a run's view tabs are icons instead of a pop-up menu.
+- In a narrow window, the picks on a results page fit without a sideways scrollbar, and the status bar no longer cuts off Measurement conditions.
+- In a short window, the sidebar leaves more room for the list of runs.
+- The view tabs hold still while a run moves from one test to the next.
+- In the latency list, rows no longer show above the scale as you scroll, and a long resolver name no longer cuts off its transport.
+- A confirmation opens over the window that asked for it.
+- The arrow keys, Home and End move between tabs.
+- Backing out of the file chooser in Edit names no longer undoes your changes to the list.
+- Escape closes the measurement conditions without also closing the resolver open beside them.
+- You can click the page you just left in the sidebar again.
 
 ## 0.8.0 (2026-12-25)
 

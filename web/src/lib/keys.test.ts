@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { MENU_SHORTCUTS, NATIVE_COMMANDS, menuShortcut, shortcut, shortcutParts } from './keys';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { MENU_SHORTCUTS, NATIVE_COMMANDS, menuShortcut, popoverOpen, shortcut, shortcutParts, tabStep } from './keys';
 
 describe('shortcut', () => {
   it('prints macOS glyphs in Apple order, without separators', () => {
@@ -60,5 +60,31 @@ describe('menuShortcut', () => {
   });
   it('names every native command in the table', () => {
     for (const id of NATIVE_COMMANDS) expect(Object.values(MENU_SHORTCUTS)).toContain(id);
+  });
+});
+
+describe('tabStep', () => {
+  it('moves left and right through a row of tabs, wrapping at the ends', () => {
+    expect(tabStep('ArrowRight', 0, 6)).toBe(1);
+    expect(tabStep('ArrowRight', 5, 6)).toBe(0);
+    expect(tabStep('ArrowLeft', 0, 6)).toBe(5);
+    expect(tabStep('Home', 3, 6)).toBe(0);
+    expect(tabStep('End', 3, 6)).toBe(5);
+  });
+  it('leaves every other key alone', () => {
+    for (const key of ['ArrowUp', 'ArrowDown', 'Enter', ' ', 'a']) expect(tabStep(key, 1, 6)).toBeNull();
+  });
+});
+
+describe('popoverOpen', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it('is false, not an error, where the browser has no popovers', () => {
+    vi.stubGlobal('HTMLElement', class {});
+    vi.stubGlobal('document', {
+      querySelector: () => {
+        throw new SyntaxError('unknown pseudo-class');
+      },
+    });
+    expect(popoverOpen()).toBe(false);
   });
 });

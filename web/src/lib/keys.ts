@@ -90,4 +90,28 @@ export function menuShortcut(e: Press): string | undefined {
 }
 
 /** A popover is open, so Escape is its own: it closes that and nothing under it. Tooltips don't count. */
-export const popoverOpen = () => !!document.querySelector('[popover="auto"]:popover-open');
+export const popoverOpen = () =>
+  // WebKit before Safari 17 has no popovers, and throws on the selector.
+  'showPopover' in HTMLElement.prototype && !!document.querySelector('[popover="auto"]:popover-open');
+
+/** The tab a key moves to from tab `i` of `n` in a row of tabs, wrapping at the ends; null for any other key. Up and Down
+ *  are left to the page: they move through a run's resolvers. */
+export function tabStep(key: string, i: number, n: number): number | null {
+  if (key === 'ArrowRight') return (i + 1) % n;
+  if (key === 'ArrowLeft') return (i - 1 + n) % n;
+  if (key === 'Home') return 0;
+  if (key === 'End') return n - 1;
+  return null;
+}
+
+/** Left, Right, Home and End pick a tab in any row of tabs that doesn't handle its own keys. */
+export function onTabKey(e: KeyboardEvent) {
+  if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+  const tab = (e.target as HTMLElement).closest<HTMLElement>('[role="tab"]');
+  const tabs = [...(tab?.closest('[role="tablist"]')?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [])];
+  const to = tab && tabStep(e.key, tabs.indexOf(tab), tabs.length);
+  if (to == null) return;
+  e.preventDefault();
+  tabs[to].focus();
+  tabs[to].click();
+}

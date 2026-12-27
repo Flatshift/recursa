@@ -53,8 +53,10 @@
     message = null;
     sheet?.showModal();
   }
-  // Escape cancels too: the dialog's cancel event puts the names back before it closes.
   const restore = () => (names = before);
+  // Escape cancels too: the dialog's cancel event puts the names back before it closes. Backing out of the file chooser
+  // sends one here as well, from the file field, and changes nothing.
+  const cancelled = (e: Event) => e.target === sheet && restore();
   function cancel() {
     restore();
     sheet?.close();
@@ -172,7 +174,7 @@
   <button type="button" class="btn sm" onclick={open} aria-haspopup="dialog">Edit names…</button>
 </div>
 
-<dialog class="sheet" bind:this={sheet} aria-labelledby="cn-title" aria-describedby="cn-lead" oncancel={restore}>
+<dialog class="sheet" bind:this={sheet} aria-labelledby="cn-title" aria-describedby="cn-lead" oncancel={cancelled}>
   <header>
     <h2 id="cn-title">Names for the Cached test</h2>
     <p id="cn-lead" class="lead">
