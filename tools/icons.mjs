@@ -67,6 +67,11 @@ const TRAY = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="170 170 684 684" 
 </svg>
 `;
 
+// The dial alone, for the Windows taskbar button, in colors for a dark and a light taskbar. The light one takes Slate's
+// ring, as Paper's is too pale without its tile.
+const TASKBAR = (c) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="170 170 684 684" width="64" height="64">${dial(c)}</svg>
+`;
+
 // The bundle icon is Slate; the app swaps the Dock icon to app-light (Paper) in light mode (shell.rs).
 const sources = (look, name) => ({
   'app.svg': appSvg(SLATE, look, `Recursa app icon (${name}, Slate, dark mode): the Cantor dial (macOS grid: 824 px body, 100 px margin).`),
@@ -164,6 +169,8 @@ writeFileSync(join(out, 'icon.ico'), ico(await Promise.all([16, 24, 32, 48, 64, 
 writeFileSync(join(out, 'tray.png'), await c.render(TRAY, 36));
 // The same glyph for the Windows tray, which the app turns white on a dark taskbar (shell.rs).
 writeFileSync(join(out, 'tray-windows.png'), await c.render(TRAY, 32));
+writeFileSync(join(out, 'taskbar-dark.png'), await c.render(TASKBAR(TRI(SLATE)), 64));
+writeFileSync(join(out, 'taskbar-light.png'), await c.render(TASKBAR({ ...TRI(PAPER), ink: SLATE.ink }), 64));
 // The light-mode Dock icon the app switches to (icon.png is the dark one).
 writeFileSync(join(out, 'icon-light.png'), await c.render(SOURCES['app-light.svg'], 512));
 await c.close();

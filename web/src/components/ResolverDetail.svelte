@@ -126,7 +126,7 @@
     if (!runState) return checkedAt ? 'Not benchmarked yet.' : 'Not measured yet: run a benchmark, or test it below.';
     if (!row) return 'Not in this benchmark.';
     if (row.intercepted) return 'Answered by a device on your network, not by this service.';
-    if (picks.length) return `Pick for ${list(picks.map((p) => p.goal.toLowerCase()))}.`;
+    if (picks.length) return `Pick for ${list(picks.map((p) => p.goal[0].toLowerCase() + p.goal.slice(1)))}.`;
     if (!row.eligible) return 'Measured, but too few answers to rank.';
     return 'Measured; not a pick in this benchmark.';
   });

@@ -762,7 +762,7 @@ class AppState {
         const r = ev.run as RunState;
         this.#show(r, this.#viewChosen ? this.runView : 'overview', true);
         this.#recordRun(r);
-        this.#announceDone(r);
+        this.#announceDone(r.status, resolverCount(r.targets));
         return;
       }
     }
@@ -789,25 +789,27 @@ class AppState {
   }
 
   /** Tell the user a run finished while they were in another app. */
-  #announceDone(r: RunState) {
+  #announceDone(status: string, n: number) {
     if (document.hasFocus()) return;
-    const n = resolverCount(r.targets);
-    const title = r.status === 'cancelled' ? 'Benchmark stopped' : 'Benchmark finished';
+    const title = status === 'cancelled' ? 'Benchmark stopped' : 'Benchmark finished';
     notifyDone(title, `Results for ${n} resolver${n === 1 ? '' : 's'} are ready.`);
   }
 
   #trackLive(r: RunState) {
     if (this.live?.id === r.id) return;
     this.live = { id: r.id, started_at: r.started_at, finished_at: null, status: 'running', summary: {}, saved: false };
+    const n = resolverCount(r.targets);
     clearInterval(this.#liveTimer);
     // With another run on screen this one has no stream here; its row in the stored list says it ended.
     this.#liveTimer = setInterval(async () => {
       const id = this.live?.id;
       if (!id) return clearInterval(this.#liveTimer);
-      if (this.run?.id === id || document.hidden) return;
+      if (this.run?.id === id) return;
       const runs = await api.get<RunRow[]>('/api/runs').catch(() => null);
-      if (this.live?.id !== id || !runs?.some((x) => x.id === id)) return;
+      const row = runs?.find((x) => x.id === id);
+      if (this.live?.id !== id || !runs || !row) return;
       this.live = null;
+      this.#announceDone(row.status, row.summary.resolvers ?? n);
       if (this.boot) this.boot = { ...this.boot, active_run: null, runs };
     }, 5000);
   }

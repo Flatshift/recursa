@@ -7,9 +7,15 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 - Windows 11: Acrylic shows again in the sidebar, toolbar and status bar, in Settings and in the tray panel.
 - Windows: when the active adapter has IPv4 turned off, Recursa reads its name and DNS servers instead of another adapter's.
 - Windows 11: Acrylic follows the theme and the focused window after a theme change.
-- Windows: the tray icon has a transparent background and follows the taskbar's light or dark colour.
+- Windows: the tray icon and the taskbar button show the dial on a transparent background, in colours that follow the taskbar's light or dark theme.
+- Windows: the first click on the tray icon after launch opens the panel.
+- Windows: Enter no longer confirms a delete or a clear. Cancel is the default button.
+- A confirmation opens over the window that asked for it.
+- The page you just left can be clicked in the sidebar again.
+- The "Benchmark finished" notification also appears when you have left the run's page or minimised the window.
 - Grey text on Liquid Glass and Acrylic is darker in the light theme and brighter in the dark one, so it is easier to read.
 - When a device on your network answers plain DNS, those rows stay out of the ranking during a run and after you stop one early, and a stopped run shows the warning.
+- A device on your network that answers only the names it has cached is now detected.
 - An Extended run leaves out resolvers whose plain DNS is answered by a device on your network, and names them.
 - A resolver's page leads with its best-ranked transport.
 - The estimated run time is closer to how long a run takes.
