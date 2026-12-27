@@ -688,7 +688,8 @@ fn label(t: &bench::TargetInfo) -> String {
 /// `text` between two escape codes when stdout is a terminal that shows them.
 fn styled(code: &str, text: &str) -> String {
     use std::io::IsTerminal;
-    if std::io::stdout().is_terminal() && !anstyle_query::no_color() && progress::escapes() {
+    let stdout = std::io::stdout();
+    if stdout.is_terminal() && !anstyle_query::no_color() && progress::escapes(&stdout) {
         format!("\x1b[{code}m{text}\x1b[0m")
     } else {
         text.into()
@@ -775,7 +776,14 @@ fn verdict(s: &bench::RunState) -> String {
     }
     let rows = bench::ranked(s);
     let picks: Vec<_> = rows.iter().filter(|r| r.eligible() && !bench::is_baseline(s, r.target)).collect();
-    let Some(best) = picks.first() else { return "No resolver answered reliably enough to recommend.".into() };
+    let Some(best) = picks.first() else {
+        return if bench::all_intercepted(s) {
+            "Your network answered for every resolver, so there is none to recommend."
+        } else {
+            "No resolver answered reliably enough to recommend."
+        }
+        .into();
+    };
     let several = s.targets.iter().any(|t| (t.transport, t.family) != (best.target.transport, best.target.family));
     let mut name = label(best.target);
     if several {
