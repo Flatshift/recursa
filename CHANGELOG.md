@@ -5,6 +5,8 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 ## Unreleased
 
 - Linux: one command downloads and installs Recursa's command line on x86-64 and ARM64, and the same command updates it.
+- Linux: on Debian 12 or later and Ubuntu 22.04 or later, apt can install and update Recursa's command line.
+- `recursa run` shows which test is running and the time left, and its summary starts with the verdict.
 - Windows 11: Acrylic is back in the sidebar, toolbar, status bar, Settings and the tray panel, and stays right after a theme change.
 - Windows: the tray and taskbar icons are the dial on a transparent background, and follow the taskbar's light or dark theme.
 - Windows: the first click on the tray icon after launch opens the panel.
@@ -30,6 +32,7 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 - A confirmation opens over the window that asked for it.
 - The arrow keys, Home and End move between tabs.
 - Backing out of the file chooser in Edit names no longer undoes your changes to the list.
+- Windows: the keyboard keeps working after the file chooser in Edit names closes.
 - Escape closes the measurement conditions without also closing the resolver open beside them.
 - You can click the page you just left in the sidebar again.
 

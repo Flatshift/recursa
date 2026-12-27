@@ -120,15 +120,18 @@
     aria-label="Measurement conditions{frozen ? ', recorded with this run' : ''}"
   >
     {#if frozen}<span class="mark">Recorded</span>{/if}
-    <span class="where">
-      {#if v}
-        <span class="addr">{v.ipv4 ?? v.ipv6 ?? 'unknown'}</span>
-        {#if v.network?.asn}<span class="dim net">AS{v.network.asn} <span class="name">{netName(v.network)}</span></span>{:else if v.ipv4 ?? v.ipv6}<span class="dim net">network unknown</span>{/if}
-      {:else}
-        <span class="dim">Finding vantage…</span>
-      {/if}
-    </span>
-    <span class="checks">
+    {#if v}
+      <span class="yields at"><span>{v.ipv4 ?? v.ipv6 ?? 'unknown'}</span></span>
+      <span class="yields where">
+        {#if v.network?.asn}<span class="dim net"><span>AS{v.network.asn}</span><span class="name">{netName(v.network)}</span></span>{:else if v.ipv4 ?? v.ipv6}<span class="dim net">network unknown</span>{/if}
+      </span>
+    {:else}
+      <span class="yields at"><span class="dim">Finding vantage…</span></span>
+    {/if}
+    {#if cal && !env?.kernel_rx}
+      <span class="yields minor"><span class="check"><span class="dim">Userspace timing · floor</span> {us(cal.floor_p50_us)}</span></span>
+    {/if}
+    <span class="yields checks">
       {#if elsewhere}<span class="check flag"><span class="wide">Not your current network</span><span class="tight">Other network</span></span>{/if}
       {#if vpn}<span class="check flag">VPN <span class="dim wide">{iface?.interface}</span></span>{/if}
       <span class={['check', { alert: caught, calm: !caught }]}>
@@ -147,9 +150,6 @@
       {/if}
       {#if noisy}
         <span class="check alert"><Icon name="warn" size={12} /> {medium} stalls {stallPct}%</span>
-      {/if}
-      {#if cal && !env?.kernel_rx}
-        <span class="check minor"><span class="dim">Userspace timing · floor</span> {us(cal.floor_p50_us)}</span>
       {/if}
     </span>
     <span class="open">
@@ -357,41 +357,66 @@
     color: var(--ink);
     font-weight: 600;
   }
-  /* Where: the address holds, the network's name gives way first (the popover has it whole). With no room for even its
-     number, the network wraps to a second line, out of sight: a cut number reads as a different one. */
-  .where {
+  /* The address is never cut: a cut address reads as a different one. The rest makes room for it, whole items at a time:
+     what doesn't fit wraps to a second line, out of sight. First the timing floor goes, then the network, whose name
+     shortens before its number goes (the popover has it whole), and then the checks, the ones without a warning first.
+     The shrink factors are far apart so that one gives way completely before the next loses a pixel. */
+  .yields {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
-    height: 1.5em;
-    line-height: 1.5em;
+    align-items: center;
     min-width: 0;
+    height: 2em;
     overflow: hidden;
     white-space: nowrap;
   }
-  .where > * {
+  /* The first line is as tall as the bar's text, so the second starts below it. */
+  .yields::before {
+    content: '';
+    height: 100%;
+  }
+  .at {
     flex-shrink: 0;
   }
-  /* With the network's name gone the address gives way too, and says so: a cut address reads as a different one. */
-  .where > .addr {
-    flex-shrink: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .where {
+    flex-shrink: 1000000;
+    margin-left: -8px;
   }
-  .where > .net {
-    flex: 1 1 7ch;
+  /* At its narrowest it is the number alone. */
+  .net {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.5em;
+    flex: 1 1 0;
     max-width: max-content;
+  }
+  .name {
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  /* Trust: pushed to the right edge, and never clipped. */
-  .checks {
-    display: flex;
-    gap: 14px;
+  .minor {
+    flex-shrink: 1000000000000;
+    justify-content: flex-end;
     margin-left: auto;
-    flex-shrink: 0;
-    white-space: nowrap;
+  }
+  /* Trust: pushed to the right edge. */
+  .checks {
+    justify-content: flex-end;
+    column-gap: 14px;
+    margin-left: auto;
+    padding: 0 2px;
+  }
+  .checks::before {
+    margin-right: -14px;
+  }
+  .minor + .checks {
+    margin-left: 0;
+  }
+  .checks > .flag {
+    order: 1;
+  }
+  .checks > .calm {
+    order: 2;
   }
   .check {
     display: inline-flex;
@@ -444,12 +469,7 @@
     color: var(--ink);
     font-weight: 600;
   }
-  /* Narrow windows drop the least useful details first; alerts and flags always stay. */
-  @container (width < 1120px) {
-    .minor {
-      display: none;
-    }
-  }
+  /* Narrow windows shorten the wording so that the alerts and flags stay. */
   @container (width < 900px) {
     .full {
       display: none;
@@ -458,22 +478,27 @@
       display: inline;
     }
   }
-  @container (width < 760px) {
-    .net .name {
-      display: none;
-    }
-  }
   .tight {
     display: none;
   }
-  @container (width < 520px) {
-    .net,
-    .calm,
+  @container (width < 760px) {
     .wide {
       display: none;
     }
     .tight {
       display: inline;
+    }
+  }
+  /* On a phone the bar is there because something is wrong, so the address gives way to the warning. */
+  @container (width < 660px) {
+    .mark,
+    .net,
+    .minor,
+    .calm {
+      display: none;
+    }
+    .at {
+      flex-shrink: 1000000;
     }
   }
 

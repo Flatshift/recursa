@@ -219,6 +219,10 @@
     flex: 1 0 auto;
     justify-content: center;
   }
+  /* Inside the tab: the row scrolls, so an outer ring would be cut off. */
+  .tabs button:focus-visible {
+    outline-offset: -2px;
+  }
   .kind {
     margin-top: 2px;
     font-size: var(--t-sm);
