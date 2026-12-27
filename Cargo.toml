@@ -36,6 +36,7 @@ rustls = { version = "0.23.48", default-features = false, features = ["aws_lc_rs
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.157"
 socket2 = "0.6.5"
+strsim = "0.11.1"
 trippy-core = "=0.13.0"
 trippy-privilege = "=0.13.0"
 tokio = { version = "1.54.1", features = ["rt", "rt-multi-thread", "macros", "net", "time", "sync", "io-util", "signal"] }

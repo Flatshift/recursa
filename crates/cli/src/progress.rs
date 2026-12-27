@@ -75,15 +75,36 @@ pub fn size(stream: &impl std::os::windows::io::AsRawHandle) -> Option<(usize, u
 
 /// Whether the terminal is this run's to draw on, not that of a shell which has it in the background.
 #[cfg(unix)]
-fn foreground() -> bool {
+pub fn foreground() -> bool {
     // SAFETY: both calls only read a process group. The first fails where stderr isn't the controlling terminal.
     let owner = unsafe { libc::tcgetpgrp(libc::STDERR_FILENO) };
     owner < 0 || owner == unsafe { libc::getpgrp() }
 }
 
-#[cfg(not(unix))]
-fn foreground() -> bool {
-    true
+/// Windows has no such notion. `start /b` runs a program with Ctrl-C turned off, though, and that says the same: the
+/// shell reads the keys. The flag is in the process's own parameters, and no documented call returns it.
+#[cfg(windows)]
+pub fn foreground() -> bool {
+    use windows_sys::Wdk::System::Threading::{NtQueryInformationProcess, ProcessBasicInformation};
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, PROCESS_BASIC_INFORMATION};
+    const CTRL_C_OFF: usize = 1;
+    let mut info = PROCESS_BASIC_INFORMATION::default();
+    // SAFETY: the call fills in the struct it is given the size of, or fails. The block and the parameters it points to
+    // are this process's own and last as long as it does. `Reserved2` starts with the console's handle and its flags.
+    unsafe {
+        let read = NtQueryInformationProcess(
+            GetCurrentProcess(),
+            ProcessBasicInformation,
+            (&raw mut info).cast(),
+            size_of::<PROCESS_BASIC_INFORMATION>() as u32,
+            std::ptr::null_mut(),
+        );
+        if read != 0 || info.PebBaseAddress.is_null() {
+            return true;
+        }
+        let parameters = (*info.PebBaseAddress).ProcessParameters;
+        parameters.is_null() || (*parameters).Reserved2[1] as usize & CTRL_C_OFF == 0
+    }
 }
 
 /// Whether the terminal writes typed keys on the screen: set it, and return whether that changed anything.
@@ -114,10 +135,12 @@ pub fn drop_keys() {
         unsafe { libc::tcflush(libc::STDERR_FILENO, libc::TCIFLUSH) };
     }
     #[cfg(windows)]
-    // SAFETY: neither call touches memory, and the second refuses a handle that isn't a console.
-    unsafe {
-        use windows_sys::Win32::System::Console::{FlushConsoleInputBuffer, GetStdHandle, STD_INPUT_HANDLE};
-        FlushConsoleInputBuffer(GetStdHandle(STD_INPUT_HANDLE));
+    if foreground() {
+        // SAFETY: neither call touches memory, and the second refuses a handle that isn't a console.
+        unsafe {
+            use windows_sys::Win32::System::Console::{FlushConsoleInputBuffer, GetStdHandle, STD_INPUT_HANDLE};
+            FlushConsoleInputBuffer(GetStdHandle(STD_INPUT_HANDLE));
+        }
     }
 }
 
@@ -705,7 +728,7 @@ impl Progress {
         let running = s.config.tests.iter().copied().find(|t| t.key() == id);
         // Besides the rows, the chart has a caption, a header and a key.
         let most = self.size.1.saturating_sub(lines.len() + end.len() + 3);
-        lines.extend(board::chart(s, running, &mut self.axis, self.size.0, most, &format!("{name}: {doing}"), paint));
+        lines.extend(board::chart(s, running, &mut self.axis, self.size.0, Some(most), &format!("{name}: {doing}"), paint));
         lines.extend(end);
         lines
     }
