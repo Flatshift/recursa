@@ -212,7 +212,8 @@
     const later = order.reduce((a, k) => a + checks[k], 0);
     const left = runEstimateMs(r.targets.length, resolverCount(r.targets), r.config) - spent;
     const timeouts = r.samples.filter((s) => s.o === 'timeout').length;
-    if (left >= later || !timeouts) return `${duration(spent)}, about ${duration(Math.max(left, later))} left`;
+    // Blame timeouts only when their waits, 2 s each, add up to the overrun.
+    if (left >= later || timeouts * 2000 < later - left) return `${duration(spent)}, about ${duration(Math.max(left, later))} left`;
     return `${duration(spent)}, longer than estimated: ${plural(timeouts, 'query', 'queries')} waited out the timeout`;
   }
   const title = $derived(!run ? 'Results' : ext ? 'Extended test' : running ? 'Measuring' : run.status === 'cancelled' ? 'Run stopped' : 'Results');

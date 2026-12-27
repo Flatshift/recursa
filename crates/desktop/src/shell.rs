@@ -320,9 +320,12 @@ pub fn show_settings(app: &AppHandle, section: Option<&str>) {
             #[cfg(target_os = "macos")]
             crate::chrome::glass(&w, 0.0);
             #[cfg(windows)]
-            if has_glass() {
-                clear_accent(&w, true);
-                let _ = w.show();
+            {
+                taskbar::dress(&w);
+                if has_glass() {
+                    clear_accent(&w, true);
+                    let _ = w.show();
+                }
             }
             // Off macOS the app menu lands on every new window; a dialog has no use for it. Windows has none.
             #[cfg(not(any(target_os = "macos", windows)))]
@@ -394,6 +397,7 @@ fn build_main(app: &AppHandle, route: &str) -> tauri::Result<WebviewWindow> {
     #[cfg(windows)]
     {
         hide_caption(&w);
+        taskbar::dress(&w);
         if has_glass() {
             keep_restore_on_screen(&w);
             clear_accent(&w, true);
@@ -504,10 +508,12 @@ const PANEL_HEIGHT: f64 = 460.0;
 mod taskbar {
     use std::ptr::null_mut;
     use tauri::image::Image;
+    use tauri::{Manager, WebviewWindow};
     use windows_sys::Win32::System::Registry::{
         HKEY, HKEY_CURRENT_USER, KEY_NOTIFY, REG_NOTIFY_CHANGE_LAST_SET, RRF_RT_REG_DWORD, RegGetValueW, RegNotifyChangeKeyValue,
         RegOpenKeyExW,
     };
+    use windows_sys::Win32::UI::WindowsAndMessaging::{ICON_BIG, ICON_SMALL, SendMessageW, WM_GETICON, WM_SETICON};
     use windows_sys::w;
 
     const KEY: windows_sys::core::PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
@@ -539,7 +545,28 @@ mod taskbar {
         Ok(Image::new_owned(rgba, black.width(), black.height()))
     }
 
-    /// Redraw the glyph whenever the taskbar changes theme.
+    /// Show a window on the taskbar as the dial alone, in colours for the taskbar's theme, not as the app icon's tile.
+    /// Tauri sets only the small icon; the taskbar asks for the big one, so the same icon is handed over as that too.
+    pub fn dress(w: &WebviewWindow) {
+        let v = w.clone();
+        // On the main thread set_icon takes effect before it returns.
+        let _ = w.run_on_main_thread(move || dress_now(&v));
+    }
+
+    fn dress_now(w: &WebviewWindow) {
+        let png: &[u8] =
+            if is_light() { include_bytes!("../icons/taskbar-light.png") } else { include_bytes!("../icons/taskbar-dark.png") };
+        let (Ok(icon), Ok(hwnd)) = (Image::from_bytes(png), w.hwnd()) else { return };
+        if w.set_icon(icon).is_ok() {
+            // SAFETY: a live window's handle; the icon belongs to the window and lasts until the next one is set.
+            unsafe {
+                let icon = SendMessageW(hwnd.0 as _, WM_GETICON, ICON_SMALL as _, 0);
+                SendMessageW(hwnd.0 as _, WM_SETICON, ICON_BIG as _, icon);
+            }
+        }
+    }
+
+    /// Redraw the glyph and the windows' icons whenever the taskbar changes theme.
     pub fn follow(tray: tauri::tray::TrayIcon) {
         std::thread::spawn(move || {
             let mut key: HKEY = null_mut();
@@ -552,6 +579,7 @@ mod taskbar {
                 let light = is_light();
                 if shown != Some(light) && glyph(light).and_then(|g| tray.set_icon(Some(g))).is_ok() {
                     shown = Some(light);
+                    tray.app_handle().webview_windows().values().for_each(dress);
                 }
                 // SAFETY: the key opened above; with no event the call waits for the next change.
                 if unsafe { RegNotifyChangeKeyValue(key, 0, REG_NOTIFY_CHANGE_LAST_SET, null_mut(), 0) } != 0 {
@@ -642,10 +670,17 @@ fn build_panel(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         clear_accent(&w, false);
     }
     let p = w.clone();
+    #[cfg(windows)]
+    let built = std::time::Instant::now();
     w.on_window_event(move |event| {
         if let tauri::WindowEvent::Focused(false) = event
             && p.is_visible().unwrap_or(false)
         {
+            // A new WebView2 takes the focus from the window as it starts, which is no click elsewhere.
+            #[cfg(windows)]
+            if built.elapsed() < std::time::Duration::from_secs(1) {
+                return;
+            }
             *PANEL_BLURRED.lock().unwrap() = Some(std::time::Instant::now());
             let _ = p.hide();
         }

@@ -2553,18 +2553,20 @@ fn answer_ttls(s: &RunState) -> Vec<Vec<u8>> {
 }
 
 /// Set how many routers each plain-DNS target's answers crossed, and flag the public ones a device on this network
-/// answered. A target with no TTLs keeps what was found before.
-pub(crate) fn judge_hops(s: &mut RunState, mut ttls: Vec<Vec<u8>>) {
+/// answered. Such a device can answer only the names it has cached and forward the rest, so one answer in ten from here
+/// is enough. A target with no TTLs keeps what was found before.
+pub(crate) fn judge_hops(s: &mut RunState, ttls: Vec<Vec<u8>>) {
     let private = private_ids(s);
     let system: BTreeSet<&str> = s.resolvers.iter().filter(|r| r.group == "system").map(|r| r.id.as_str()).collect();
     let port53_intercepted = s.env.pointer("/interception/verdict").and_then(Value::as_str) == Some("intercepted");
     for t in s.targets.iter_mut().filter(|t| t.transport == Transport::Udp) {
-        let ttl = &mut ttls[t.idx];
-        ttl.sort_unstable();
-        let Some(median) = ttl.get(ttl.len() / 2) else { continue };
-        t.hops = Some(net::hops(*median));
-        t.intercepted =
-            !private.contains(&t.resolver_id) && answered_on_lan(t.hops, system.contains(t.resolver_id.as_str()), port53_intercepted);
+        let mut hops: Vec<u8> = ttls[t.idx].iter().map(|ttl| net::hops(*ttl)).collect();
+        hops.sort_unstable();
+        let Some(&median) = hops.get(hops.len() / 2) else { continue };
+        let nearest = hops[hops.len() / 10];
+        t.intercepted = !private.contains(&t.resolver_id)
+            && answered_on_lan(Some(nearest), system.contains(t.resolver_id.as_str()), port53_intercepted);
+        t.hops = Some(if t.intercepted { nearest } else { median });
     }
 }
 
@@ -4010,6 +4012,16 @@ pub(crate) mod tests {
         judge_hops(&mut s, ttls);
         assert_eq!(s.targets.iter().map(|t| t.intercepted).collect::<Vec<_>>(), [true, false, true]);
         assert_eq!(s.targets.iter().map(|t| t.hops).collect::<Vec<_>>(), [Some(0), Some(9), None]);
+    }
+
+    #[test]
+    fn a_device_that_answers_only_cached_names_is_flagged() {
+        let mut s = run_with(&["google", "quad9"], &[]);
+        // Google's cached names came from here and the rest crossed ten routers; one stray answer doesn't flag Quad9.
+        let google = [vec![64; 57], vec![54; 123]].concat();
+        let quad9 = [vec![64; 1], vec![54; 179]].concat();
+        judge_hops(&mut s, vec![google, quad9]);
+        assert_eq!(s.targets.iter().map(|t| (t.intercepted, t.hops)).collect::<Vec<_>>(), [(true, Some(0)), (false, Some(10))]);
     }
 
     #[test]

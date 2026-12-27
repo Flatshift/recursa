@@ -95,7 +95,7 @@
   } = $props();
 
   // Rows keep one order for the whole phase: fastest cached lookup first, from the phases that already ran.
-  const cached = $derived(new Map(rows.flatMap((r) => (r.resolver ? [[r.target.resolver_id, r.dist.cached?.p50 ?? null]] : []))));
+  const cached = $derived(new Map(rows.flatMap((r) => (r.resolver && !r.intercepted ? [[r.target.resolver_id, r.dist.cached?.p50 ?? null]] : []))));
   const lanes = $derived.by(() => {
     const at = (r: Resolver) => cached.get(r.id) ?? Infinity;
     return [...run.resolvers].sort((a, b) => (at(a) === at(b) ? 0 : at(a) - at(b)));

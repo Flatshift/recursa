@@ -352,6 +352,7 @@
     border-radius: var(--r-md);
     background: var(--side-sel);
     opacity: 0;
+    pointer-events: none;
     transition:
       translate 360ms var(--spring),
       opacity var(--dur-fast) var(--ease-out);

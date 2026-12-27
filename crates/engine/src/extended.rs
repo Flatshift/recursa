@@ -38,6 +38,9 @@ const MIN_COLD_SLOTS: usize = 100;
 const T9: [f64; 3] = [2.262, 2.685, 2.933];
 /// Sent before the measured phase on every connection: a name no run is about.
 const WARM_NAME: &str = "example.net";
+/// How often each connection asks it. A device on this network that answers only what it has cached forwards the first
+/// lookup and answers the repeats, which is how it shows.
+const WARM_ASKS: usize = 3;
 /// A failure this soon before a sleep, with no answer, is taken as the sleep's.
 const EXCUSE_BEFORE_NS: u64 = 2_000_000_000;
 /// A resolver that refused this many of its last `REFUSE_WINDOW` lookups is rate limiting this address: it is asked
@@ -1092,7 +1095,7 @@ pub(crate) fn run(h: &RunHandle, cfg: &RunConfig, selected: &[Resolver], deps: &
     let since_ms = move || (clock::awake_total_ns().1.saturating_sub(origin_ns) / 1_000_000).min(u32::MAX as u64) as u32;
     let pinger = (!link::disabled()).then(|| link::start(since_ms));
 
-    // ---- Warm-up: one lookup on every connection, so none starts cold.
+    // ---- Warm-up: a few lookups on every connection, so none starts cold.
     let mut conns: Vec<Vec<Box<dyn Exchanger>>> = std::thread::scope(|sc| {
         let opening: Vec<_> = xs
             .into_iter()
@@ -1117,22 +1120,26 @@ pub(crate) fn run(h: &RunHandle, cfg: &RunConfig, selected: &[Resolver], deps: &
         opening.into_iter().map(|j| j.join().unwrap_or_default()).collect()
     });
     h.phase("warmup", conns.iter().map(Vec::len).sum::<usize>() as u32);
-    // Per connection: whether it answered, and the answer's IP TTL.
-    let answered: Vec<Vec<(bool, Option<u8>)>> = std::thread::scope(|sc| {
+    // Per connection: whether it answered, and its answers' IP TTLs.
+    let answered: Vec<Vec<(bool, Vec<u8>)>> = std::thread::scope(|sc| {
         let asking: Vec<Vec<_>> = conns
             .iter_mut()
             .map(|v| {
                 v.iter_mut()
                     .map(|x| {
                         sc.spawn(move || {
-                            let answer = dns::encode_query(dns::new_id(), &QuerySpec::new(WARM_NAME, dns::TYPE_A))
-                                .ok()
-                                .and_then(|q| dns::ask_wire(x.as_mut(), &q, timeout).ok());
+                            // Stops at the first silence, so a dead resolver costs one timeout.
+                            let answers: Vec<_> = (0..WARM_ASKS)
+                                .map_while(|_| {
+                                    let q = dns::encode_query(dns::new_id(), &QuerySpec::new(WARM_NAME, dns::TYPE_A)).ok()?;
+                                    dns::ask_wire(x.as_mut(), &q, timeout).ok()
+                                })
+                                .collect();
                             h.publish(|s| {
                                 s.done += 1;
                                 json!({"type": "warm", "samples": [], "done": s.done, "total": s.total})
                             });
-                            (answer.is_some(), answer.and_then(|a| a.reply.ttl))
+                            (!answers.is_empty(), answers.iter().filter_map(|a| a.reply.ttl).collect())
                         })
                     })
                     .collect()
@@ -1150,7 +1157,7 @@ pub(crate) fn run(h: &RunHandle, cfg: &RunConfig, selected: &[Resolver], deps: &
     }
     // A public resolver whose answers come from a device on this network would lend its name to that device's figures.
     let caught = h.with(|s| {
-        bench::judge_hops(s, answered.iter().map(|v| v.iter().filter_map(|(_, ttl)| *ttl).collect()).collect());
+        bench::judge_hops(s, answered.iter().map(|v| v.iter().flat_map(|(_, ttls)| ttls.iter().copied()).collect()).collect());
         s.targets
             .iter()
             .filter(|t| t.intercepted)

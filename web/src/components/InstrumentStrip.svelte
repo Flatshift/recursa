@@ -181,7 +181,7 @@
     <dd>
       {#if v}
         <span class="mono">{v.ipv4 ?? v.ipv6 ?? 'unknown'}</span>
-        {#if v.network?.asn}<span class="mono">AS{v.network.asn}</span> {netName(v.network)}{#if v.network.brand && holder(v.network.holder) && holder(v.network.holder) !== v.network.brand} ({holder(v.network.holder)}){/if}{:else if v.ipv4 ?? v.ipv6}<span class="dim">network unknown</span>{/if}
+        {#if v.network?.asn}<span class="mono">AS{v.network.asn}</span> {netName(v.network)}{#if v.network.brand && holder(v.network.holder) && holder(v.network.holder) !== v.network.brand}{' '}({holder(v.network.holder)}){/if}{:else if v.ipv4 ?? v.ipv6}<span class="dim">network unknown</span>{/if}
         {#if elsewhere && nv}
           <small class="note">
             Now on {nv.network?.asn ? `AS${nv.network.asn} ${netName(nv.network)}` : (nv.ipv4 ?? nv.ipv6)}: comparing
@@ -343,6 +343,10 @@
     text-align: left;
     overflow: hidden;
     transition: background-color var(--dur-fast) var(--ease-out);
+  }
+  /* Inside the bar: it runs along the window's edge, where an outer ring would be cut off. */
+  .bar:focus-visible {
+    outline-offset: -2px;
   }
   .bar:hover,
   .bar[aria-expanded='true'] {

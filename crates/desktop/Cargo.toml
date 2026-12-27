@@ -46,6 +46,8 @@ objc2 = "0.6.5"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_System_Registry", "Win32_UI_Controls", "Win32_UI_WindowsAndMessaging"] }
+# The dialog plugin's own: the confirm dialog, with Cancel as its default button.
+rfd = { version = "0.18.0", default-features = false, features = ["common-controls-v6"] }
 # The OS build number, to tell whether the system can put Acrylic behind a window.
 windows-version = "0.101.0"
 
