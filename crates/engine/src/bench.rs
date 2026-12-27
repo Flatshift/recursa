@@ -1698,7 +1698,7 @@ fn warm_up(
     h.with(|s| {
         let mut ttls = vec![Vec::new(); s.targets.len()];
         for r in &results {
-            ttls[r.0] = r.4.clone();
+            ttls[r.0] = vec![r.4.clone()];
         }
         judge_hops(s, ttls);
     });
@@ -1823,8 +1823,9 @@ fn run(h: &RunHandle, cfg: &RunConfig, selected: &[Resolver], deps: &Deps) {
     let intercepted: Vec<String> = if h.cancelled() {
         // A stopped run skips the check, but the answers' TTLs alone can show a device on this network sent them.
         let flagged: Vec<String> = h.with(|s| s.targets.iter().filter(|t| t.intercepted).map(|t| t.resolver_id.clone()).collect());
-        if !flagged.is_empty() {
-            let names: Vec<String> = selected.iter().filter(|r| flagged.contains(&r.id)).map(|r| r.label()).collect();
+        let names: Vec<String> = selected.iter().filter(|r| flagged.contains(&r.id)).map(|r| r.label()).collect();
+        // One flagged in the warm-up may have measured nothing, and then has no row to warn about.
+        if !names.is_empty() {
             h.note(
                 "warn",
                 format!(
@@ -2547,27 +2548,32 @@ fn private_ids(s: &RunState) -> BTreeSet<String> {
     s.resolvers.iter().filter(|r| r.any_ip().is_some_and(|ip| crate::catalog::is_private(&ip))).map(|r| r.id.clone()).collect()
 }
 
-/// The IP TTLs each target's measured answers arrived with, by target index.
-fn answer_ttls(s: &RunState) -> Vec<Vec<u8>> {
-    let mut ttls = vec![Vec::new(); s.targets.len()];
+/// The IP TTLs each target's measured answers arrived with, by target index and then test.
+fn answer_ttls(s: &RunState) -> Vec<Vec<Vec<u8>>> {
+    let mut ttls = vec![vec![Vec::new(); TestKind::ALL.len()]; s.targets.len()];
     for x in s.samples.iter().filter(|x| x.o == Outcome::Ok && x.h > 0) {
-        ttls[x.t as usize].push(x.h);
+        ttls[x.t as usize][x.k as usize].push(x.h);
     }
     ttls
 }
 
 /// Set how many routers each plain-DNS target's answers crossed, and flag the public ones a device on this network
 /// answered. Such a device can answer only the names it has cached and forward the rest, so one answer in ten from here
-/// is enough. A target with no TTLs keeps what was found before.
-pub(crate) fn judge_hops(s: &mut RunState, ttls: Vec<Vec<u8>>) {
+/// is enough, in any one test: the names it forwards in the others don't count against that. `ttls` is by target index
+/// and then test. A target with no TTLs keeps what was found before.
+pub(crate) fn judge_hops(s: &mut RunState, ttls: Vec<Vec<Vec<u8>>>) {
     let private = private_ids(s);
     let system: BTreeSet<&str> = s.resolvers.iter().filter(|r| r.group == "system").map(|r| r.id.as_str()).collect();
     let port53_intercepted = s.env.pointer("/interception/verdict").and_then(Value::as_str) == Some("intercepted");
     for t in s.targets.iter_mut().filter(|t| t.transport == Transport::Udp) {
-        let mut hops: Vec<u8> = ttls[t.idx].iter().map(|ttl| net::hops(*ttl)).collect();
-        hops.sort_unstable();
-        let Some(&median) = hops.get(hops.len() / 2) else { continue };
-        let nearest = hops[hops.len() / 10];
+        let sorted = |ttls: &[u8]| {
+            let mut hops: Vec<u8> = ttls.iter().map(|ttl| net::hops(*ttl)).collect();
+            hops.sort_unstable();
+            hops
+        };
+        let all = sorted(&ttls[t.idx].concat());
+        let nearest = ttls[t.idx].iter().map(|test| sorted(test)).filter_map(|hops| hops.get(hops.len() / 10).copied()).min();
+        let (Some(&median), Some(nearest)) = (all.get(all.len() / 2), nearest) else { continue };
         t.intercepted = !private.contains(&t.resolver_id)
             && answered_on_lan(Some(nearest), system.contains(t.resolver_id.as_str()), port53_intercepted);
         t.hops = Some(if t.intercepted { nearest } else { median });
@@ -2692,8 +2698,8 @@ fn check_paths(set: Setup, h: &RunHandle, selected: &[Resolver], deps: &Deps) ->
         s.paths = paths;
         json!({"type": "paths", "paths": s.paths, "targets": s.targets})
     });
-    if !flagged.is_empty() {
-        let names: Vec<String> = selected.iter().filter(|r| flagged.contains(&r.id)).map(|r| r.label()).collect();
+    let names: Vec<String> = selected.iter().filter(|r| flagged.contains(&r.id)).map(|r| r.label()).collect();
+    if !names.is_empty() {
         let evidence = if local.is_empty() {
             "arrived faster than physics allows: quicker than a TCP handshake to the same address"
         } else {
@@ -4030,10 +4036,23 @@ pub(crate) mod tests {
     fn a_device_that_answers_only_cached_names_is_flagged() {
         let mut s = run_with(&["google", "quad9"], &[]);
         // Google's cached names came from here and the rest crossed ten routers; one stray answer doesn't flag Quad9.
-        let google = [vec![64; 57], vec![54; 123]].concat();
-        let quad9 = [vec![64; 1], vec![54; 179]].concat();
+        let google = vec![[vec![64; 57], vec![54; 3]].concat(), vec![54; 60], vec![54; 60]];
+        let quad9 = vec![[vec![64; 1], vec![54; 59]].concat(), vec![54; 60], vec![54; 60]];
         judge_hops(&mut s, vec![google, quad9]);
         assert_eq!(s.targets.iter().map(|t| (t.intercepted, t.hops)).collect::<Vec<_>>(), [(true, Some(0)), (false, Some(10))]);
+    }
+
+    #[test]
+    fn a_device_flagged_in_the_cached_test_stays_flagged_after_the_others() {
+        let cached: Vec<_> = (0..60).map(|i| (0, TestKind::Cached, i, Outcome::Ok, 0)).collect();
+        let rest = [TestKind::Uncached, TestKind::Tld].into_iter().flat_map(|k| (0..60).map(move |i| (0, k, i, Outcome::Ok, 0)));
+        let mut s = run_with(&["google"], &cached.into_iter().chain(rest).collect::<Vec<_>>());
+        // A quarter of the cached names came from here: under one in ten of all the answers.
+        for (n, x) in s.samples.iter_mut().enumerate() {
+            x.h = if n < 15 { 64 } else { 54 };
+        }
+        rejudge_hops(&mut s);
+        assert_eq!((s.targets[0].intercepted, s.targets[0].hops), (true, Some(0)));
     }
 
     #[test]
