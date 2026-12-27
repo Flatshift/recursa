@@ -18,6 +18,7 @@ open.workspace = true
 rust-embed.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+strsim.workspace = true
 tokio.workspace = true
 tokio-stream.workspace = true
 
@@ -27,4 +28,4 @@ libc.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 # Escape codes and the terminal's size, for the live chart and the summary.
-windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_System_Console"] }
+windows-sys = { version = "0.101", features = ["Wdk_System_Threading", "Win32_Foundation", "Win32_System_Console", "Win32_System_Kernel", "Win32_System_Threading"] }

@@ -135,26 +135,26 @@ recursa trace cloudflare                  # the route to a resolver (an id or an
 ```text
 $ recursa run --samples 30 --resolvers quad9,cloudflare,google
 
-Cloudflare Standard answers fastest from this network, 13.0 ms ahead of Google
+Cloudflare Standard answers fastest from this network, 12.7 ms ahead of Google
 Public DNS.
-Accurate test, 3 resolvers over UDP, 270 queries in 38 s.
+Accurate test, 3 resolvers over UDP, 270 queries in 49 s.
 
-  Uncached, 30 answers each   numbers are medians in ms
-                          0         50      100 score   cached ● uncached   TLD
-  Cloudflare Standard     ···━●················  17.7     14.8       18.1  18.3
-  Google Public DNS       ····━━●━━━···········  30.7     19.9       31.1  21.9
-  Quad9 Secure            ········━━━━●━━━━━━━·  51.9     40.7       58.1  60.9
-  ━ fastest to p95   ● median   ▸ past 100 ms
+  Uncached, 30 answers each
+                          0                        100                    200
+  Cloudflare Standard     ····━●━············································
+  Google Public DNS       ····━━━●━━━━·······································
+  Quad9 Secure            ··········━━━━●━━━━━━━·····························
+  ━ fastest to p95   ● median   ▸ past 200 ms
 
 times in ms          score     cached   uncached        tld   cdn failed
-Cloudflare Standard   17.7    14.8/17    18.1/21   18.3/149  best     0%
-Google Public DNS     30.7    19.9/40    31.1/47   21.9/786  +4.5   1.1%
-Quad9 Secure          51.9    40.7/42    58.1/94   60.9/221 +23.1     0%
+Cloudflare Standard   19.2    15.4/18    19.7/25    19.9/81  +0.1     0%
+Google Public DNS     31.9    21.7/76    29.6/45   38.2/750  +4.3     0%
+Quad9 Secure          51.3    40.7/42    57.1/83   71.5/136 +27.7     0%
 
 checks                    DNSSEC  client subnet  malware  phishing  ads
+Quad9 Secure              yes     not sent       blocked  no        0/6
 Cloudflare Standard       yes     selective      no       no        0/6
 Google Public DNS         yes     sends /24      no       no        0/6
-Quad9 Secure              yes     not sent       blocked  no        0/6
 
 Each test shows the median and the 95th percentile. The score is an average: it
 counts very slow answers as four times the test's median, weights cached,

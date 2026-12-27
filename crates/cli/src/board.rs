@@ -78,18 +78,25 @@ fn bar(min: f64, p50: f64, p95: f64, axis: f64, cells: usize, paint: Paint) -> S
 
 /// The chart, a line at a time. `running` is the test under way; without one the bars show the Uncached test, or the
 /// last test that has a result. `axis` is where the chart ends: it only grows, so bars stay comparable while a run goes
-/// on. At most `most` lines are for resolvers, and `caption` stands in until something has been measured.
+/// on. At most `most` lines are for resolvers. `None` is the summary's chart: every resolver, and bars alone, as its table
+/// has the numbers. `caption` stands in until something has been measured.
 pub fn chart(
     s: &RunState,
     running: Option<TestKind>,
     axis: &mut f64,
     cols: usize,
-    most: usize,
+    most: Option<usize>,
     caption: &str,
     paint: Paint,
 ) -> Vec<String> {
     let wide = cols >= WIDE;
-    let (names, cells) = if wide { (27, 41) } else { (23, 21) };
+    let numbers = most.is_some();
+    let (names, cells) = match (wide, numbers) {
+        (true, true) => (27, 41),
+        (false, true) => (23, 21),
+        (true, false) => (27, 77),
+        (false, false) => (23, 51),
+    };
     let tests = &s.config.tests;
     let live = running.map(|k| bench::summaries(s, k)).unwrap_or_default();
     let got = |t: &TargetInfo, k: TestKind| {
@@ -128,6 +135,7 @@ pub fn chart(
         }
     };
     let unit = match charted {
+        Some(_) if !numbers => "",
         None => "",
         Some(_) if wide => "   numbers are median/p95 in ms",
         Some(_) => "   numbers are medians in ms",
@@ -135,8 +143,9 @@ pub fn chart(
     let mut out = vec![format!("  {}{}", paint.on(BOLD, &caption), paint.on(DIM, unit))];
 
     let scale = format!("{:<half$}{:<rest$}{end}", 0, end / 2.0, half = cells / 2, rest = cells - cells / 2 - end.to_string().len());
-    let mut head = paint.on(DIM, &format!("  {:names$} {scale}{:>6}", "", "score"));
-    for k in tests {
+    let mut head = paint.on(DIM, &format!("  {:names$} {scale}{}", "", if numbers { " score" } else { "" }));
+    let columns = if numbers { &tests[..] } else { &[] };
+    for k in columns {
         let w = column(*k, wide);
         head += &if charted == Some(*k) {
             paint.on(ACCENT, &format!("{:>w$}", format!("● {}", heading(*k))))
@@ -147,16 +156,21 @@ pub fn chart(
     out.push(head);
 
     let several = crate::several(s);
-    let rows = bench::ranked(s);
-    let shown = if rows.len() > most { most.saturating_sub(1) } else { rows.len() };
+    let mut rows = bench::ranked(s);
+    // Until each test has a result, a score is only of the tests so far and can put the wrong resolver first.
+    let scored = !numbers || tests.iter().all(|k| s.targets.iter().any(|t| t.stats.contains_key(k.key())));
+    if !scored {
+        rows.sort_by_key(|r| r.target.idx);
+    }
+    let shown = most.filter(|most| rows.len() > *most).map_or(rows.len(), |most| most.saturating_sub(1));
     for r in &rows[..shown] {
         let t = r.target;
         let via = if several { format!(" {}", crate::via(t.transport, t.family)) } else { String::new() };
         let name = cut(&crate::label(t), names - via.chars().count()) + &via;
         let mut row = format!("{}{name:<names$} ", if bench::is_system(s, t) { "* " } else { "  " });
         if !matches!(t.state.as_str(), "ready" | "pending") {
-            row += &paint
-                .on(DIM, &cut(t.reason.as_deref().unwrap_or(&t.state), cells + 6 + tests.iter().map(|k| column(*k, wide)).sum::<usize>()));
+            let room = cells + if numbers { 6 + tests.iter().map(|k| column(*k, wide)).sum::<usize>() } else { 0 };
+            row += &paint.on(DIM, &cut(t.reason.as_deref().unwrap_or(&t.state), room));
             out.push(row);
             continue;
         }
@@ -164,11 +178,13 @@ pub fn chart(
             Some(v) => bar(v.min, v.p50, v.p95, end, cells, paint),
             None => paint.on(DIM, &"·".repeat(cells)),
         };
-        row += &match r.composite {
-            Some(c) => paint.on(BOLD, &format!("{:>6}", ms(c))),
-            None => paint.on(DIM, &format!("{:>6}", "·")),
-        };
-        for k in tests {
+        if numbers {
+            row += &match r.composite.filter(|_| scored) {
+                Some(c) => paint.on(BOLD, &format!("{:>6}", ms(c))),
+                None => paint.on(DIM, &format!("{:>6}", "·")),
+            };
+        }
+        for k in columns {
             let w = column(*k, wide);
             row += &match got(t, *k) {
                 None => paint.on(DIM, &format!("{:>w$}", "·")),
@@ -273,7 +289,7 @@ pub mod tests {
     }
 
     fn drawn(s: &RunState, cols: usize, most: usize) -> Vec<String> {
-        chart(s, Some(TestKind::Uncached), &mut 0.0, cols, most, "", Paint(false))
+        chart(s, Some(TestKind::Uncached), &mut 0.0, cols, Some(most), "", Paint(false))
     }
 
     #[test]
@@ -284,16 +300,37 @@ pub mod tests {
             [
                 "  Uncached so far, 4 of 4 answers   numbers are medians in ms",
                 "                          0         50      100 score   cached ● uncached   TLD",
-                "  Near                    ··━━●━━··············  20.0     20.0       20.0     ·",
-                "  Far                     ··········●··········  50.0     50.0       50.0     ·",
+                "  Far                     ··········●··········     ·     50.0       50.0     ·",
+                "  Near                    ··━━●━━··············     ·     20.0       20.0     ·",
                 "  ━ fastest to p95   ● median   ▸ past 100 ms",
             ]
         );
         let wide = drawn(&s, 110, 9);
-        assert!(wide[2].contains("20.0/"), "{wide:?}");
+        assert!(wide[3].contains("20.0/"), "{wide:?}");
         for (lines, cols) in [(drawn(&s, 80, 9), 80), (wide, 110)] {
             assert!(lines.iter().all(|l| l.chars().count() < cols), "{lines:?}");
         }
+    }
+
+    #[test]
+    fn scores_wait_for_every_test_and_the_summary_leaves_them_to_its_table() {
+        let mut s = run(&[("Far", &[Some(50); 4]), ("Near", &[Some(10), Some(20), Some(20), Some(30)])]);
+        for t in &mut s.targets {
+            let cached = t.stats["cached"].clone();
+            t.stats.extend([("uncached".into(), cached.clone()), ("tld".into(), cached)]);
+        }
+        let live = chart(&s, None, &mut 0.0, 80, Some(9), "", Paint(false));
+        assert_eq!(live[2], "  Near                    ··━━●━━··············  20.0     20.0       20.0  20.0");
+        assert_eq!(
+            chart(&s, None, &mut 0.0, 80, None, "", Paint(false)),
+            [
+                "  Uncached, 4 answers each",
+                "                          0                        50                     100",
+                "  Near                    ·····━━━━━●━━━━····································",
+                "  Far                     ·························●·························",
+                "  ━ fastest to p95   ● median   ▸ past 100 ms",
+            ]
+        );
     }
 
     #[test]
@@ -327,9 +364,9 @@ pub mod tests {
     fn the_axis_never_shrinks_and_color_adds_only_codes() {
         let s = run(&[("A", &[Some(10); 4])]);
         let mut axis = 200.0;
-        let plain = chart(&s, Some(TestKind::Uncached), &mut axis, 80, 9, "", Paint(false));
+        let plain = chart(&s, Some(TestKind::Uncached), &mut axis, 80, Some(9), "", Paint(false));
         assert_eq!(axis, 200.0);
-        let color = chart(&s, Some(TestKind::Uncached), &mut axis, 80, 9, "", Paint(true)).join("\n");
+        let color = chart(&s, Some(TestKind::Uncached), &mut axis, 80, Some(9), "", Paint(true)).join("\n");
         let bare = [ACCENT, BOLD, DIM, "0"].iter().fold(color, |s, code| s.replace(&format!("\x1b[{code}m"), ""));
         assert_eq!(bare, plain.join("\n"));
     }

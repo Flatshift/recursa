@@ -181,7 +181,7 @@ async fn trace(cli: &Cli, target: &str) {
             let app = open_state(cli, false);
             let ip = match app.find_resolver(target) {
                 Err(_) => {
-                    eprintln!("No resolver or address called {target}.");
+                    eprintln!("No resolver or address called {target}.{}", hint(&app, &[target.into()]));
                     exit(&app, 2)
                 }
                 Ok(r) => r.primary(false).unwrap_or_else(|| {
@@ -526,7 +526,7 @@ async fn main() {
                 Ok(h) => h,
                 Err(e) => {
                     progress.clear();
-                    eprintln!("{}", e.error);
+                    eprintln!("{}{}", e.error, hint(&app, resolvers));
                     // 400 is a bad argument; anything else (another measurement is running) is not the caller's mistake.
                     exit(&app, if e.status == 400 { 2 } else { 1 });
                 }
@@ -565,8 +565,8 @@ async fn main() {
                     println!("{}", serde_json::to_string_pretty(&run).unwrap());
                 }
                 (Format::Csv, _) => print!("{}", app.export(&s.id, true).map(|x| x.body).unwrap_or_default()),
-                (Format::Table, Some(e)) => print_extended(&s, e),
-                (Format::Table, None) => print_table(&s, progress.axis),
+                (Format::Table, Some(e)) => print_result(&s, &format!("{}.", e.verdict(&s.targets)), &extended_table(&s, e)),
+                (Format::Table, None) => print_result(&s, &verdict(&s), &table(&s, progress.axis)),
             }
             if s.status != "done" {
                 let why = if s.status == "cancelled" { "was stopped" } else { "stopped on an error" };
@@ -759,6 +759,33 @@ fn print_ntp(results: &[recursa_engine::ntp::ServerResult], consensus: Option<&r
 }
 
 /// A resolver's name as the app shows it.
+/// What to do about the names in `asked` that are no resolver's: the nearest ones there are, and where to find the rest.
+fn hint(app: &recursa_engine::app::AppState, asked: &[String]) -> String {
+    let unknown: Vec<&String> = asked.iter().filter(|id| app.find_resolver(id).is_err()).collect();
+    if unknown.is_empty() {
+        return String::new();
+    }
+    let ids: Vec<String> = app.resolvers().into_iter().map(|r| r.id).collect();
+    let near = nearest(&unknown, &ids);
+    let near = if near.is_empty() { String::new() } else { format!(" Did you mean {}?", list(&near)) };
+    format!("{near} Run `recursa list` to see them all.")
+}
+
+/// The id closest to each name, where one is close enough to be what was meant.
+fn nearest(names: &[&String], ids: &[String]) -> Vec<String> {
+    let mut near: Vec<String> = Vec::new();
+    for name in names {
+        let name = name.to_lowercase();
+        let close = ids.iter().map(|id| (strsim::damerau_levenshtein(&name, id), id));
+        if let Some((_, id)) = close.min_by_key(|c| c.0).filter(|c| c.0 * 3 <= name.chars().count())
+            && !near.contains(id)
+        {
+            near.push(id.clone());
+        }
+    }
+    near
+}
+
 fn label(t: &bench::TargetInfo) -> String {
     format!("{} {}", t.provider, t.variant).trim().to_string()
 }
@@ -776,11 +803,16 @@ fn styled(code: &str, text: &str) -> String {
 
 /// `text` broken between words into lines that fit an 80-column terminal.
 fn wrap(text: &str) -> String {
+    wrap_to(text, progress::WIDTH)
+}
+
+/// `text` broken between words into lines of at most `most` characters, where its words allow it.
+fn wrap_to(text: &str, most: usize) -> String {
     let (mut out, mut width) = (String::new(), 0);
     for word in text.split_whitespace() {
         let n = word.chars().count();
         if width > 0 {
-            let fits = width + 1 + n <= progress::WIDTH;
+            let fits = width + 1 + n <= most;
             out.push(if fits { ' ' } else { '\n' });
             width = if fits { width + 1 } else { 0 };
         }
@@ -790,48 +822,61 @@ fn wrap(text: &str) -> String {
     out
 }
 
-/// The answer, and under it what it rests on.
-fn print_verdict(s: &bench::RunState, verdict: &str) {
+/// Print the answer, what it rests on and then `body`. The answer comes again at the end where the window is too short
+/// to still show the top.
+fn print_result(s: &bench::RunState, verdict: &str, body: &str) {
+    use std::io::IsTerminal;
     let queries = s.samples.len();
-    println!("\n{}", styled("1", &wrap(verdict)));
-    println!(
-        "{}, {}, {queries} quer{} in {}{}.\n",
+    let answer = styled("1", &wrap(verdict));
+    let top = format!(
+        "\n{answer}\n{}, {}, {queries} quer{} in {}{}.\n\n",
         progress::mode(&s.config),
         progress::scope(s),
         if queries == 1 { "y" } else { "ies" },
         progress::span((s.finished_at.unwrap_or(s.started_at) - s.started_at) as f64),
         if s.status == "done" { "" } else { ", stopped early" }
     );
+    print!("{top}{body}");
+    let stdout = std::io::stdout();
+    // The shell's prompt, or the menu's, takes the last few rows.
+    let lines = top.lines().count() + body.lines().count() + 3;
+    if stdout.is_terminal() && progress::size(&stdout).is_some_and(|(_, rows)| lines > rows) {
+        println!("\n{answer}");
+    }
 }
 
-fn print_extended(s: &bench::RunState, e: &recursa_engine::extended::ExtendedState) {
+fn extended_table(s: &bench::RunState, e: &recursa_engine::extended::ExtendedState) -> String {
+    use std::fmt::Write;
+    let mut out = String::new();
     let name = |t: usize| label(&s.targets[t]);
     let w = s.targets.iter().map(|t| label(t).chars().count()).max().unwrap_or(0).max(12);
     let ms = |v: Option<f64>| v.map_or("—".to_string(), |v| format!("{v:.1}"));
     let vs = |v: &Option<recursa_engine::extended::Vs>| {
         v.as_ref().map_or(String::new(), |v| format!("{:+.1} ({:+.1} to {:+.1})", v.diff, v.lo, v.hi))
     };
-    print_verdict(s, &format!("{}.", e.verdict(&s.targets)));
     if !e.result.rows.is_empty() {
-        println!("{}", styled("2", &format!("{:<w$} {:>7} {:>7} {:>7}  behind the lead", "times in ms", "median", "p95", "lost")));
+        let _ =
+            writeln!(out, "{}", styled("2", &format!("{:<w$} {:>7} {:>7} {:>7}  behind the lead", "times in ms", "median", "p95", "lost")));
     }
     for r in &e.result.rows {
         let row =
             format!("{:<w$} {:>7} {:>7} {:>6.2}%  {:<23} {}", name(r.t), ms(r.p50), ms(r.p95), r.loss_pct, vs(&r.vs), r.call.unwrap_or(""));
-        println!("{}", row.trim_end());
+        let _ = writeln!(out, "{}", row.trim_end());
     }
     if !e.result.cold.is_empty() {
-        println!("\n{}", styled("2", &format!("{:<w$} {:>7}  behind the lead", "names asked once", "median")));
+        let _ = writeln!(out, "\n{}", styled("2", &format!("{:<w$} {:>7}  behind the lead", "names asked once", "median")));
         for r in &e.result.cold {
-            println!("{}", format!("{:<w$} {:>7}  {:<23} {}", name(r.t), ms(r.p50), vs(&r.vs), r.call.unwrap_or("")).trim_end());
+            let _ =
+                writeln!(out, "{}", format!("{:<w$} {:>7}  {:<23} {}", name(r.t), ms(r.p50), vs(&r.vs), r.call.unwrap_or("")).trim_end());
         }
     }
     if !e.result.rows.is_empty() {
-        println!("\nThe first ask of each common name fills the caches and is not ranked.");
+        let _ = writeln!(out, "\nThe first ask of each common name fills the caches and is not ranked.");
     }
     for n in &s.notes {
-        println!("\n{}", wrap(&n.text));
+        let _ = writeln!(out, "\n{}", wrap(&n.text));
     }
+    out
 }
 
 /// The table's `via` column: the transport, with IPv6 marked as the app marks it.
@@ -901,22 +946,21 @@ fn several(s: &bench::RunState) -> bool {
     s.targets.windows(2).any(|t| (t[0].transport, t[0].family) != (t[1].transport, t[1].family))
 }
 
-/// The chart from the live view, where stdout is a terminal wide enough for it.
-fn print_chart(s: &bench::RunState, mut axis: f64) {
+/// The bars from the live view, where stdout is a terminal wide enough for it.
+fn chart(s: &bench::RunState, mut axis: f64) -> String {
     use std::io::IsTerminal;
     let stdout = std::io::stdout();
     if s.targets.iter().all(|t| t.stats.is_empty()) || !stdout.is_terminal() || !progress::escapes(&stdout) {
-        return;
+        return String::new();
     }
-    if let Some((cols, _)) = progress::size(&stdout).filter(|s| s.0 >= board::NARROW) {
-        let paint = board::Paint(!anstyle_query::no_color());
-        println!("{}\n", board::chart(s, None, &mut axis, cols, usize::MAX, "", paint).join("\n"));
-    }
+    let Some((cols, _)) = progress::size(&stdout).filter(|s| s.0 >= board::NARROW) else { return String::new() };
+    let paint = board::Paint(!anstyle_query::no_color());
+    board::chart(s, None, &mut axis, cols, None, "", paint).join("\n") + "\n\n"
 }
 
-fn print_table(s: &bench::RunState, axis: f64) {
-    print_verdict(s, &verdict(s));
-    print_chart(s, axis);
+fn table(s: &bench::RunState, axis: f64) -> String {
+    use std::fmt::Write;
+    let mut out = chart(s, axis);
     let rows = bench::ranked(s);
     let w = s.targets.iter().map(|t| label(t).chars().count()).max().unwrap_or(0).max(12);
     // The transport tells rows apart only where there is more than one.
@@ -930,7 +974,7 @@ fn print_table(s: &bench::RunState, axis: f64) {
             head += &format!(" {t:>10}");
         }
         head += if cdn { "   cdn failed" } else { " failed" };
-        println!("{}", styled("2", &head));
+        let _ = writeln!(out, "{}", styled("2", &head));
     }
     // The 95th percentile says how bad the slow answers get; past 10 ms its decimals are noise.
     let cell = |t: &bench::TargetInfo, k: &str| match t.stats.get(k).filter(|s| s.p50.is_finite()) {
@@ -942,7 +986,7 @@ fn print_table(s: &bench::RunState, axis: f64) {
         let t = r.target;
         let mut row = format!("{:<w$}{}", label(t), over(&via(t.transport, t.family)));
         if t.state != "ready" {
-            println!("{row}  {}", t.reason.as_deref().unwrap_or(&t.state));
+            let _ = writeln!(out, "{row}  {}", t.reason.as_deref().unwrap_or(&t.state));
             continue;
         }
         row += &format!(" {:>6}", r.composite.map_or("—".into(), |c| format!("{c:.1}")));
@@ -958,21 +1002,30 @@ fn print_table(s: &bench::RunState, axis: f64) {
             row += &format!(" {penalty:>5}");
         }
         let failed = (1.0 - r.success) * 100.0;
-        println!("{row} {:>6}", if failed == 0.0 { "0%".into() } else { format!("{failed:.1}%") });
+        let _ = writeln!(out, "{row} {:>6}", if failed == 0.0 { "0%".into() } else { format!("{failed:.1}%") });
     }
 
     let found = checks_table(&serde_json::json!({ "targets": s.targets, "probes": s.probes, "live": s.live }));
     if let [head, rows @ ..] = &found[..] {
-        println!("\n{}\n{}", styled("2", head), rows.join("\n"));
+        let _ = writeln!(out, "\n{}\n{}", styled("2", head), rows.join("\n"));
     }
 
     let mut remarks: Vec<String> = Vec::new();
+    let mut intercepted: Vec<String> = Vec::new();
+    for t in rows.iter().map(|r| r.target).filter(|t| t.state == "ready" && t.intercepted) {
+        if !intercepted.contains(&label(t)) {
+            intercepted.push(label(t));
+        }
+    }
+    match intercepted.len() {
+        0 => {}
+        1 => remarks.push(format!("{} was answered by a device on your network, so its times are not its own.", intercepted[0])),
+        _ => remarks.push(format!("A device on your network answered for {}, so their times are not their own.", list(&intercepted))),
+    }
     let fastest = rows.iter().find(|r| r.eligible() && !bench::is_baseline(s, r.target)).map(|r| r.target);
-    for t in rows.iter().map(|r| r.target).filter(|t| t.state == "ready") {
+    for t in rows.iter().map(|r| r.target).filter(|t| t.state == "ready" && !t.intercepted) {
         let name = label(t);
-        let remark = if t.intercepted {
-            format!("{name} was answered by a device on your network, so its times are not its own.")
-        } else if bench::is_baseline(s, t) && bench::is_system(s, t) {
+        let remark = if bench::is_baseline(s, t) && bench::is_system(s, t) {
             format!("{name} is the resolver you use now. It forwards to another one, so it is a baseline and never the pick.")
         } else if bench::is_baseline(s, t) {
             format!("{name} is a forwarder on your network, so it is a baseline and never the pick.")
@@ -1003,22 +1056,24 @@ fn print_table(s: &bench::RunState, axis: f64) {
         ));
     }
     if !remarks.is_empty() {
-        println!("\n{}", remarks.iter().map(|r| wrap(r)).collect::<Vec<_>>().join("\n"));
+        let _ = writeln!(out, "\n{}", remarks.iter().map(|r| wrap(r)).collect::<Vec<_>>().join("\n"));
     }
     if rows.iter().any(|r| r.composite.is_some()) {
-        println!(
+        let _ = writeln!(
+            out,
             "\n{}",
             wrap(
                 "Each test shows the median and the 95th percentile. The score is an average: it counts very slow answers as four times the test's median, weights cached, uncached and TLD 50/40/10, and adds a cost for failed queries."
             )
         );
         if cdn {
-            println!("{}", wrap("cdn is the extra time per round trip to the CDN edges a resolver picks. It isn't scored."));
+            let _ = writeln!(out, "{}", wrap("cdn is the extra time per round trip to the CDN edges a resolver picks. It isn't scored."));
         }
     }
     for n in &s.notes {
-        println!("\n{}", wrap(&format!("{}{}", if n.level == "warn" { "Warning: " } else { "" }, n.text)));
+        let _ = writeln!(out, "\n{}", wrap(&format!("{}{}", if n.level == "warn" { "Warning: " } else { "" }, n.text)));
     }
+    out
 }
 
 async fn serve(cli: Cli) {
@@ -1088,6 +1143,26 @@ mod tests {
     fn the_table_tells_a_resolvers_ipv4_and_ipv6_rows_apart() {
         assert_eq!(via(net::Transport::Udp, "v4"), "UDP");
         assert_eq!(via(net::Transport::Udp, "v6"), "UDP·v6");
+    }
+
+    #[test]
+    fn a_mistyped_resolver_brings_up_the_nearest_id() {
+        let ids = ["cloudflare", "cloudflare-family", "google", "quad9"].map(String::from);
+        let near = |name: &str| nearest(&[&name.to_string()], &ids);
+        assert_eq!(near("cloudfare"), ["cloudflare"]);
+        assert_eq!(near("Quad9"), ["quad9"]);
+        assert!(near("example").is_empty());
+    }
+
+    #[test]
+    fn resolvers_a_device_answered_for_share_one_line() {
+        let mut s = board::tests::run(&[("A", &[Some(10); 4]), ("B", &[Some(20); 4]), ("C", &[Some(30); 4])]);
+        let says = |s: &bench::RunState, note: &str| table(s, 0.0).split_whitespace().collect::<Vec<_>>().join(" ").contains(note);
+        assert!(!says(&s, "on your network"));
+        s.targets[0].intercepted = true;
+        assert!(says(&s, "A was answered by a device on your network, so its times are not its own."));
+        s.targets[2].intercepted = true;
+        assert!(says(&s, "A device on your network answered for A and C, so their times are not their own."));
     }
 
     #[test]

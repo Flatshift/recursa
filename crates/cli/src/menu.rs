@@ -41,7 +41,7 @@ const LABEL: usize = 18;
 /// Whether someone is there to use a menu, on a terminal that can show one.
 pub fn fits() -> bool {
     let (out, err) = (std::io::stdout(), std::io::stderr());
-    std::io::stdin().is_terminal() && err.is_terminal() && out.is_terminal() && progress::escapes(&out)
+    std::io::stdin().is_terminal() && err.is_terminal() && out.is_terminal() && progress::foreground() && progress::escapes(&out)
 }
 
 /// Show the menu until the user quits.
@@ -57,6 +57,14 @@ pub async fn open(db: Option<PathBuf>) {
                 std::process::exit(code);
             });
         }
+    }
+    #[cfg(windows)]
+    if let Ok(mut caught) = tokio::signal::windows::ctrl_break() {
+        tokio::spawn(async move {
+            caught.recv().await;
+            leave();
+            std::process::exit(130);
+        });
     }
     let report = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
@@ -95,7 +103,7 @@ fn show(db: Option<PathBuf>) -> i32 {
     loop {
         let size = progress::size(&std::io::stdout()).unwrap_or((80, 24));
         let lines = menu.view(paint).fit(size);
-        print!("\x1b[H{}\x1b[K\x1b[J", lines.join("\x1b[K\r\n"));
+        print!("\x1b[H{}\x1b[K\x1b[J", rows(&lines, size.0));
         let _ = std::io::stdout().flush();
         let key = match event::read() {
             Ok(Event::Key(k)) if k.kind != KeyEventKind::Release => k,
@@ -129,6 +137,30 @@ fn show(db: Option<PathBuf>) -> i32 {
             }
         }
     }
+}
+
+/// The lines as they go to the terminal. One as wide as the window runs on into the next, so that copying the two gives
+/// one line.
+fn rows(lines: &[String], cols: usize) -> String {
+    let mut out = String::new();
+    for (i, line) in lines.iter().enumerate() {
+        if i > 0 {
+            // Clearing to the end of a full row would take its last character.
+            out += match progress::width(&lines[i - 1]) < cols {
+                true => "\x1b[K\r\n",
+                false if line.is_empty() => "\r\n",
+                false => "",
+            };
+        }
+        out += line;
+    }
+    out
+}
+
+/// `text` in pieces as wide as the window.
+fn fold(text: &str, cols: usize) -> Vec<String> {
+    let chars: Vec<char> = text.chars().collect();
+    chars.chunks(cols.max(1)).map(|c| c.iter().collect()).collect()
 }
 
 /// Run one command where its output stays, and wait to go back. Returns whether to.
@@ -186,19 +218,29 @@ struct View {
     /// The title, and what goes at the right end of its line.
     head: (String, String),
     body: Vec<String>,
-    foot: Vec<String>,
+    /// The command that does the same, at the end of the body.
+    same: String,
+    /// What the last key did, or what the line under the cursor is for.
+    note: String,
+    keys: String,
     at: usize,
     top: bool,
+    paint: Paint,
 }
 
 impl View {
     /// The lines for a terminal of this size.
-    fn fit(self, (cols, rows): (usize, usize)) -> Vec<String> {
-        let cols = progress::WIDTH.min(cols.saturating_sub(1));
+    fn fit(mut self, (window, rows): (usize, usize)) -> Vec<String> {
+        let cols = progress::WIDTH.min(window.saturating_sub(1));
+        self.body = self.body.into_iter().map(|l| progress::cut(l, cols)).collect();
+        self.body.extend(fold(&self.same, window).iter().map(|l| self.paint.on(DIM, l)));
+        let mut foot = vec![String::new()];
+        foot.extend(crate::wrap_to(&self.note, cols).lines().flat_map(|l| fold(l, window)));
+        foot.push(progress::cut(self.paint.on(DIM, &self.keys), cols));
         let (title, right) = self.head;
         let gap = cols.saturating_sub(progress::width(&title) + progress::width(&right)).max(2);
-        let mut out = vec![format!("{title}{:gap$}{right}", ""), String::new()];
-        let room = rows.saturating_sub(out.len() + self.foot.len()).max(1);
+        let mut out = vec![progress::cut(format!("{title}{:gap$}{right}", ""), cols), String::new()];
+        let room = rows.saturating_sub(out.len() + foot.len()).max(1);
         if self.body.len() <= room {
             out.extend(self.body);
         } else {
@@ -208,15 +250,16 @@ impl View {
             let from = if self.top { self.at.min(last) } else { self.at.saturating_sub(room / 2).min(last) };
             let below = last - from;
             out.extend(self.body.into_iter().skip(from).take(room));
-            out.push(match (from, below) {
+            let more = match (from, below) {
                 (0, _) => format!("  {below} more below"),
                 (_, 0) => format!("  {from} more above"),
                 _ => format!("  {from} more above, {below} more below"),
-            });
+            };
+            out.push(progress::cut(more, cols));
         }
-        out.extend(self.foot);
+        out.extend(foot);
         out.truncate(rows);
-        out.into_iter().map(|l| progress::cut(l, cols)).collect()
+        out
     }
 }
 
@@ -624,10 +667,10 @@ impl Menu {
         };
         // A setting: its name, then what it is set to.
         let setting = |i: usize, name: &str, value: &str| format!("{}{value}", row(i, &format!("{name:<LABEL$}")));
-        let same = |args: &[String]| paint.on(DIM, &format!("  {:<LABEL$}  {}", "Same as", self.line(args)));
+        let same_as = |args: &[String]| format!("  {:<LABEL$}  {}", "Same as", self.line(args));
         let count = self.setup.resolvers.len();
         let mut body: Vec<String> = Vec::new();
-        let (mut mark, mut help) = (at, String::new());
+        let (mut mark, mut help, mut same) = (at, String::new(), String::new());
         let (title, right, keys): (&str, String, String) = match page {
             Page::Home => {
                 let runs = match self.runs.first() {
@@ -700,7 +743,7 @@ impl Menu {
                     }
                 }
                 if s.problem(&self.resolvers).is_none() {
-                    body.push(same(&s.args(&defaults(&self.resolvers))));
+                    same = same_as(&s.args(&defaults(&self.resolvers)));
                 }
                 ("Benchmark", "Esc back".into(), "↑↓ move   ←→ change   Space tick   s start   Esc back".into())
             }
@@ -763,7 +806,7 @@ impl Menu {
                 // Eight seconds between queries, and a few for the rest.
                 let about = about(f64::from(self.ntp_samples) * 8000.0);
                 body.push(setting(3, "Start", &format!("  {}", paint.on(DIM, &about))));
-                body.push(same(&self.ntp_args()));
+                same = same_as(&self.ntp_args());
                 ("Time", "Esc back".into(), "↑↓ move   ←→ change   Space tick   s start   Esc back".into())
             }
             Page::Network => {
@@ -782,13 +825,8 @@ impl Menu {
             }
         };
         let head = (paint.on(BOLD, title), paint.on(DIM, &right));
-        let mut foot = vec![String::new()];
-        let note = if self.message.is_empty() { &help } else { &self.message };
-        if !note.is_empty() {
-            foot.extend(crate::wrap(note).lines().map(String::from));
-        }
-        foot.push(paint.on(DIM, &keys));
-        View { head, body, foot, at: mark, top: page == Page::Stored }
+        let note = if self.message.is_empty() { help } else { self.message.clone() };
+        View { head, body, same, note, keys, at: mark, top: page == Page::Stored, paint }
     }
 }
 
@@ -1223,7 +1261,7 @@ mod tests {
                 for _ in 0..m.lines().max(1) {
                     let lines = m.view(Paint(true)).fit(size);
                     assert!(lines.len() <= size.1, "{keys} {size:?}");
-                    assert!(lines.iter().all(|l| progress::width(l) < size.0), "{keys} {size:?} {lines:#?}");
+                    assert!(lines.iter().all(|l| progress::width(l) <= size.0), "{keys} {size:?} {lines:#?}");
                     assert_eq!(lines[1], "", "{keys} {size:?}");
                     if !m.typing && !m.deleting && m.lines() > 0 {
                         assert!(lines.iter().any(|l| l.contains('›')), "{keys} {size:?} {lines:#?}");
@@ -1236,6 +1274,21 @@ mod tests {
         let mut m = menu();
         press(&mut m, "⏎");
         assert!(!m.view(Paint(false)).fit((80, 24)).iter().any(|l| l.contains("more below")));
+    }
+
+    #[test]
+    fn a_long_command_and_a_long_path_show_whole() {
+        let mut m = menu();
+        m.db = Some(PathBuf::from("d".repeat(150)));
+        press(&mut m, "⏎");
+        m.message = format!("Saved /{}/run.csv", "x".repeat(150));
+        for cols in [60, 80, 100] {
+            let shown = rows(&m.view(Paint(false)).fit((cols, 40)), cols);
+            assert!(shown.contains(&format!("recursa --db {} run\x1b[K\r\n", "d".repeat(150))), "{cols} {shown}");
+            assert!(shown.contains(&format!("/{}/run.csv\x1b[K\r\n", "x".repeat(150))), "{cols} {shown}");
+        }
+        // A full row with an empty one after it doesn't lose its end, or the empty one.
+        assert_eq!(rows(&["abc".into(), String::new(), "d".into()], 3), "abc\r\n\x1b[K\r\nd");
     }
 
     #[test]
