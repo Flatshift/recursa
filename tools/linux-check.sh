@@ -27,6 +27,8 @@ if command -v apt-get >/dev/null; then
   apt-get install -y -qq --no-install-recommends curl libcap2-bin iproute2 >/dev/null
   [ ! -e /etc/ssl/certs/ca-certificates.crt ]
 fi
+# Fedora's image has no su.
+if command -v dnf >/dev/null; then dnf install -y -q util-linux >/dev/null; fi
 bin="$HOME/.local/bin/recursa"
 
 if RECURSA_FROM=http://127.0.0.1:8099/bad sh /tools/install.sh; then
