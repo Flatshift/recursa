@@ -758,7 +758,6 @@ fn print_ntp(results: &[recursa_engine::ntp::ServerResult], consensus: Option<&r
     }
 }
 
-/// A resolver's name as the app shows it.
 /// What to do about the names in `asked` that are no resolver's: the nearest ones there are, and where to find the rest.
 fn hint(app: &recursa_engine::app::AppState, asked: &[String]) -> String {
     let unknown: Vec<&String> = asked.iter().filter(|id| app.find_resolver(id).is_err()).collect();
@@ -786,6 +785,7 @@ fn nearest(names: &[&String], ids: &[String]) -> Vec<String> {
     near
 }
 
+/// A resolver's name as the app shows it.
 fn label(t: &bench::TargetInfo) -> String {
     format!("{} {}", t.provider, t.variant).trim().to_string()
 }
@@ -1113,7 +1113,9 @@ async fn serve(cli: Cli) {
             c.floor_p50_us
         );
     }
-    eprintln!("Press Ctrl-C to stop it.");
+    if progress::foreground() {
+        eprintln!("Press Ctrl-C to stop it.");
+    }
     let srv = Arc::new(server::Server { app: app.clone(), sessions: Mutex::new(sessions), port });
     // Live event streams never end on their own, so Ctrl-C exits directly rather than
     // waiting for them to drain; the store is closed so no journal is left beside the database.

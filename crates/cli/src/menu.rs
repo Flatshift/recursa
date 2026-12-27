@@ -12,6 +12,7 @@ use serde_json::Value;
 use std::io::{IsTerminal, Write};
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The transports, tests and checks as the commands take them, and as the menu names them.
 const TRANSPORTS: [(&str, &str); 4] = [("udp", "UDP"), ("tcp", "TCP"), ("dot", "DoT"), ("doh", "DoH")];
@@ -75,9 +76,13 @@ pub async fn open(db: Option<PathBuf>) {
     std::process::exit(code);
 }
 
+/// Whether the menu's own screen is up. It isn't while a command's output is waiting to be read.
+static SHOWN: AtomicBool = AtomicBool::new(false);
+
 /// Take the terminal: the menu has a screen of its own, and reads keys as they are pressed.
 fn enter() -> std::io::Result<()> {
     enable_raw_mode()?;
+    SHOWN.store(true, Ordering::SeqCst);
     print!("\x1b[?1049h\x1b[?25l");
     std::io::stdout().flush()
 }
@@ -86,6 +91,9 @@ fn enter() -> std::io::Result<()> {
 fn leave() {
     if crossterm::terminal::is_raw_mode_enabled().unwrap_or(false) {
         let _ = disable_raw_mode();
+    }
+    // Leaving a screen that isn't up would put the cursor back where it was when the menu last opened.
+    if SHOWN.swap(false, Ordering::SeqCst) {
         print!("\x1b[?25h\x1b[?1049l");
         let _ = std::io::stdout().flush();
     }
@@ -236,6 +244,10 @@ impl View {
         self.body.extend(fold(&self.same, window).iter().map(|l| self.paint.on(DIM, l)));
         let mut foot = vec![String::new()];
         foot.extend(crate::wrap_to(&self.note, cols).lines().flat_map(|l| fold(l, window)));
+        // Under a full row, the keys would be copied along with it.
+        if foot.last().is_some_and(|l| progress::width(l) == window) {
+            foot.push(String::new());
+        }
         foot.push(progress::cut(self.paint.on(DIM, &self.keys), cols));
         let (title, right) = self.head;
         let gap = cols.saturating_sub(progress::width(&title) + progress::width(&right)).max(2);
@@ -1287,6 +1299,9 @@ mod tests {
             assert!(shown.contains(&format!("recursa --db {} run\x1b[K\r\n", "d".repeat(150))), "{cols} {shown}");
             assert!(shown.contains(&format!("/{}/run.csv\x1b[K\r\n", "x".repeat(150))), "{cols} {shown}");
         }
+        m.message = format!("Saved /{}/run.csv", "x".repeat(71));
+        let shown = rows(&m.view(Paint(false)).fit((80, 40)), 80);
+        assert!(shown.contains("/run.csv\r\n\x1b[K\r\n"), "{shown}");
         // A full row with an empty one after it doesn't lose its end, or the empty one.
         assert_eq!(rows(&["abc".into(), String::new(), "d".into()], 3), "abc\r\n\x1b[K\r\nd");
     }
