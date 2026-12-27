@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 pub const TICK: Duration = Duration::from_millis(100);
 /// How often a phase still running says so where the line can't be redrawn.
 const PLAIN_EVERY: Duration = Duration::from_secs(30);
-const WIDTH: usize = 79;
+pub const WIDTH: usize = 79;
 
 /// A phase's id, its name, what it is doing and what to say when it ends without a result to show.
 const PHASES: [(&str, &str, &str, &str); 10] = [
