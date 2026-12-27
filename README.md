@@ -128,6 +128,34 @@ recursa list                              # resolver ids
 recursa trace cloudflare                  # the route to a resolver (an id or an address)
 ```
 
+`recursa run` draws a live chart while it measures, then prints the results:
+
+```text
+$ recursa run --samples 30 --resolvers quad9,cloudflare,google
+
+Cloudflare Standard answers fastest from this network, 13.0 ms ahead of Google
+Public DNS.
+Accurate test, 3 resolvers over UDP, 270 queries in 38 s.
+
+  Uncached, 30 answers each   numbers are medians in ms
+                          0         50      100 score   cached ● uncached   TLD
+  Cloudflare Standard     ···━●················  17.7     14.8       18.1  18.3
+  Google Public DNS       ····━━●━━━···········  30.7     19.9       31.1  21.9
+  Quad9 Secure            ········━━━━●━━━━━━━·  51.9     40.7       58.1  60.9
+  ━ fastest to p95   ● median   ▸ past 100 ms
+
+times in ms          score     cached   uncached        tld   cdn failed
+Cloudflare Standard   17.7    14.8/17    18.1/21   18.3/149  best     0%
+Google Public DNS     30.7    19.9/40    31.1/47   21.9/786  +4.5   1.1%
+Quad9 Secure          51.9    40.7/42    58.1/94   60.9/221 +23.1     0%
+
+Each test shows the median and the 95th percentile. The score is an average: it
+counts very slow answers as four times the test's median, weights cached,
+uncached and TLD 50/40/10, and adds a cost for failed queries.
+cdn is the extra time per round trip to the CDN edges a resolver picks. It
+isn't scored.
+```
+
 Exit codes: 0 when the command finished, whatever it found (`check` and `leak` print their verdict), 1 when it couldn't, including a run that failed or was stopped partway, and 2 for bad arguments. `ntp --plugin` has its own, 0 to 3.
 
 `recursa run` shows its progress on stderr, so it stays out of results you redirect to a file. Ctrl-C stops the run and prints the results so far; a second Ctrl-C quits without them, with exit code 130.
