@@ -788,9 +788,9 @@ class AppState {
     for (const h of held) this.#apply(h.ev, h.id, true);
   }
 
-  /** Tell the user a run finished while they were in another app. The Settings window follows the run too, and leaves this to the main one. */
+  /** Tell the user a run finished while they were in another app. The Settings window and the tray panel follow the run too, and leave this to the main one. */
   #announceDone(status: string, n: number) {
-    if (document.hasFocus() || (shell && this.route.name === 'settings')) return;
+    if (document.hasFocus() || (shell && (this.route.name === 'settings' || this.route.name === 'panel'))) return;
     const title = status === 'cancelled' ? 'Benchmark stopped' : 'Benchmark finished';
     notifyDone(title, `Results for ${n} resolver${n === 1 ? '' : 's'} are ready.`);
   }

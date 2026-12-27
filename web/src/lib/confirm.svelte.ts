@@ -11,10 +11,10 @@ interface Open {
 class Confirmation {
   open = $state<Open | null>(null);
 
-  /** Ask, with the message's first sentence as the title. A second question while one is open gets a no. */
+  /** Ask, with the message's first sentence as the title, whatever a quoted name in it holds. A second question while one is open gets a no. */
   ask(message: string, ok: string, tone: Open['tone']): Promise<boolean> {
     if (this.open) return Promise.resolve(false);
-    const [, title, body] = /^(.*?[.?])\s+(.*)$/s.exec(message) ?? [, message, ''];
+    const [, title, body] = /^((?:“[^”]*”|[^“])*?[.?])\s+(.*)$/s.exec(message) ?? [, message, ''];
     return new Promise((answer) => (this.open = { title, body, ok, tone, answer }));
   }
 
