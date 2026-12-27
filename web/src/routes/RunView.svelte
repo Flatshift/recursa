@@ -368,16 +368,10 @@
               aria-controls="run-panel"
               title="{VIEW_LABEL[view]} ({shortcut(`alt+cmd+${i + 1}`)})"
               onclick={() => app.setRunView(view)}
-              >{VIEW_LABEL[view]}{#if liveTab === view}<span class="live-dot" aria-hidden="true"></span><span class="visually-hidden">, in progress</span>{/if}</button
+              ><span class="vicon"><Icon name={view} /></span><span class="vname">{VIEW_LABEL[view]}</span>{#if liveTab === view}<span class="live-dot" aria-hidden="true"></span><span class="visually-hidden">, in progress</span>{/if}</button
             >
           {/each}
         </div>
-        <label class="views-compact">
-          <span class="visually-hidden">Results view</span>
-          <select value={app.runView} onchange={(e) => app.setRunView((e.currentTarget as HTMLSelectElement).value as RunView)}>
-            {#each RUN_VIEWS as view}<option value={view}>{VIEW_LABEL[view]}</option>{/each}
-          </select>
-        </label>
       {/if}
     {/snippet}
     {#snippet actions()}
@@ -650,12 +644,8 @@
     min-width: 76px;
     justify-content: center;
   }
-  .views-compact {
+  .vicon {
     display: none;
-  }
-  .views-compact select {
-    height: 28px;
-    font-size: var(--t-xs);
   }
   .extacts {
     padding: 12px 0 24px;
@@ -699,13 +689,27 @@
     top: 7px;
     right: 4px;
   }
-  /* Not enough room for six tabs: a pop-up button, as a Mac toolbar would. */
+  /* Not enough room for six names: the tabs show icons. The name stays for screen readers and in the tooltip. */
   @container toolbar (max-width: 900px) {
-    .views {
-      display: none;
+    .views button {
+      min-width: 0;
+      width: 40px;
+      padding: 0;
     }
-    .views-compact {
-      display: block;
+    /* Beside the icon it would touch it. */
+    .views .live-dot {
+      top: 4px;
+      right: 4px;
+    }
+    .vicon {
+      display: grid;
+    }
+    .vname {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
     }
   }
   /* The subtitle counts as the run goes. The title keeps room for it at its longest usual length, so the tabs beside

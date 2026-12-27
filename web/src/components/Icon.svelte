@@ -1,5 +1,6 @@
 <script lang="ts">
   // A small, consistent stroke icon set (16px grid, 1.6 stroke).
+  import type { RunView } from '../lib/store.svelte';
   type Name =
     | 'check'
     | 'cross'
@@ -32,7 +33,8 @@
     | 'more'
     | 'menu'
     | 'chevron-left'
-    | 'search';
+    | 'search'
+    | RunView;
   let { name, size = 16 }: { name: Name; size?: number } = $props();
 </script>
 
@@ -115,5 +117,18 @@
     <circle cx="7" cy="7" r="4.2" /><path d="M10.2 10.2l3.3 3.3" />
   {:else if name === 'lock'}
     <rect x="3.5" y="7" width="9" height="6.5" rx="1.2" /><path d="M5.5 7V5a2.5 2.5 0 015 0v2" />
+  <!-- The results views. -->
+  {:else if name === 'overview'}
+    <rect x="2.3" y="2.5" width="4.7" height="6.2" rx="1.1" /><rect x="9" y="2.5" width="4.7" height="3.2" rx="1.1" /><rect x="2.3" y="10.7" width="4.7" height="2.8" rx="1.1" /><rect x="9" y="7.7" width="4.7" height="5.8" rx="1.1" />
+  {:else if name === 'latency'}
+    <circle cx="8" cy="9.2" r="4.9" /><path d="M8 9.2V6.6M6.5 1.6h3M8 1.6v2.6M12.2 4.2l.9.9" />
+  {:else if name === 'path'}
+    <circle cx="3.6" cy="12.3" r="1.7" /><circle cx="12.4" cy="3.7" r="1.7" /><path d="M5.3 12.3h5a2.15 2.15 0 000-4.3H5.7a2.15 2.15 0 010-4.3h5" />
+  {:else if name === 'cdn'}
+    <path d="M4.6 12.8h6.9a2.8 2.8 0 00.4-5.6 4 4 0 00-7.7-.8 3.2 3.2 0 00.4 6.4z" />
+  {:else if name === 'caps'}
+    <path d="M2 4.6l1.4 1.4L6 3.2M2 11l1.4 1.4L6 9.6M8.8 4.8H14M8.8 11.2H14" />
+  {:else if name === 'numbers'}
+    <path d="M6.5 2.5l-1.4 11M10.9 2.5l-1.4 11M2.9 5.8h10.6M2.5 10.2h10.6" />
   {/if}
 </svg>

@@ -201,7 +201,8 @@
 
     {#if naming}
       <form class="row" onsubmit={saveList}>
-        <input class="inp" bind:value={listName} placeholder="Name this list" maxlength="40" aria-label="Name for this list" />
+        <!-- svelte-ignore a11y_autofocus -->
+        <input class="inp" autofocus bind:value={listName} placeholder="Name this list" maxlength="40" aria-label="Name for this list" />
         <button class="btn sm" type="submit" disabled={busy || !listName.trim()}>
           {saved.some((l) => l.name.toLowerCase() === listName.trim().toLowerCase()) ? 'Overwrite' : 'Save'}
         </button>

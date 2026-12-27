@@ -167,6 +167,8 @@
   }
   svg {
     display: block;
+    /* Its width is measured, so it lags the column by a frame. Held to the column, it can't widen the page meanwhile. */
+    max-width: 100%;
     overflow: visible;
   }
   .grid-l {
