@@ -15,7 +15,7 @@ pub mod bench;
 pub mod border;
 pub mod calibrate;
 pub mod caps;
-pub(crate) mod catalog;
+pub mod catalog;
 pub(crate) mod cdn;
 pub(crate) mod clock;
 pub(crate) mod cymru;

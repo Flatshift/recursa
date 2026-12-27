@@ -1,6 +1,7 @@
 //! Recursa command line: terminal benchmarks, plus the browser UI over a local server.
 
 mod board;
+mod menu;
 mod progress;
 mod server;
 
@@ -27,9 +28,9 @@ const LONG_VERSION: &str = concat!(
 struct Cli {
     #[command(subcommand)]
     cmd: Option<Cmd>,
-    /// Port for the local UI (falls back to a free port if taken).
-    #[arg(long, global = true, default_value_t = 7353)]
-    port: u16,
+    /// Port for the local UI, 7353 if not given (falls back to a free port if taken).
+    #[arg(long, global = true)]
+    port: Option<u16>,
     /// Don't open a browser window.
     #[arg(long, global = true)]
     no_open: bool,
@@ -37,6 +38,10 @@ struct Cli {
     #[arg(long, global = true)]
     db: Option<std::path::PathBuf>,
 }
+
+/// What `--checks` takes, and what it is when not given.
+const CHECKS: [&str; 6] = ["capabilities", "malware", "ads", "adult", "cdn", "live"];
+const DEFAULT_CHECKS: &str = "capabilities,malware,ads,cdn";
 
 #[derive(Clone, Copy, PartialEq, ValueEnum)]
 enum Format {
@@ -47,7 +52,7 @@ enum Format {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// Start the local UI (default).
+    /// Start the local UI in your browser. This is also what `recursa` does outside a terminal.
     Serve,
     /// Run a benchmark in the terminal.
     Run {
@@ -79,7 +84,13 @@ enum Cmd {
         /// Up to 8 queries in flight to different resolvers.
         #[arg(long, conflicts_with = "extended")]
         quick: bool,
-        /// Skip capability probes and CDN mapping.
+        /// Comma-separated checks to make after the speed tests: capabilities, malware, ads, adult (whether each kind of
+        /// site is blocked), cdn (how close the servers a resolver picks are) and live (looks up real malware hosts from
+        /// today's threat feeds through every resolver, which security tools may flag).
+        #[arg(long, value_delimiter = ',', conflicts_with_all = ["extended", "latency_only"], value_parser = CHECKS,
+            default_value = DEFAULT_CHECKS)]
+        checks: Vec<String>,
+        /// Make none of those checks.
         #[arg(long)]
         latency_only: bool,
         /// Output: table (default), json (the full result, with a schema_version) or csv (one row per query).
@@ -284,6 +295,7 @@ async fn main() {
     recursa_engine::install_crypto_provider();
     let cli = Cli::parse();
     match cli.cmd {
+        None if cli.port.is_none() && !cli.no_open && menu::fits() => menu::open(cli.db).await,
         None | Some(Cmd::Serve) => serve(cli).await,
         Some(Cmd::Calibrate) => {
             let c = tokio::task::spawn_blocking(|| calibrate::run(calibrate::CLI_SAMPLES)).await.unwrap().expect("calibration");
@@ -424,6 +436,7 @@ async fn main() {
             ref pace,
             aa,
             quick,
+            ref checks,
             latency_only,
             format,
             json,
@@ -505,8 +518,7 @@ async fn main() {
             };
             cfg.aa = aa;
             cfg.pace = serde_json::from_value(serde_json::Value::String(pace.clone())).unwrap_or_default();
-            cfg.probes = !latency_only;
-            cfg.cdn = !latency_only;
+            set_checks(&mut cfg, if latency_only { &[] } else { checks });
             if !names.is_empty() {
                 cfg.cached_names = names;
             }
@@ -564,6 +576,65 @@ async fn main() {
             app.close();
         }
     }
+}
+
+/// Turn on the checks named, and only those. The blocking checks are part of the capability probes.
+fn set_checks(cfg: &mut bench::RunConfig, checks: &[String]) {
+    let on = |name: &str| checks.iter().any(|c| c == name);
+    cfg.filters = bench::FilterProbes { threats: on("malware"), ads: on("ads"), adult: on("adult") };
+    cfg.probes = on("capabilities") || on("malware") || on("ads") || on("adult");
+    cfg.cdn = on("cdn");
+    cfg.live = on("live");
+}
+
+/// What the capability, blocking and live threat checks found, a line per resolver under a heading, or nothing when no
+/// check was made. Reads a run as its JSON, so a stored one works too.
+fn checks_table(run: &Value) -> Vec<String> {
+    const COLUMNS: [(&str, &str); 7] = [
+        ("dnssec", "DNSSEC"),
+        ("ecs", "client subnet"),
+        ("filter_malware", "malware"),
+        ("filter_phishing", "phishing"),
+        ("filter_ads", "ads"),
+        ("filter_adult", "adult"),
+        ("live", "live"),
+    ];
+    let cell = |id: &str, key: &str| -> Option<String> {
+        if key == "live" {
+            let categories = run["live"][id]["categories"].as_object()?;
+            let sum = |k: &str| categories.values().filter_map(|c| c[k].as_u64()).sum::<u64>();
+            return (sum("tested") > 0).then(|| format!("{}/{}", sum("blocked"), sum("tested")));
+        }
+        let check = run["probes"][id]["checks"].as_array()?.iter().find(|c| c["key"] == key)?;
+        let value = check["value"].as_str().unwrap_or("");
+        match (key, check["status"].as_str()?) {
+            (_, "unknown") => None,
+            ("dnssec", status) => Some(if status == "pass" { "yes" } else { "no" }.into()),
+            ("filter_malware" | "filter_phishing" | "filter_adult", _) if value == "Confirmed" => Some("blocked".into()),
+            ("filter_malware" | "filter_phishing" | "filter_adult", _) if value == "Not seen" => Some("no".into()),
+            ("filter_ads" | "filter_adult", _) => Some(value.trim_end_matches(" blocked").into()),
+            _ => Some(value.to_lowercase()),
+        }
+    };
+    let mut resolvers: Vec<(&str, String)> = Vec::new();
+    for t in run["targets"].as_array().into_iter().flatten() {
+        let id = t["resolver_id"].as_str().unwrap_or("");
+        if !resolvers.iter().any(|r| r.0 == id) {
+            let name = format!("{} {}", t["provider"].as_str().unwrap_or(""), t["variant"].as_str().unwrap_or(""));
+            resolvers.push((id, progress::cut(name.trim().into(), 24)));
+        }
+    }
+    let shown: Vec<_> = COLUMNS.into_iter().filter(|(key, _)| resolvers.iter().any(|r| cell(r.0, key).is_some())).collect();
+    if shown.is_empty() {
+        return Vec::new();
+    }
+    let line = |name: &str, cells: Vec<String>| {
+        let cells = cells.iter().zip(&shown).map(|(c, (_, title))| format!("  {c:<w$}", w = title.len()));
+        format!("{name:<24}{}", cells.collect::<String>()).trim_end().to_string()
+    };
+    let mut out = vec![line("checks", shown.iter().map(|c| c.1.into()).collect())];
+    out.extend(resolvers.iter().map(|(id, name)| line(name, shown.iter().map(|(k, _)| cell(id, k).unwrap_or("—".into())).collect())));
+    out
 }
 
 /// The host, with its port when it isn't 123.
@@ -813,7 +884,9 @@ fn verdict(s: &bench::RunState) -> String {
     if tie {
         return format!("{} are tied for fastest from this network.", list(&names));
     }
-    let Some(next) = picks.iter().find(|r| r.target.provider != best.target.provider) else {
+    // Another provider if there is one, or else another of this provider's own resolvers.
+    let next = picks.iter().find(|r| r.target.provider != best.target.provider);
+    let Some(next) = next.or(picks.iter().find(|r| r.target.resolver_id != best.target.resolver_id)) else {
         return format!("{name} is the only resolver that answered reliably, so there is nothing to compare it with.");
     };
     if bench::is_system(s, best.target) {
@@ -888,6 +961,11 @@ fn print_table(s: &bench::RunState, axis: f64) {
         println!("{row} {:>6}", if failed == 0.0 { "0%".into() } else { format!("{failed:.1}%") });
     }
 
+    let found = checks_table(&serde_json::json!({ "targets": s.targets, "probes": s.probes, "live": s.live }));
+    if let [head, rows @ ..] = &found[..] {
+        println!("\n{}\n{}", styled("2", head), rows.join("\n"));
+    }
+
     let mut remarks: Vec<String> = Vec::new();
     let fastest = rows.iter().find(|r| r.eligible() && !bench::is_baseline(s, r.target)).map(|r| r.target);
     for t in rows.iter().map(|r| r.target).filter(|t| t.state == "ready") {
@@ -944,7 +1022,7 @@ fn print_table(s: &bench::RunState, axis: f64) {
 }
 
 async fn serve(cli: Cli) {
-    let preferred = SocketAddr::from(([127, 0, 0, 1], cli.port));
+    let preferred = SocketAddr::from(([127, 0, 0, 1], cli.port.unwrap_or(7353)));
     let listener = match tokio::net::TcpListener::bind(preferred).await {
         Ok(l) => l,
         Err(_) => tokio::net::TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], 0))).await.expect("bind loopback"),
@@ -980,6 +1058,7 @@ async fn serve(cli: Cli) {
             c.floor_p50_us
         );
     }
+    eprintln!("Press Ctrl-C to stop it.");
     let srv = Arc::new(server::Server { app: app.clone(), sessions: Mutex::new(sessions), port });
     // Live event streams never end on their own, so Ctrl-C exits directly rather than
     // waiting for them to drain; the store is closed so no journal is left beside the database.
@@ -1003,11 +1082,37 @@ async fn serve(cli: Cli) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn the_table_tells_a_resolvers_ipv4_and_ipv6_rows_apart() {
         assert_eq!(via(net::Transport::Udp, "v4"), "UDP");
         assert_eq!(via(net::Transport::Udp, "v6"), "UDP·v6");
+    }
+
+    #[test]
+    fn checks_can_be_picked_one_by_one() {
+        let set = |names: &str| {
+            let mut cfg = bench::RunConfig::with_resolvers(Vec::new());
+            set_checks(&mut cfg, &names.split(',').map(String::from).collect::<Vec<_>>());
+            (cfg.probes, cfg.filters.threats, cfg.filters.ads, cfg.filters.adult, cfg.cdn, cfg.live)
+        };
+        assert_eq!(set(DEFAULT_CHECKS), (true, true, true, false, true, false));
+        assert_eq!(set("adult"), (true, false, false, true, false, false));
+        assert_eq!(set("cdn,live"), (false, false, false, false, true, true));
+    }
+
+    #[test]
+    fn the_checks_are_a_line_per_resolver() {
+        let check = |key: &str, status: &str, value: &str| json!({"key": key, "status": status, "value": value});
+        let run = json!({
+            "targets": [{"resolver_id": "a", "provider": "A", "variant": "One"}, {"resolver_id": "a", "provider": "A", "variant": "One"}],
+            "probes": {"a": {"checks": [check("dnssec", "pass", "Validates"), check("filter_malware", "info", "Confirmed"), check("filter_ads", "info", "2/6 blocked")]}},
+        });
+        let lines = checks_table(&run);
+        assert_eq!(lines.len(), 2);
+        assert_eq!(lines[1].split_whitespace().collect::<Vec<_>>(), ["A", "One", "yes", "blocked", "2/6"]);
+        assert!(checks_table(&json!({"targets": run["targets"], "probes": {}})).is_empty());
     }
 
     #[test]

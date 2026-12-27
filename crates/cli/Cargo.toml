@@ -11,6 +11,8 @@ recursa-engine.workspace = true
 anstyle-query.workspace = true
 axum.workspace = true
 clap.workspace = true
+# Reading keys, for the menu.
+crossterm.workspace = true
 futures-util.workspace = true
 open.workspace = true
 rust-embed.workspace = true

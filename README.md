@@ -35,7 +35,7 @@ the CDN servers each resolver returns.
 ## Install
 
 Download the app from the [Releases page](https://github.com/flatshift/recursa/releases). It runs on macOS 13 or later and
-on Windows. On Linux, Recursa is a command line that opens the same interface in your browser.
+on Windows. On Linux, Recursa is a command line with a menu, and can open the same interface in your browser.
 
 * **macOS** (`Recursa_<version>_universal.dmg`, Apple silicon and Intel): open the DMG and drag Recursa to Applications.
   The app is Developer ID signed and notarized by Apple, so it opens without a warning.
@@ -63,7 +63,7 @@ on Windows. On Linux, Recursa is a command line that opens the same interface in
   trace routes, run `sudo setcap cap_net_raw+ep ~/.local/bin/recursa`, again after each update. To remove it, delete the
   file.
 
-  Either way, `recursa` opens the interface in your browser, and `recursa run` benchmarks in the terminal.
+  Either way, `recursa` opens a menu in the terminal, and `recursa serve` opens the interface in your browser.
 
 To update, install the newer version over the old one; your runs and settings stay. While Recursa is open it asks GitHub
 once a day for the number of the latest release and shows a link when yours is older. GitHub sees your public address and
@@ -105,7 +105,8 @@ Results are labeled by provenance: **●** measured from your network, **○** p
 ## Command line
 
 ```bash
-recursa                                   # open the interface (default port 7353)
+recursa                                   # a menu in the terminal: benchmarks, past runs, network checks
+recursa serve                             # open the interface in your browser (default port 7353)
 recursa --no-open --port 8080             # serve without opening a browser
 recursa run --samples 30                  # benchmark the default set in the terminal
 recursa run --resolvers quad9,cloudflare,google --transports udp,dot,doh
@@ -114,6 +115,7 @@ recursa run --extended --resolvers quad9,cloudflare,google   # 25-minute compari
 recursa run --tests cached,uncached       # some of the latency tests: cached, uncached, tld
 recursa run --family both                 # measure over IPv4 and IPv6; --family is v4, v6 or both
 recursa run --latency-only                # skip capability probes and CDN mapping
+recursa run --checks capabilities,adult   # choose the checks: capabilities, malware, ads, adult, cdn, live
 recursa run --format json > result.json   # full result; --format is table, json or csv (one row per query)
 recursa run --cached-names example.com,wikipedia.org   # your own names for the Cached test
 recursa run --cached-names-file names.txt # or a file of them (one per line)
@@ -149,12 +151,20 @@ Cloudflare Standard   17.7    14.8/17    18.1/21   18.3/149  best     0%
 Google Public DNS     30.7    19.9/40    31.1/47   21.9/786  +4.5   1.1%
 Quad9 Secure          51.9    40.7/42    58.1/94   60.9/221 +23.1     0%
 
+checks                    DNSSEC  client subnet  malware  phishing  ads
+Cloudflare Standard       yes     selective      no       no        0/6
+Google Public DNS         yes     sends /24      no       no        0/6
+Quad9 Secure              yes     not sent       blocked  no        0/6
+
 Each test shows the median and the 95th percentile. The score is an average: it
 counts very slow answers as four times the test's median, weights cached,
 uncached and TLD 50/40/10, and adds a cost for failed queries.
 cdn is the extra time per round trip to the CDN edges a resolver picks. It
 isn't scored.
 ```
+
+In the menu, the Benchmark page shows the command that does the same, to copy into a script. Without a terminal, or with
+`--port` or `--no-open`, plain `recursa` starts the browser interface.
 
 Exit codes: 0 when the command finished, whatever it found (`check` and `leak` print their verdict), 1 when it couldn't, including a run that failed or was stopped partway, and 2 for bad arguments. `ntp --plugin` has its own, 0 to 3.
 

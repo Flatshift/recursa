@@ -485,6 +485,12 @@ impl Store {
         .unwrap_or_default()
     }
 
+    /// A time in Unix ms as this computer's clock shows it: 2026-01-31 14:05.
+    pub fn local_time(&self, ms: i64) -> String {
+        let c = self.conn.lock().unwrap();
+        c.query_row("SELECT strftime('%Y-%m-%d %H:%M', ?1, 'unixepoch', 'localtime')", params![ms / 1000], |r| r.get(0)).unwrap_or_default()
+    }
+
     pub fn get_run(&self, id: &str) -> Option<String> {
         let c = self.conn.lock().unwrap();
         c.query_row("SELECT body FROM runs WHERE id=?1", params![id], |r| r.get(0)).optional().ok().flatten()

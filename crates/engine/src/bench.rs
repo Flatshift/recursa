@@ -3128,6 +3128,11 @@ pub(crate) fn composite(t: &TargetInfo) -> Option<f64> {
     score(&t.stats, &TEST_WEIGHTS)
 }
 
+/// [`composite`] of a target in a stored run, from its `stats`.
+pub fn stored_composite(stats: &Value) -> Option<f64> {
+    score(&serde_json::from_value(stats.clone()).ok()?, &TEST_WEIGHTS)
+}
+
 /// The weights of the fresh-lookups half: only the uncached and TLD tests, which a cache cannot answer. The UI mirrors this.
 pub(crate) const FRESH_WEIGHTS: [(&str, f64); 2] = [("uncached", 0.8), ("tld", 0.2)];
 
