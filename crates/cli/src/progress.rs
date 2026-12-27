@@ -11,14 +11,14 @@ pub const TICK: Duration = Duration::from_millis(100);
 const PLAIN_EVERY: Duration = Duration::from_secs(30);
 const WIDTH: usize = 79;
 
-/// A phase's id, its name, what it is doing and, for those without a result to show, what it did.
+/// A phase's id, its name, what it is doing and what to say when it ends without a result to show.
 const PHASES: [(&str, &str, &str, &str); 10] = [
     ("setup", "Setup", "checking your network and reaching each resolver", "checked your network"),
     ("warmup", "Warm-up", "filling each resolver's cache", "filled each resolver's cache"),
     ("extended", "Extended", "asking every resolver the same names", "asked every resolver the same names"),
-    ("cached", "Cached", "timing names each resolver already holds", ""),
-    ("uncached", "Uncached", "timing names no resolver can have cached", ""),
-    ("tld", "TLD", "timing names that need the TLD servers", ""),
+    ("cached", "Cached", "timing names each resolver already holds", "no resolver to rank"),
+    ("uncached", "Uncached", "timing names no resolver can have cached", "no resolver to rank"),
+    ("tld", "TLD", "timing names that need the TLD servers", "no resolver to rank"),
     ("path", "Path check", "measuring the distance to each resolver", "measured the distance to each resolver"),
     ("probes", "Probes", "checking what each resolver supports", "checked what each resolver supports"),
     ("cdn", "CDN mapping", "timing the CDN edges each resolver picks", "timed the CDN edges each resolver picks"),
