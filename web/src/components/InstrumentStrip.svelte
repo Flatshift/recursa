@@ -434,9 +434,13 @@
     font-weight: 600;
   }
   /* Narrow windows drop the least useful details first; alerts and flags always stay. */
+  @container (width < 1020px) {
+    .minor {
+      display: none;
+    }
+  }
   @container (width < 760px) {
     .net .name,
-    .minor,
     .full {
       display: none;
     }

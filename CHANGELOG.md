@@ -29,6 +29,8 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 - `recursa run --samples` refuses a count outside 3 to 500.
 - In a short window, the sidebar leaves more room for the list of runs.
 - In a narrow window, the picks on a results page no longer run past the edge.
+- In a narrow window, the status bar no longer cuts off Measurement conditions.
+- In the latency list, rows no longer show above the scale as you scroll, and a long resolver name no longer cuts off its transport.
 - Builds made on Windows show their build date.
 
 ## 0.8.0 (2026-12-25)
