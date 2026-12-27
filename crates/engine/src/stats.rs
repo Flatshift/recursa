@@ -1,8 +1,8 @@
 //! Order statistics over round-trip samples.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Summary {
     /// Queries sent.
     pub sent: u32,

@@ -107,7 +107,7 @@ fn echo(_on: bool) -> bool {
 }
 
 /// Drop the keys typed so far, which the shell would otherwise read as a command.
-fn drop_keys() {
+pub fn drop_keys() {
     #[cfg(unix)]
     if foreground() {
         // SAFETY: the call touches no memory.
@@ -285,7 +285,7 @@ fn stop_here() {
 }
 
 /// How long each phase of this run should take, in run order and ms. Mirrors `runEstimateMs` in the UI.
-fn estimates(c: &RunConfig, resolvers: usize, targets: usize) -> Vec<(&'static str, f64)> {
+pub fn estimates(c: &RunConfig, resolvers: usize, targets: usize) -> Vec<(&'static str, f64)> {
     let (r, t, samples) = (resolvers as f64, targets as f64, c.samples as f64);
     let quick = c.mode == Mode::Quick;
     let each = 35.0 / t.clamp(1.0, 8.0);
@@ -407,12 +407,12 @@ fn outcome(s: &RunState, id: &str) -> String {
 }
 
 /// The characters a line shows, without its escape codes: each runs from ESC to its `m`.
-fn width(line: &str) -> usize {
+pub fn width(line: &str) -> usize {
     line.split('\x1b').enumerate().map(|(i, p)| if i == 0 { p } else { p.split_once('m').map_or("", |p| p.1) }.chars().count()).sum()
 }
 
 /// `line` with at most `most` characters showing. The escape codes after the cut stay, so its colours still end.
-fn cut(line: String, most: usize) -> String {
+pub fn cut(line: String, most: usize) -> String {
     if width(&line) <= most {
         return line;
     }
