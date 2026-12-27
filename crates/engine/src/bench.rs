@@ -2279,6 +2279,18 @@ fn compute_stats(h: &RunHandle, test: TestKind) {
 
 fn compute_stats_in(s: &mut RunState, test: TestKind) {
     excuse_blips(s);
+    for (t, v) in summaries(s, test).into_iter().enumerate() {
+        if let Some(v) = v {
+            s.targets[t].stats.insert(test.key().into(), v);
+        }
+    }
+    if test == TestKind::Tld {
+        mark_limited(s, test);
+    }
+}
+
+/// Each target's figures for `test` from the samples so far, or `None` where no query has counted.
+pub fn summaries(s: &RunState, test: TestKind) -> Vec<Option<stats::Summary>> {
     let n = s.targets.len();
     let mut ms: Vec<Vec<f64>> = vec![Vec::new(); n];
     let mut counts = vec![(0u32, 0u32, 0u32, 0u32); n]; // sent, timeouts, errors, failures
@@ -2296,15 +2308,8 @@ fn compute_stats_in(s: &mut RunState, test: TestKind) {
             }
         }
     }
-    for (t, v) in ms.iter_mut().enumerate() {
-        let (sent, to, err, fail) = counts[t];
-        if sent > 0 {
-            s.targets[t].stats.insert(test.key().into(), stats::summarize(v, sent, to, err, fail));
-        }
-    }
-    if test == TestKind::Tld {
-        mark_limited(s, test);
-    }
+    let each = ms.iter_mut().zip(counts);
+    each.map(|(v, (sent, to, err, fail))| (sent > 0).then(|| stats::summarize(v, sent, to, err, fail))).collect()
 }
 
 /// The values every resolver probe of one run shares.

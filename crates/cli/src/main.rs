@@ -1,5 +1,6 @@
 //! Recursa command line: terminal benchmarks, plus the browser UI over a local server.
 
+mod board;
 mod progress;
 mod server;
 
@@ -551,7 +552,7 @@ async fn main() {
                 }
                 (Format::Csv, _) => print!("{}", app.export(&s.id, true).map(|x| x.body).unwrap_or_default()),
                 (Format::Table, Some(e)) => print_extended(&s, e),
-                (Format::Table, None) => print_table(&s),
+                (Format::Table, None) => print_table(&s, progress.axis),
             }
             if s.status != "done" {
                 let why = if s.status == "cancelled" { "was stopped" } else { "stopped on an error" };
@@ -721,7 +722,8 @@ fn print_verdict(s: &bench::RunState, verdict: &str) {
     let queries = s.samples.len();
     println!("\n{}", styled("1", &wrap(verdict)));
     println!(
-        "{}, {queries} quer{} in {}{}.\n",
+        "{}, {}, {queries} quer{} in {}{}.\n",
+        progress::mode(&s.config),
         progress::scope(s),
         if queries == 1 { "y" } else { "ies" },
         progress::span((s.finished_at.unwrap_or(s.started_at) - s.started_at) as f64),
@@ -819,12 +821,31 @@ fn verdict(s: &bench::RunState) -> String {
     format!("{name} answers fastest from this network, {gap:.1} ms ahead of {}.", label(next.target))
 }
 
-fn print_table(s: &bench::RunState) {
+/// Whether the run used more than one transport or address family, so a resolver's name doesn't tell its rows apart.
+fn several(s: &bench::RunState) -> bool {
+    s.targets.windows(2).any(|t| (t[0].transport, t[0].family) != (t[1].transport, t[1].family))
+}
+
+/// The chart from the live view, where stdout is a terminal wide enough for it.
+fn print_chart(s: &bench::RunState, mut axis: f64) {
+    use std::io::IsTerminal;
+    let stdout = std::io::stdout();
+    if s.targets.iter().all(|t| t.stats.is_empty()) || !stdout.is_terminal() || !progress::escapes(&stdout) {
+        return;
+    }
+    if let Some((cols, _)) = progress::size(&stdout).filter(|s| s.0 >= board::NARROW) {
+        let paint = board::Paint(!anstyle_query::no_color());
+        println!("{}\n", board::chart(s, None, &mut axis, cols, usize::MAX, "", paint).join("\n"));
+    }
+}
+
+fn print_table(s: &bench::RunState, axis: f64) {
     print_verdict(s, &verdict(s));
+    print_chart(s, axis);
     let rows = bench::ranked(s);
     let w = s.targets.iter().map(|t| label(t).chars().count()).max().unwrap_or(0).max(12);
     // The transport tells rows apart only where there is more than one.
-    let several = s.targets.windows(2).any(|t| (t[0].transport, t[0].family) != (t[1].transport, t[1].family));
+    let several = several(s);
     let over = |v: &str| if several { format!(" {v:<6}") } else { String::new() };
     let tests: Vec<&str> = s.config.tests.iter().map(|t| t.key()).collect();
     let cdn = s.cdn.is_some();

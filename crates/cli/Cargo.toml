@@ -19,6 +19,10 @@ serde_json.workspace = true
 tokio.workspace = true
 tokio-stream.workspace = true
 
+[target.'cfg(unix)'.dependencies]
+# The terminal's size, for the live chart.
+libc.workspace = true
+
 [target.'cfg(windows)'.dependencies]
-# Escape codes for the progress line and the summary.
+# Escape codes and the terminal's size, for the live chart and the summary.
 windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_System_Console"] }

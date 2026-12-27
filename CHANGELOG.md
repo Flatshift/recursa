@@ -7,6 +7,7 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 - Linux: one command downloads and installs Recursa's command line on x86-64 and ARM64, and the same command updates it.
 - Linux: on Debian 12 or later and Ubuntu 22.04 or later, apt can install and update Recursa's command line.
 - `recursa run` shows which test is running and the time left, and its summary starts with the verdict.
+- `recursa run` draws a live chart of every resolver's spread, with its score and its cached, uncached and TLD times beside it. The full table still follows at the end.
 - Windows 11: Acrylic is back in the sidebar, toolbar, status bar, Settings and the tray panel, and stays right after a theme change.
 - Windows: the tray and taskbar icons are the dial on a transparent background, and follow the taskbar's light or dark theme.
 - Windows: the first click on the tray icon after launch opens the panel.

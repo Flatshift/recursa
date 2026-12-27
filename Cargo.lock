@@ -3353,6 +3353,7 @@ dependencies = [
  "axum",
  "clap",
  "futures-util",
+ "libc",
  "open",
  "recursa-engine",
  "rust-embed",
