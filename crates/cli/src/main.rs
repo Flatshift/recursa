@@ -523,6 +523,8 @@ async fn main() {
             let mut live = h.state().status == "running";
             let mut tick = tokio::time::interval(progress::TICK);
             let mut stop = Box::pin(tokio::signal::ctrl_c());
+            let mut quit = Box::pin(progress::caught(progress::Signal::Quit));
+            let mut pause = Box::pin(progress::caught(progress::Signal::Pause));
             while live {
                 tokio::select! {
                     _ = tick.tick() => progress.update(&h),
@@ -539,6 +541,14 @@ async fn main() {
                         }
                         progress.stop();
                         stop = Box::pin(tokio::signal::ctrl_c());
+                    }
+                    _ = &mut quit => {
+                        progress.clear();
+                        exit(&app, 143);
+                    }
+                    _ = &mut pause => {
+                        progress.pause();
+                        pause = Box::pin(progress::caught(progress::Signal::Pause));
                     }
                 }
             }
@@ -833,7 +843,7 @@ fn print_chart(s: &bench::RunState, mut axis: f64) {
     if s.targets.iter().all(|t| t.stats.is_empty()) || !stdout.is_terminal() || !progress::escapes(&stdout) {
         return;
     }
-    if let Some((cols, ..)) = progress::size(&stdout).filter(|s| s.0 >= board::NARROW) {
+    if let Some((cols, _)) = progress::size(&stdout).filter(|s| s.0 >= board::NARROW) {
         let paint = board::Paint(!anstyle_query::no_color());
         println!("{}\n", board::chart(s, None, &mut axis, cols, usize::MAX, "", paint).join("\n"));
     }

@@ -1,5 +1,6 @@
-//! What `recursa run` says on stderr while it measures: a live chart where someone is watching a terminal with room for
-//! it, one line redrawn in place in a smaller one, and a plain line per finished phase everywhere else.
+//! What `recursa run` says on stderr while it measures: a live chart on a screen of its own where someone is
+//! watching a terminal with room for it, one line redrawn in place in a smaller one, and a plain line per finished phase
+//! everywhere else.
 
 use crate::board::{self, ACCENT, BOLD, DIM, GREEN, Paint};
 use recursa_engine::bench::{self, Mode, RunConfig, RunHandle, RunState, TestKind};
@@ -50,26 +51,51 @@ pub fn escapes(stream: &impl std::os::windows::io::AsRawHandle) -> bool {
     unsafe { GetConsoleMode(console, &mut mode) != 0 && SetConsoleMode(console, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0 }
 }
 
-/// The columns and rows of the terminal behind `stream`, and the columns it wraps a line at, which are the same here.
+/// The columns and rows of the terminal behind `stream`.
 #[cfg(not(windows))]
-pub fn size(stream: &impl std::os::fd::AsRawFd) -> Option<(usize, usize, usize)> {
+pub fn size(stream: &impl std::os::fd::AsRawFd) -> Option<(usize, usize)> {
     // SAFETY: a winsize is four integers, and the call fills it in or fails.
     let mut w: libc::winsize = unsafe { std::mem::zeroed() };
     let ok = unsafe { libc::ioctl(stream.as_raw_fd(), libc::TIOCGWINSZ, &mut w) } == 0;
-    (ok && w.ws_col > 0).then_some((w.ws_col.into(), w.ws_row.into(), w.ws_col.into()))
+    (ok && w.ws_col > 0).then_some((w.ws_col.into(), w.ws_row.into()))
 }
 
-/// The columns and rows of the console window behind `stream`, and the columns it wraps a line at: those of its buffer,
-/// which can be wider than the window.
+/// The columns and rows of the console window behind `stream`.
 #[cfg(windows)]
-pub fn size(stream: &impl std::os::windows::io::AsRawHandle) -> Option<(usize, usize, usize)> {
+pub fn size(stream: &impl std::os::windows::io::AsRawHandle) -> Option<(usize, usize)> {
     use windows_sys::Win32::System::Console::{CONSOLE_SCREEN_BUFFER_INFO, GetConsoleScreenBufferInfo};
     // SAFETY: the struct is plain integers, and the call fills it in or refuses a handle that isn't a console.
     let mut b: CONSOLE_SCREEN_BUFFER_INFO = unsafe { std::mem::zeroed() };
     let ok = unsafe { GetConsoleScreenBufferInfo(stream.as_raw_handle(), &mut b) } != 0;
     let side = |from: i16, to: i16| usize::try_from(i32::from(to) - i32::from(from) + 1).unwrap_or(0);
-    let window = (side(b.srWindow.Left, b.srWindow.Right), side(b.srWindow.Top, b.srWindow.Bottom));
-    ok.then(|| (window.0, window.1, usize::try_from(b.dwSize.X).unwrap_or(window.0)))
+    ok.then(|| (side(b.srWindow.Left, b.srWindow.Right), side(b.srWindow.Top, b.srWindow.Bottom)))
+}
+
+/// A signal that would end or pause the process with the chart's screen still up.
+pub enum Signal {
+    /// `kill`, or a program such as `timeout`.
+    Quit,
+    /// Ctrl-Z.
+    Pause,
+}
+
+/// Wait for `signal`. Windows has neither.
+pub async fn caught(signal: Signal) {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal as listen};
+        let kind = match signal {
+            Signal::Quit => SignalKind::terminate(),
+            Signal::Pause => SignalKind::from_raw(libc::SIGTSTP),
+        };
+        if let Ok(mut s) = listen(kind) {
+            s.recv().await;
+            return;
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = signal;
+    std::future::pending().await
 }
 
 /// How long each phase of this run should take, in run order and ms. Mirrors `runEstimateMs` in the UI.
@@ -199,11 +225,6 @@ fn width(line: &str) -> usize {
     line.split('\x1b').enumerate().map(|(i, p)| if i == 0 { p } else { p.split_once('m').map_or("", |p| p.1) }.chars().count()).sum()
 }
 
-/// The rows `lines` take up in a terminal that wraps at `cols`, which it does again when it is made narrower.
-fn height(lines: &[String], cols: usize) -> usize {
-    lines.iter().map(|l| width(l).div_ceil(cols.max(1)).max(1)).sum()
-}
-
 /// `line` with at most `most` characters showing. The escape codes after the cut stay, so its colours still end.
 fn cut(line: String, most: usize) -> String {
     if width(&line) <= most {
@@ -256,10 +277,12 @@ pub struct Progress {
     now: Option<(String, f64)>,
     said: Instant,
     stopping: bool,
-    /// The terminal's columns and rows, and the columns it wraps a line at.
-    size: (usize, usize, usize),
+    /// The terminal's columns and rows.
+    size: (usize, usize),
     /// The lines on screen that the next [`Progress::draw`] replaces.
     drawn: Vec<String>,
+    /// Whether the chart's own screen is up.
+    full: bool,
     /// Where the chart ends, in ms. The one printed at the end keeps it.
     pub axis: f64,
     /// How much of the progress bar is full, which never goes back when an estimate changes.
@@ -291,8 +314,9 @@ impl Progress {
             now: None,
             said: Instant::now(),
             stopping: false,
-            size: (0, 0, 0),
+            size: (0, 0),
             drawn: vec![],
+            full: false,
             axis: 0.0,
             part: 0.0,
             verdict: None,
@@ -301,29 +325,38 @@ impl Progress {
         }
     }
 
-    /// Replace what was last drawn. Each line is cut to one row, short of the last column, which clearing the rest of
-    /// the line would empty. The cursor ends at the start of the last line, where a `^C` does no harm.
+    /// Replace the one line last drawn, or leave the chart's screen for it. It is cut to one row, short of the last
+    /// column, which clearing the rest of the line would empty. The cursor stays at its start, where a `^C` does no harm.
+    fn draw(&mut self, line: String) {
+        self.put(vec![line], false);
+    }
+
+    /// Draw `lines` on one row each: from the top of the chart's own screen when `full`, else over the line last drawn.
     ///
-    /// The cursor stops at the top of the screen, so rows that scrolled off when the terminal was made shorter stay in
-    /// its history: only clearing all of that would remove them.
-    fn draw(&mut self, mut lines: Vec<String>) {
-        if self.size.0 > 0 {
-            lines = lines.into_iter().map(|l| cut(l, self.size.0 - 1)).collect();
-        }
-        if self.show != Show::Live || lines == self.drawn {
+    /// That screen has no history, so a terminal that changes size leaves no old rows behind, and what was there before
+    /// the run comes back when it closes.
+    fn put(&mut self, lines: Vec<String>, full: bool) {
+        if self.show != Show::Live {
             return;
         }
-        let above = height(&self.drawn[..self.drawn.len().saturating_sub(1)], self.size.2);
-        if above > 0 {
-            self.out += &format!("\x1b[{above}A");
+        if full != self.full {
+            // Both ends clear what they leave, for a terminal that has only the one screen.
+            self.out += if full { "\r\x1b[J\x1b[?1049h" } else { "\x1b[H\x1b[J\x1b[?1049l" };
+            self.full = full;
+            self.drawn.clear();
         }
-        self.out += &format!("\r\x1b[?7l{}\x1b[K\x1b[J\r\x1b[?7h", lines.join("\x1b[K\n"));
+        let lines: Vec<_> = lines.into_iter().map(|l| if self.size.0 > 0 { cut(l, self.size.0 - 1) } else { l }).collect();
+        if lines == self.drawn {
+            return;
+        }
+        self.out += if full { "\x1b[H" } else { "\r" };
+        self.out += &format!("\x1b[?7l{}\x1b[K\x1b[J\r\x1b[?7h", lines.join("\x1b[K\n"));
         self.drawn = lines;
     }
 
     /// Print a line that stays.
     fn say(&mut self, text: &str) {
-        self.draw(vec![]);
+        self.draw(String::new());
         if self.show != Show::Nothing {
             self.out += text;
             self.out.push('\n');
@@ -337,7 +370,7 @@ impl Progress {
 
     /// Before the run, and until it knows its targets: nothing to count yet.
     pub fn checking(&mut self) {
-        self.draw(vec!["Checking your network".into()]);
+        self.draw("Checking your network".into());
         self.flush();
     }
 
@@ -361,7 +394,12 @@ impl Progress {
     /// Catch up with the run. The state is let go before the chart is worked out and before anything is written: neither
     /// a long run's samples nor a terminal that is slow to take the text may hold up the run.
     pub fn update(&mut self, h: &RunHandle) {
-        self.size = size(&std::io::stderr()).unwrap_or_default();
+        let size = size(&std::io::stderr()).unwrap_or_default();
+        if self.size != size {
+            // The terminal has moved or cut off some of what it showed.
+            self.size = size;
+            self.drawn.clear();
+        }
         let s = h.state();
         if self.charts(&s) {
             let copy = s.clone();
@@ -476,14 +514,14 @@ impl Progress {
         let left = left(&self.plan, &id, elapsed - from, s.done, s.total);
         if self.charts(s) {
             let lines = self.board(s, &id, elapsed, left);
-            return self.draw(lines);
+            return self.put(lines, true);
         }
         let text = line(&id, s.done, s.total, elapsed, left);
         if self.show == Show::Plain && self.said.elapsed() >= PLAIN_EVERY {
             self.said = Instant::now();
             self.say(&text);
         }
-        self.draw(vec![text]);
+        self.draw(text);
     }
 
     /// Ctrl-C was pressed: say so whatever the output is for, since someone is there.
@@ -495,8 +533,18 @@ impl Progress {
 
     /// Clear what was drawn for whatever is printed next.
     pub fn clear(&mut self) {
-        self.draw(vec![]);
+        self.draw(String::new());
         self.flush();
+    }
+
+    /// Ctrl-Z was pressed: give the terminal back, then pause as it asked. The next update draws again.
+    pub fn pause(&mut self) {
+        self.clear();
+        #[cfg(unix)]
+        // SAFETY: this stops the process until it is told to go on, and touches no memory.
+        unsafe {
+            libc::raise(libc::SIGSTOP);
+        }
     }
 }
 
@@ -543,40 +591,30 @@ mod tests {
         assert_eq!(line("intel", 2, 3, 17_000.0, 3000.0), "  Network intel ████████░░░░  66%  2/3  0:17 elapsed");
     }
 
+    fn live(size: (usize, usize)) -> Progress {
+        Progress { show: Show::Live, size, ..Progress::new(true) }
+    }
+
     #[test]
-    fn a_redraw_starts_where_the_last_one_did() {
-        let mut p = Progress::new(true);
-        (p.show, p.size) = (Show::Live, (80, 24, 80));
-        p.draw(vec!["one".into(), "\x1b[1mtwo\x1b[0m".into(), "three".into()]);
+    fn the_chart_has_a_screen_of_its_own() {
+        let mut p = live((80, 24));
+        p.draw("Checking".into());
         p.out.clear();
-        p.draw(vec!["one".into()]);
-        assert_eq!(p.out, "\x1b[2A\r\x1b[?7lone\x1b[K\x1b[J\r\x1b[?7h");
-        assert_eq!(height(&["\x1b[2m1234567890\x1b[0m".into(), String::new()], 5), 3);
+        p.put(vec!["one".into(), "two".into()], true);
+        assert_eq!(p.out, "\r\x1b[J\x1b[?1049h\x1b[H\x1b[?7lone\x1b[K\ntwo\x1b[K\x1b[J\r\x1b[?7h");
+        p.out.clear();
+        p.put(vec!["one".into()], true);
+        assert_eq!(p.out, "\x1b[H\x1b[?7lone\x1b[K\x1b[J\r\x1b[?7h");
+        p.out.clear();
+        p.draw("line".into());
+        assert_eq!(p.out, "\x1b[H\x1b[J\x1b[?1049l\r\x1b[?7lline\x1b[K\x1b[J\r\x1b[?7h");
     }
 
     #[test]
     fn a_long_line_takes_one_row() {
-        let mut p = Progress::new(true);
-        (p.show, p.size) = (Show::Live, (80, 24, 80));
-        p.draw(vec![format!("\x1b[1m{}\x1b[0m", "x".repeat(102)), "two".into()]);
+        let mut p = live((80, 24));
+        p.put(vec![format!("\x1b[1m{}\x1b[0m", "x".repeat(102)), "two".into()], true);
         assert_eq!(p.drawn[0], format!("\x1b[1m{}…\x1b[0m", "x".repeat(78)));
-        p.out.clear();
-        p.draw(vec!["one".into()]);
-        assert!(p.out.starts_with("\x1b[1A\r"), "{:?}", p.out);
-    }
-
-    #[test]
-    fn rows_are_counted_at_the_width_the_terminal_wraps_at() {
-        let mut p = Progress::new(true);
-        (p.show, p.size) = (Show::Live, (120, 24, 120));
-        p.draw(vec!["x".repeat(109), "two".into()]);
-        for (wrap, above) in [(120, "\x1b[1A\r"), (60, "\x1b[2A\r")] {
-            p.size = (60, 24, wrap);
-            p.drawn = vec!["x".repeat(109), "two".into()];
-            p.out.clear();
-            p.draw(vec!["one".into()]);
-            assert!(p.out.starts_with(above), "{wrap}: {:?}", p.out);
-        }
     }
 
     #[test]
@@ -609,14 +647,14 @@ mod tests {
     fn the_live_view_fits_its_terminal() {
         let mut s = crate::board::tests::run(&[("Near", &[Some(10); 4]), ("Far", &[Some(40); 4])]);
         s.targets = s.targets.iter().cycle().take(30).cloned().enumerate().map(|(idx, t)| TargetInfo { idx, ..t }).collect();
-        let mut p = Progress::new(true);
-        (p.show, p.size, p.read) = (Show::Live, (80, 24, 80), 3);
+        let mut p = live((80, 24));
+        p.read = 3;
         p.plan = estimates(&s.config, 30, 30);
         for id in ["setup", "warmup", "uncached", "path", "intel"] {
             p.now = Some((id.into(), 0.0));
             p.verdict = Some("word ".repeat(30));
             let lines = p.board(&s, id, 9000.0, 30_000.0);
-            assert!(height(&lines, 80) <= 24, "{id}: {lines:#?}");
+            assert!(lines.len() <= 24, "{id}: {lines:#?}");
         }
     }
 
