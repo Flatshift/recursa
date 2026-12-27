@@ -382,10 +382,10 @@
     flex-shrink: 1000000;
     margin-left: -8px;
   }
-  /* At its narrowest it is the number alone. */
+  /* At its narrowest the name is a letter and the ellipsis. */
   .net {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: auto minmax(2ch, 1fr);
     gap: 0.5em;
     flex: 1 1 0;
     max-width: max-content;
@@ -482,6 +482,7 @@
     display: none;
   }
   @container (width < 760px) {
+    .mark,
     .wide {
       display: none;
     }
@@ -491,11 +492,13 @@
   }
   /* On a phone the bar is there because something is wrong, so the address gives way to the warning. */
   @container (width < 660px) {
-    .mark,
     .net,
     .minor,
     .calm {
       display: none;
+    }
+    .minor + .checks {
+      margin-left: auto;
     }
     .at {
       flex-shrink: 1000000;

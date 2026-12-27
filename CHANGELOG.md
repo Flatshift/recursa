@@ -26,6 +26,7 @@ Notable changes to Recursa, newest first. Versions follow [Semantic Versioning](
 - Grey text on Liquid Glass and Acrylic is easier to read: darker in the light theme, brighter in the dark one.
 - In a narrow window, a run's view tabs are icons instead of a pop-up menu.
 - In a narrow window, the picks on a results page fit without a sideways scrollbar, and the status bar no longer cuts off Measurement conditions.
+- In a narrow window, a resolver's Path tab no longer scrolls sideways.
 - In a short window, the sidebar leaves more room for the list of runs.
 - The view tabs hold still while a run moves from one test to the next.
 - In the latency list, rows no longer show above the scale as you scroll, and a long resolver name no longer cuts off its transport.

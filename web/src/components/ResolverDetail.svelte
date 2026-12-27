@@ -368,7 +368,7 @@
       </div>
     {/if}
     {#if cdn && runState?.cdn}
-      <div class="result">
+      <div class="result edgebox">
         <h4>CDN edges it chose for you</h4>
         <table class="mini edges">
           <thead><tr><th>CDN</th><th>Edge</th><th>Round trip</th><th>Your address</th></tr></thead>
@@ -393,7 +393,7 @@
               </tr>
               {#each Object.entries(m?.hosts ?? {}) as [host, h]}
                 <tr class="host">
-                  <th class="small">{host}</th>
+                  <th class="small">{#each host.split('.') as label, i}{#if i}.<wbr />{/if}{label}{/each}</th>
                   <td class="mono small">{h.status === 'ok' ? h.ips.join(', ') : `${STATUS[h.status]}${h.error ? `: ${h.error}` : ''}`}</td>
                   <td class="num">
                     {ms(h.rtt_ms)}{#if h.penalty_ms != null}<br /><span class="muted">{h.same ? 'within noise' : `+${ms(h.penalty_ms, false)} vs best`}</span>{/if}
@@ -888,6 +888,23 @@
   .mini .num,
   .mini.edges th:first-child {
     white-space: nowrap;
+  }
+  .edgebox {
+    container-type: inline-size;
+  }
+  .mini.edges wbr {
+    display: none;
+  }
+  /* A narrow pane wraps the names, at a dot where it can, rather than scroll sideways. */
+  @container (max-width: 560px) {
+    .mini.edges th:first-child {
+      width: 110px;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .mini.edges wbr {
+      display: inline;
+    }
   }
   .mini .key {
     margin-right: 6px;

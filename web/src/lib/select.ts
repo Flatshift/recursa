@@ -20,7 +20,12 @@ function stepInspect(dir: 1 | -1) {
       ? ids[dir > 0 ? 0 : ids.length - 1]
       : ids[Math.min(ids.length - 1, Math.max(0, i + dir))];
   // The Inspector is drawn anew for each resolver: keep the focus on its view tabs.
-  if (onTab) tick().then(() => document.querySelector<HTMLElement>(`${VIEW_TAB}[aria-selected="true"]`)?.focus());
+  if (onTab)
+    tick().then(() => {
+      const tab = document.querySelector<HTMLElement>(`${VIEW_TAB}[aria-selected="true"]`);
+      tab?.focus();
+      tab?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
 }
 
 /** ↑↓ move the selection. True when handled. */
