@@ -1,5 +1,6 @@
 //! Recursa command line: terminal benchmarks, plus the browser UI over a local server.
 
+mod progress;
 mod server;
 
 use clap::{Parser, Subcommand, ValueEnum};
@@ -7,6 +8,7 @@ use recursa_engine::app::AppState;
 use recursa_engine::{bench, calibrate, intercept, net};
 use serde_json::Value;
 use std::net::SocketAddr;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use tokio::sync::broadcast::error::RecvError;
 
@@ -475,6 +477,8 @@ async fn main() {
                 }
             }
             let app = open_state(&cli, true);
+            let mut progress = progress::Progress::new(format != Format::Table);
+            progress.checking();
             tokio::join!(recursa_engine::app::detect_vantage(app.clone()), recursa_engine::app::detect_interception(app.clone()));
             let ids = if resolvers.is_empty() {
                 app.resolvers().iter().filter(|r| r.default).map(|r| r.id.clone()).collect()
@@ -508,29 +512,37 @@ async fn main() {
             let h = match app.launch(cfg).await {
                 Ok(h) => h,
                 Err(e) => {
+                    progress.clear();
                     eprintln!("{}", e.error);
                     // 400 is a bad argument; anything else (another measurement is running) is not the caller's mistake.
                     exit(&app, if e.status == 400 { 2 } else { 1 });
                 }
             };
-            let (mut rx, _) = h.subscribe();
-            // A run that ended before we subscribed sends nothing more.
+            let (mut events, _) = h.subscribe();
             let mut live = h.state().status == "running";
+            let mut tick = tokio::time::interval(progress::TICK);
+            let mut stop = Box::pin(tokio::signal::ctrl_c());
             while live {
-                match rx.recv().await {
-                    Ok(ev) => {
-                        let v: serde_json::Value = serde_json::from_str(&ev).unwrap_or_default();
-                        match v["type"].as_str() {
-                            Some("phase") if format == Format::Table => eprintln!("· {}", v["phase"].as_str().unwrap_or("")),
-                            Some("done") => live = false,
-                            _ => {}
+                tokio::select! {
+                    _ = tick.tick() => progress.update(&h),
+                    // The run says it is done once it has been stored, a little after its status does.
+                    ev = events.recv() => live = match ev {
+                        Ok(e) => !e.contains(r#""type":"done""#),
+                        Err(RecvError::Lagged(_)) => true,
+                        Err(RecvError::Closed) => false,
+                    },
+                    _ = &mut stop => {
+                        // The run ends at its next step; a second press doesn't wait for it.
+                        if h.cancel.swap(true, Ordering::Relaxed) {
+                            exit(&app, 130);
                         }
+                        progress.stop();
+                        stop = Box::pin(tokio::signal::ctrl_c());
                     }
-                    // Missing a few progress events is fine; only the end matters.
-                    Err(RecvError::Lagged(_)) => {}
-                    Err(RecvError::Closed) => live = false,
                 }
             }
+            progress.update(&h);
+            progress.clear();
             let s = h.state().clone();
             match (format, &s.extended) {
                 (Format::Json, _) => {
@@ -542,7 +554,8 @@ async fn main() {
                 (Format::Table, None) => print_table(&s),
             }
             if s.status != "done" {
-                eprintln!("The run didn't finish ({}). These are the results so far.", s.status);
+                let why = if s.status == "cancelled" { "was stopped" } else { "stopped on an error" };
+                eprintln!("\nThe run {why} before it finished. These are the results so far.");
                 exit(&app, 1);
             }
             app.close();
@@ -671,38 +684,77 @@ fn print_ntp(results: &[recursa_engine::ntp::ServerResult], consensus: Option<&r
     }
 }
 
+/// A resolver's name as the app shows it.
+fn label(t: &bench::TargetInfo) -> String {
+    format!("{} {}", t.provider, t.variant).trim().to_string()
+}
+
+/// `text` between two escape codes when stdout is a terminal that shows them.
+fn styled(code: &str, text: &str) -> String {
+    use std::io::IsTerminal;
+    if std::io::stdout().is_terminal() && !anstyle_query::no_color() && progress::escapes() {
+        format!("\x1b[{code}m{text}\x1b[0m")
+    } else {
+        text.into()
+    }
+}
+
+/// `text` broken between words into lines of at most 88 columns.
+fn wrap(text: &str) -> String {
+    let (mut out, mut width) = (String::new(), 0);
+    for word in text.split_whitespace() {
+        let n = word.chars().count();
+        if width > 0 {
+            let fits = width + 1 + n <= 88;
+            out.push(if fits { ' ' } else { '\n' });
+            width = if fits { width + 1 } else { 0 };
+        }
+        out += word;
+        width += n;
+    }
+    out
+}
+
+/// The answer, and under it what it rests on.
+fn print_verdict(s: &bench::RunState, verdict: &str) {
+    let queries = s.samples.len();
+    println!("\n{}", styled("1", verdict));
+    println!(
+        "{}, {queries} quer{} in {}{}.\n",
+        progress::scope(s),
+        if queries == 1 { "y" } else { "ies" },
+        progress::span((s.finished_at.unwrap_or(s.started_at) - s.started_at) as f64),
+        if s.status == "done" { "" } else { ", stopped early" }
+    );
+}
+
 fn print_extended(s: &bench::RunState, e: &recursa_engine::extended::ExtendedState) {
-    let name = |t: usize| format!("{} {}", s.targets[t].provider, s.targets[t].variant).trim().to_string();
-    println!("\n{}", e.verdict(&s.targets));
-    println!("\n{:<30} {:>8} {:>8} {:>8} {:>14} {:>7}  {:<22} call", "resolver", "median", "p90", "p95", "lost", "loss", "vs lead");
+    let name = |t: usize| label(&s.targets[t]);
+    let w = s.targets.iter().map(|t| label(t).chars().count()).max().unwrap_or(0).max(12);
     let ms = |v: Option<f64>| v.map_or("—".to_string(), |v| format!("{v:.1}"));
+    let vs = |v: &Option<recursa_engine::extended::Vs>| {
+        v.as_ref().map_or(String::new(), |v| format!("{:+.1} ({:+.1} to {:+.1})", v.diff, v.lo, v.hi))
+    };
+    print_verdict(s, &format!("{}.", e.verdict(&s.targets)));
+    if !e.result.rows.is_empty() {
+        println!("{}", styled("2", &format!("{:<w$} {:>7} {:>7} {:>7}  behind the lead", "times in ms", "median", "p95", "lost")));
+    }
     for r in &e.result.rows {
-        let vs = r.vs.as_ref().map_or(String::new(), |v| format!("{:+.1} ({:+.1} to {:+.1})", v.diff, v.lo, v.hi));
-        println!(
-            "{:<30} {:>8} {:>8} {:>8} {:>14} {:>6.2}%  {:<22} {}",
-            name(r.t),
-            ms(r.p50),
-            ms(r.p90),
-            ms(r.p95),
-            format!("{} of {}", r.lost, r.sent),
-            r.loss_pct,
-            vs,
-            r.call.unwrap_or("")
-        );
+        let row =
+            format!("{:<w$} {:>7} {:>7} {:>6.2}%  {:<23} {}", name(r.t), ms(r.p50), ms(r.p95), r.loss_pct, vs(&r.vs), r.call.unwrap_or(""));
+        println!("{}", row.trim_end());
     }
     if !e.result.cold.is_empty() {
-        println!("\nCold lookups (names asked once)");
-        println!("{:<30} {:>8} {:<26} call", "resolver", "median", "behind the cold lead");
+        println!("\n{}", styled("2", &format!("{:<w$} {:>7}  behind the lead", "names asked once", "median")));
         for r in &e.result.cold {
-            let vs = r.vs.as_ref().map_or(String::new(), |v| format!("{:+.1} ({:+.1} to {:+.1})", v.diff, v.lo, v.hi));
-            println!("{:<30} {:>8} {:<26} {}", name(r.t), ms(r.p50), vs, r.call.unwrap_or(""));
+            println!("{}", format!("{:<w$} {:>7}  {:<23} {}", name(r.t), ms(r.p50), vs(&r.vs), r.call.unwrap_or("")).trim_end());
         }
     }
     if !e.result.rows.is_empty() {
         println!("\nThe first ask of each common name fills the caches and is not ranked.");
     }
     for n in &s.notes {
-        println!("\n{}", n.text);
+        println!("\n{}", wrap(&n.text));
     }
 }
 
@@ -711,86 +763,149 @@ fn via(t: net::Transport, family: &str) -> String {
     if family == "v6" { format!("{}·v6", t.label()) } else { t.label().into() }
 }
 
-fn print_table(s: &bench::RunState) {
-    println!(
-        "\n{:<34} {:>6} {:>9} {:>9} {:>9} {:>9} {:>8} {:>8}",
-        "resolver", "via", "score", "cached", "uncached", "tld", "cdn", "answered"
-    );
-    let f = |t: &bench::TargetInfo, k: &str| {
-        t.stats.get(k).filter(|s| s.p50.is_finite()).map(|s| format!("{:.1} ms", s.p50)).unwrap_or_else(|| "—".into())
-    };
+/// "A", "A and B" or "A, B and C".
+fn list(names: &[String]) -> String {
+    match names {
+        [] => String::new(),
+        [one] => one.clone(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+    }
+}
+
+/// The run's answer in a sentence, as the app's verdict has it.
+fn verdict(s: &bench::RunState) -> String {
+    if s.samples.is_empty() {
+        return "Nothing was measured.".into();
+    }
     let rows = bench::ranked(s);
-    let picks = || rows.iter().filter(|r| r.eligible() && !bench::is_baseline(s, r.target)).map(|r| r.target);
-    let fastest = picks().next();
-    // The system resolver as runner-up, too close to the fastest to tell apart (as the verdict's `kept`).
-    let tied_system = fastest
-        .and_then(|f| Some((f, picks().find(|t| t.provider != f.provider)?)))
-        .filter(|(f, u)| !bench::is_system(s, f) && bench::is_system(s, u) && bench::tied(s, f, u))
-        .map(|(_, u)| u.idx);
+    let picks: Vec<_> = rows.iter().filter(|r| r.eligible() && !bench::is_baseline(s, r.target)).collect();
+    let Some(best) = picks.first() else { return "No resolver answered reliably enough to recommend.".into() };
+    let several = s.targets.iter().any(|t| (t.transport, t.family) != (best.target.transport, best.target.family));
+    let mut name = label(best.target);
+    if several {
+        name += &format!(" over {}", via(best.target.transport, best.target.family));
+    }
+    let mut names = vec![name.clone()];
+    if let Some(tied) = bench::summary(s)["best"]["tied_with"].as_str() {
+        names.extend(tied.split(" or ").map(String::from));
+    }
+    let tie = names.len() > 1;
+    if let Some(a) = bench::upstream_ahead(s) {
+        let alternative = if tie {
+            format!("{} are tied for fastest of the alternatives.", list(&names))
+        } else {
+            format!("{name} is the fastest alternative.")
+        };
+        return format!("{}'s upstream answers fresh lookups faster than any resolver tested. {alternative}", label(a.forwarder));
+    }
+    if tie {
+        return format!("{} are tied for fastest from this network.", list(&names));
+    }
+    let Some(next) = picks.iter().find(|r| r.target.provider != best.target.provider) else {
+        return format!("{name} is the only resolver that answered reliably, so there is nothing to compare it with.");
+    };
+    if bench::is_system(s, best.target) {
+        return format!("{name} answers fastest from this network, and you already use it: nothing to change.");
+    }
+    let gap = next.composite.unwrap_or(0.0) - best.composite.unwrap_or(0.0);
+    format!("{name} answers fastest from this network, {gap:.1} ms ahead of {}.", label(next.target))
+}
+
+fn print_table(s: &bench::RunState) {
+    print_verdict(s, &verdict(s));
+    let rows = bench::ranked(s);
+    let w = s.targets.iter().map(|t| label(t).chars().count()).max().unwrap_or(0).max(12);
+    // The transport tells rows apart only where there is more than one.
+    let several = s.targets.windows(2).any(|t| (t[0].transport, t[0].family) != (t[1].transport, t[1].family));
+    let over = |v: &str| if several { format!(" {v:<6}") } else { String::new() };
+    let tests: Vec<&str> = s.config.tests.iter().map(|t| t.key()).collect();
+    let cdn = s.cdn.is_some();
+    if !rows.is_empty() {
+        let mut head = format!("{:<w$}{} {:>6}", "times in ms", over("via"), "score");
+        for t in &tests {
+            head += &format!(" {t:>10}");
+        }
+        head += if cdn { "   cdn failed" } else { " failed" };
+        println!("{}", styled("2", &head));
+    }
+    // The 95th percentile says how bad the slow answers get; past 10 ms its decimals are noise.
+    let cell = |t: &bench::TargetInfo, k: &str| match t.stats.get(k).filter(|s| s.p50.is_finite()) {
+        Some(s) if s.p95 < 10.0 => format!("{:.1}/{:.1}", s.p50, s.p95),
+        Some(s) => format!("{:.1}/{:.0}", s.p50, s.p95),
+        None => "—".into(),
+    };
     for r in &rows {
         let t = r.target;
-        let name = format!("{} {}", t.provider, t.variant);
+        let mut row = format!("{:<w$}{}", label(t), over(&via(t.transport, t.family)));
         if t.state != "ready" {
-            println!("{:<34} {:>6}  {}", name, via(t.transport, t.family), t.reason.clone().unwrap_or_else(|| t.state.clone()));
+            println!("{row}  {}", t.reason.as_deref().unwrap_or(&t.state));
             continue;
         }
-        let cdn = match bench::cdn_penalty(s, t) {
-            Some(p) if p < 0.05 => "best".to_string(),
-            Some(p) => format!("+{p:.1}"),
-            None => "—".into(),
-        };
-        let flag = if t.intercepted {
-            "  ⚠ answered locally"
+        row += &format!(" {:>6}", r.composite.map_or("—".into(), |c| format!("{c:.1}")));
+        for k in &tests {
+            row += &format!(" {:>10}", cell(t, k));
+        }
+        if cdn {
+            let penalty = match bench::cdn_penalty(s, t) {
+                Some(p) if p < 0.05 => "best".to_string(),
+                Some(p) => format!("+{p:.1}"),
+                None => "—".into(),
+            };
+            row += &format!(" {penalty:>5}");
+        }
+        let failed = (1.0 - r.success) * 100.0;
+        println!("{row} {:>6}", if failed == 0.0 { "0%".into() } else { format!("{failed:.1}%") });
+    }
+
+    let mut remarks: Vec<String> = Vec::new();
+    let fastest = rows.iter().find(|r| r.eligible() && !bench::is_baseline(s, r.target)).map(|r| r.target);
+    for t in rows.iter().map(|r| r.target).filter(|t| t.state == "ready") {
+        let name = label(t);
+        let remark = if t.intercepted {
+            format!("{name} was answered by a device on your network, so its times are not its own.")
+        } else if bench::is_baseline(s, t) && bench::is_system(s, t) {
+            format!("{name} is the resolver you use now. It forwards to another one, so it is a baseline and never the pick.")
         } else if bench::is_baseline(s, t) {
-            if bench::is_system(s, t) {
-                "  · your own resolver: a baseline, never the pick"
-            } else {
-                "  · a forwarder on your network: a baseline, never the pick"
-            }
+            format!("{name} is a forwarder on your network, so it is a baseline and never the pick.")
         } else if bench::is_system(s, t) {
-            if fastest.is_some_and(|f| f.idx == t.idx) {
-                "  · your system resolver: already the fastest, nothing to change"
-            } else if tied_system == Some(t.idx) {
-                "  · your system resolver: tied with the fastest, nothing to gain by changing"
-            } else {
-                "  · your system resolver"
+            match fastest {
+                // The verdict has said it.
+                Some(f) if f.idx == t.idx => continue,
+                Some(f) if bench::tied(s, f, t) => {
+                    format!("{name} is the resolver you use now. It is tied with the fastest, so changing gains nothing.")
+                }
+                _ => format!("{name} is the resolver you use now."),
             }
         } else {
-            ""
+            continue;
         };
-        println!(
-            "{:<34} {:>6} {:>9} {:>9} {:>9} {:>9} {:>8} {:>7.1}%{flag}",
-            name,
-            via(t.transport, t.family),
-            r.composite.map(|c| format!("{c:.1} ms")).unwrap_or_else(|| "—".into()),
-            f(t, "cached"),
-            f(t, "uncached"),
-            f(t, "tld"),
-            cdn,
-            r.success * 100.0
-        );
-    }
-    println!(
-        "\nRanked by score: cached, uncached and TLD lookups weighted 50/40/10, each a mean with every answer capped at four times its median, plus a cost for timeouts and failed answers. The cached, uncached and tld columns are medians."
-    );
-    if s.cdn.is_some() {
-        println!(
-            "cdn: ms per round trip to the CDN edges the resolver chose, vs the nearest any resolver found. It doesn't move the order."
-        );
+        if !remarks.contains(&remark) {
+            remarks.push(remark);
+        }
     }
     if let (Some(a), Some(best)) = (bench::upstream_ahead(s), fastest) {
-        let name = |t: &bench::TargetInfo| format!("{} {}", t.provider, t.variant).trim().to_string();
-        println!(
-            "\nUncached and TLD lookups, which {} cannot answer from its cache, scored {:.1} ms through it and {:.1} ms straight from {}. The resolver it forwards to now answers them faster than any tested here, so pointing it at one of these would slow them down. {} is the fastest of the alternatives.",
-            name(a.forwarder),
+        remarks.push(format!(
+            "Uncached and TLD lookups, which {} cannot answer from its cache, scored {:.1} ms through it and {:.1} ms straight from {}. The resolver it forwards to now answers them faster than any tested here, so pointing it at one of these would slow them down. {} is the fastest of the alternatives.",
+            label(a.forwarder),
             a.forwarder_ms,
             a.pick_ms,
-            name(a.pick),
-            name(best)
+            label(a.pick),
+            label(best)
+        ));
+    }
+    if !remarks.is_empty() {
+        println!("\n{}", remarks.iter().map(|r| wrap(r)).collect::<Vec<_>>().join("\n"));
+    }
+    if rows.iter().any(|r| r.composite.is_some()) {
+        println!(
+            "\nEach test shows the median and the 95th percentile. The score weights cached, uncached\nand TLD 50/40/10 and adds a cost for failed queries."
         );
+        if cdn {
+            println!("cdn is the extra time per round trip to the CDN edges a resolver picks. It isn't scored.");
+        }
     }
     for n in &s.notes {
-        println!("\n[{}] {}", n.level, n.text);
+        println!("\n{}", wrap(&format!("{}{}", if n.level == "warn" { "Warning: " } else { "" }, n.text)));
     }
 }
 
@@ -859,5 +974,19 @@ mod tests {
     fn the_table_tells_a_resolvers_ipv4_and_ipv6_rows_apart() {
         assert_eq!(via(net::Transport::Udp, "v4"), "UDP");
         assert_eq!(via(net::Transport::Udp, "v6"), "UDP·v6");
+    }
+
+    #[test]
+    fn lists_read_as_a_sentence() {
+        let l = |names: &[&str]| list(&names.iter().map(|n| n.to_string()).collect::<Vec<_>>());
+        assert_eq!([l(&["A"]), l(&["A", "B"]), l(&["A", "B", "C"])], ["A", "A and B", "A, B and C"]);
+    }
+
+    #[test]
+    fn long_notes_break_between_words() {
+        let text = "word ".repeat(60);
+        let wrapped = wrap(text.trim());
+        assert!(wrapped.lines().count() > 1 && wrapped.lines().all(|l| l.chars().count() <= 92), "{wrapped}");
+        assert_eq!(wrapped.split_whitespace().count(), 60);
     }
 }

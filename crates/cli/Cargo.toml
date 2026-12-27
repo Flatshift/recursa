@@ -8,6 +8,7 @@ repository.workspace = true
 
 [dependencies]
 recursa-engine.workspace = true
+anstyle-query.workspace = true
 axum.workspace = true
 clap.workspace = true
 futures-util.workspace = true
