@@ -491,7 +491,7 @@
     }
   }
   /* On a phone the bar is there because something is wrong, so the address gives way to the warning. */
-  @container (width < 660px) {
+  @container (width < 680px) {
     .net,
     .minor,
     .calm {

@@ -895,15 +895,28 @@
   .mini.edges wbr {
     display: none;
   }
-  /* A narrow pane wraps the names, at a dot where it can, rather than scroll sideways. */
-  @container (max-width: 560px) {
+  /* A narrow pane wraps the names rather than scroll sideways: at a dot, and only once the other columns have no more
+     room to give. The narrowest wraps the notes too. */
+  @container (max-width: 540px) {
     .mini.edges th:first-child {
-      width: 110px;
+      width: 100%;
       white-space: normal;
       overflow-wrap: anywhere;
     }
     .mini.edges wbr {
       display: inline;
+    }
+  }
+  @container (max-width: 470px) {
+    .mini.edges th,
+    .mini.edges td {
+      padding-inline: 3px;
+    }
+    .mini.edges .host th {
+      padding-left: 8px;
+    }
+    .mini.edges .num .muted {
+      white-space: normal;
     }
   }
   .mini .key {
