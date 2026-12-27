@@ -851,10 +851,43 @@ pub fn on_window_destroyed(app: &AppHandle, label: &str) {
     }
     if label == MAIN {
         app.state::<crate::ipc::Streams>().clear();
+        watch_run(app);
     }
     let other = if label == MAIN { SETTINGS } else { MAIN };
     if app.get_webview_window(other).is_none() {
         set_dock(app, false);
+    }
+}
+
+/// The main window's page says when a run ends. With the window closed mid-run nothing would, so wait for the end here and
+/// send the same notification, unless the window is open again by then.
+fn watch_run(app: &AppHandle) {
+    /// The wait in progress: closing the window twice in one run must not notify twice.
+    static WATCH: std::sync::Mutex<Option<tauri::async_runtime::JoinHandle<()>>> = std::sync::Mutex::new(None);
+    let state = app.state::<Arc<AppState>>();
+    let id = state.active_run.lock().unwrap().clone();
+    let Some(run) = id.and_then(|id| state.run_handle(&id)) else { return };
+    let handle = app.clone();
+    let task = tauri::async_runtime::spawn(async move {
+        let (mut events, _) = run.subscribe();
+        while run.state().status == "running" {
+            if let Err(tokio::sync::broadcast::error::RecvError::Closed) = events.recv().await {
+                return;
+            }
+        }
+        if handle.get_webview_window(MAIN).is_some() {
+            return;
+        }
+        let (title, n) = {
+            let s = run.state();
+            let resolvers: std::collections::HashSet<&str> = s.targets.iter().map(|t| t.resolver_id.as_str()).collect();
+            (if s.status == "cancelled" { "Benchmark stopped" } else { "Benchmark finished" }, resolvers.len())
+        };
+        let body = format!("Results for {n} resolver{} are ready.", if n == 1 { "" } else { "s" });
+        crate::ipc::notify(handle, title.into(), body);
+    });
+    if let Some(old) = WATCH.lock().unwrap().replace(task) {
+        old.abort();
     }
 }
 
